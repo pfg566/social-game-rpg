@@ -13,7 +13,7 @@ const P2={
   mage:{model:'p_mage',tex:'mage',
     map:{idle:'Idle',run:'Running_A',cast:'Ranged_Magic_Shoot',castBig:'Ranged_Magic_Raise',ult:'Ranged_Magic_Summon',
          dodge:'Dodge_Forward',dodgeB:'Dodge_Backward',hit:'Hit_A',death:'Death_A',cheer:'Cheer'}},
-  // 새 마법사 루미 (시험 · 선생님만): 몸 · 옷 · 머리 · 신발 · 허리띠 부품을 원래 루미 뼈대에 맞춰 붙인 모델 (Lumi8.glb = lumi_v6: 보폭 넓은 달리기 0.6초 · 마을용 가볍게 뛰기 0.7초 · 최적화 v4 · 머리 0.786배 · 목 보이게 · 삼각형 약 1만 개 · 눈 깜빡임 · 눕기 때 치마 내림)
+  // 새 마법사 루미 (시험 · 선생님만): 몸 · 옷 · 머리 · 신발 · 허리띠 부품을 원래 루미 뼈대에 맞춰 붙인 모델 (Lumi9.glb = Lumi7_Walk_Polished: 보폭 넓은 달리기 0.6초 · 마을용 가볍게 뛰기 0.7초 · 다듬은 걷기 1초(느린 산책 빠르기라 지금은 안 써요) · 최적화 v4 · 머리 0.786배 · 목 보이게 · 삼각형 약 1만 개 · 눈 깜빡임 · 눕기 때 치마 내림)
   //  own: 꾸미기(옷 갈아입기) 없음 · base: 싸우는 방법은 마법사 · h: 키(머리카락 꼭대기까지) · runRef: 빠르기 1일 때 발이 땅을 미는 빠르기 · walkRef: 가볍게 뛰기(마을에서 걸을 때)의 발 빠르기
   //  구르기(dodge) · 만세(cheer) 동작은 없어요 → 순간이동은 원래 동작 없이 · 이기면 가만히 서 있어요
   //  spd: 노을 마을에서 움직이는 빠르기 배율 (전투는 직업 빠르기를 따라요) · bob: 달릴 때 몸을 살짝 숙이고 통통 튀게 (새 달리기 동작에 이미 들어 있어서 루미는 꺼 둬요)
@@ -43,7 +43,7 @@ function makePlayerChar(job){
 const LUMI={loading:false,err:false};
 function lumiOn(){ return typeof lumiPicked==='function'&&lumiPicked()&&!(typeof SHOP!=='undefined'&&SHOP.open); }   // 상점에서는 꾸미기를 볼 수 있게 원래 마법사로
 function lumiLoad(){ if (GL.p_lumi||LUMI.loading||LUMI.err) return; LUMI.loading=true; if (typeof renderJobPick==='function') renderJobPick();
-  new THREE.GLTFLoader().load('models/p2/Lumi8.glb?v=20261129',g=>{ GL.p_lumi=g; LUMI.loading=false;
+  new THREE.GLTFLoader().load('models/p2/Lumi9.glb?v=20261129',g=>{ GL.p_lumi=g; LUMI.loading=false;
     if (typeof lobbyAddLumi==='function') lobbyAddLumi();
     if (typeof renderJobPick==='function') renderJobPick();
     if (WORLD_READY && W.state!=='play') applyLook(); },
