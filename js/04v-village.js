@@ -482,7 +482,7 @@ function villageFrame(dt,real,now){
     const L=Math.hypot(ix,iz);
     // 키 큰 풀밭 · 덤불: 지나갈 수 있지만 느려져요 (길 · 짧은 잔디는 그대로)
     { let f=1-.3*Math.max(0,Math.min(1,(vlGrassAt(P.x,P.z)-.5)/.4)); for (const b of VL_SOFT){ const d=Math.hypot(P.x-b.x,P.z-b.z); if (d<b.r){ const k=d/b.r; f=Math.min(f,.45+.55*k*k); } } VL.slow+=(f-VL.slow)*Math.min(1,dt*8); }
-    if (L>.12){ if (L>1){ ix/=L; iz/=L; } const c=Math.cos(VL.yaw), s=Math.sin(VL.yaw), dx=ix*c+iz*s, dz=-ix*s+iz*c, sp=(VL.run?7.5:4.6)*VL.slow;
+    if (L>.12){ if (L>1){ ix/=L; iz/=L; } const c=Math.cos(VL.yaw), s=Math.sin(VL.yaw), dx=ix*c+iz*s, dz=-ix*s+iz*c, sp=(VL.run?7.5:4.6)*VL.slow*(knight&&knight.spdK||1);
       P.x+=dx*sp*dt; P.z+=dz*sp*dt; P.fx=dx; P.fz=dz; moving=true; }
     for (const c of VL_COLL){ const dx=P.x-c.x, dz=P.z-c.z, d=Math.hypot(dx,dz), r=c.r+.35; if (d<r&&d>1e-4){ P.x=c.x+dx/d*r; P.z=c.z+dz/d*r; } }
     for (const H of VL_HOUSES){ const c=Math.cos(H.r), s=Math.sin(H.r); let lx=(P.x-H.x)*c-(P.z-H.z)*s, lz=(P.x-H.x)*s+(P.z-H.z)*c; const hw=H.w/2+.5+(H.cozy&&lx>0?1.5:0), hd=H.d/2+.5;
@@ -491,7 +491,9 @@ function villageFrame(dt,real,now){
   }
   pg.position.set(P.x,0,P.z);
   { let dy=Math.atan2(P.fx,P.fz)-pg.rotation.y; dy=Math.atan2(Math.sin(dy),Math.cos(dy)); pg.rotation.y+=dy*Math.min(1,dt*12); }
-  if (knight){ setBaseSynced(knight.anim,moving?'run':'idle',moving?(VL.run?1.25:.9)*(.45+.55*VL.slow):1); knight.mixer.update(W.paused?0:dt); }
+  if (knight){ const own=knight.runRef&&knight.own;   // 루미: 실제 움직이는 빠르기에 맞춰 발을 굴러요 (마을은 캐릭터를 줄여서 보여 줘요)
+    const ts=own?Math.min(knight.runMax||2,Math.max(.8,(VL.run?7.5:4.6)*VL.slow*(knight.spdK||1)/(knight.runRef*(VL.ks||1)))):(VL.run?1.25:.9)*(.45+.55*VL.slow);
+    setBaseSynced(knight.anim,moving?'run':'idle',moving?ts:1); knight.mixer.update(W.paused?0:dt); charBob(knight,W.paused?0:dt,moving); }
   vlEnvTick(dt,real);
   const U=VL.U; U.uTime.value=real; U.uPlayer.value.set(P.x,0,P.z); U.uCenter.value.set(P.x-Math.sin(VL.yaw)*5,P.z-Math.cos(VL.yaw)*5);   // 풀잎은 카메라가 보는 앞쪽에 모아 심어요 (등 뒤 안 보이는 곳 대신)
   U.uFog.value.copy(scene.fog.color); U.uFogN.value=scene.fog.near; U.uFogF.value=scene.fog.far; VL.skyU.uFog.value.copy(scene.fog.color);

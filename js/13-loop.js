@@ -47,7 +47,7 @@ function frame(now){
     const L=Math.hypot(ix,iz);
     if (P.dashT>0){ dashTick(dt); }
     else if (P.dodgeT>0){ P.dodgeT-=dt; if (P.dodgeT<1e-4) P.dodgeT=0; P.x+=P.ddx*16*dt; P.z+=P.ddz*16*dt; if (Math.random()<.6) fx.burst(P.x,.15,P.z,0xd8c9a8,2,1.4); }
-    else if (L>.12){ if (L>1){ix/=L;iz/=L;} const sp=7*spdMult()*jobInfo().spd*(P.blockT>0?.35:1)*(P.ultT>0?.7:1)*(P.spinT>0?.5:P.castT>0?.12:P.atkCd>0?(JOB==='knight'?.6:JOB==='archer'?.5:.85):1); P.x+=ix*sp*dt; P.z+=iz*sp*dt; if (P.atkCd<=0){ const n=Math.hypot(ix,iz); P.fx=ix/n; P.fz=iz/n; } }
+    else if (L>.12){ if (L>1){ix/=L;iz/=L;} const sp=7*spdMult()*jobInfo().spd*(knight&&knight.spdK||1)*(P.blockT>0?.35:1)*(P.ultT>0?.7:1)*(P.spinT>0?.5:P.castT>0?.12:P.atkCd>0?(JOB==='knight'?.6:JOB==='archer'?.5:.85):1); P.x+=ix*sp*dt; P.z+=iz*sp*dt; if (P.atkCd<=0){ const n=Math.hypot(ix,iz); P.fx=ix/n; P.fz=iz/n; } }
     if (P.lunge>0){ P.lunge-=dt; P.x+=P.fx*6*dt; P.z+=P.fz*6*dt; }
     resolve(P,.6);
     P.atkCd=Math.max(0,P.atkCd-dt); P.dodgeCd=Math.max(0,P.dodgeCd-dt); P.spinCd=Math.max(0,P.spinCd-dt); if (P.spinT>0){ P.spinT-=dt; if (P.spinT<1e-4) P.spinT=0; }
@@ -244,7 +244,7 @@ function frame(now){
       setBaseSynced(A, P.blockT>0?'blocking':walking?(U.cur?'runLow':'run'):(U.cur?'idleLow':'idle'), P.blockT>0?1:walking?knight.runScale:1);
       if (walking && P.dodgeT<=0 && !W.paused){ stepT-=dt*knight.runScale; if (stepT<=0){ stepT=.4; fx.burst(P.x-P.fx*.3,.08,P.z-P.fz*.3,0xcdbf9f,3,.9); } }
     } else if (W.state==='end' && !endPose){ endPose=true; if (!W.won) A.die(); else { A.once('cheer',1,true); A.want='idle'; } }
-    knight.mixer.update(animDt);
+    knight.mixer.update(animDt); charBob(knight,animDt,W.state==='play'&&knight.anim.baseKey&&/^run/.test(knight.anim.baseKey));
     knight.mats.forEach(mt=>{ if (mt.emissive) mt.emissive.setHex(hurtT>0?0x5a0d0d:0x000000); });
   }
   lastSwing=P.swingT; lastHurt=hurtT;
