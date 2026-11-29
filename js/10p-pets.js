@@ -472,9 +472,11 @@ function petUpdate(p,dt,now){
   const shop=typeof SHOP!=='undefined'&&SHOP.open&&typeof knight!=='undefined'&&p.ch===knight;
   const fly=T.move==='fly';
   st.k=damp(st.k,Math.min(1,st.ov/2.2),3,dt);
-  const side=fly?.95:1.3, back=fly?.8:1.25, k=st.k;
-  const ix=PV.x+cz*side+cx*.35, iz=PV.z-cx*side+cz*.35;               // 서 있을 때 자리
-  const mx=PV.x-fx*back+fz*.55, mz=PV.z-fz*back-fx*.55;                // 달릴 때 자리(뒤쪽 옆)
+  // 노을 마을은 캐릭터를 줄여서 보여 줘요 → 펫도 같은 비율로 줄이고 따라오는 거리도 좁혀요
+  const wf=(typeof VL!=='undefined'&&VL.on&&MAPK==='village'&&VL.ks)?VL.ks:1;
+  const side=(fly?.95:1.3)*wf, back=(fly?.8:1.25)*wf, k=st.k;
+  const ix=PV.x+cz*side+cx*.35*wf, iz=PV.z-cx*side+cz*.35*wf;               // 서 있을 때 자리
+  const mx=PV.x-fx*back+fz*.55*wf, mz=PV.z-fz*back-fx*.55*wf;                // 달릴 때 자리(뒤쪽 옆)
   PT.set(ix*(1-k)+mx*k, PV.y, iz*(1-k)+mz*k);
   if (shop) PT.set(PV.x+1.6,PV.y,PV.z+.35);   // 상점 미리보기: 캐릭터 오른쪽에 넉넉히
   const camYaw=Math.atan2(cx,cz);
@@ -504,7 +506,7 @@ function petUpdate(p,dt,now){
   // 세상 위치 → 캐릭터 안 위치로 바꿔 넣기
   R.g.position.set(st.pos.x,st.pos.y,st.pos.z); root.worldToLocal(R.g.position);
   PQ2.setFromAxisAngle(PUP,st.yaw+spin); R.g.quaternion.copy(PQ).invert().multiply(PQ2);
-  R.g.scale.setScalar(PET_SIZE*T.size/sc);
+  R.g.scale.setScalar(PET_SIZE*T.size*wf/sc);
   petPose(p,dt,now,moving,sit,sleep,hop,sad);
 }
 /* 모델 파일 펫: 애니메이션을 섞고, 그 위에 높이 · 기울기 · 고개(졸 때 · 시무룩할 때)만 덧붙여요 */
