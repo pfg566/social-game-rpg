@@ -94,9 +94,9 @@ function stageJoin(){
   STG.joining=true; startGame(); STG.joining=false;
 }
 function stageReset(){
+  if (MAPK!=='stage'){ stgEndUI(); STG.on=false; return; }
   document.body.classList.remove('stagemode');
   ['#stHud','#stQ','#stMsg','#stRank'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; });
-  if (MAPK!=='stage'){ STG.on=false; return; }
   STG.on=true; Object.assign(STG,{qi:-1,phase:'',lives:3,score:0,correct:0,ta:0,tc:0,wq:[],restoring:true,sk:STG.meta&&+STG.meta.t0||0,perm:null,slotHold:-1,holdT:0,locked:-1,lockFrac:0,answered:false,falling:false,fallY:0,rvShown:-1,ended:false,rank:null,pT:0,dropK:0,wasDead:false});
   stgRemoveAvatars(); stgSlabsUp(true); stgListenLive(); STG.nameT=0; STG.posLast='';
   P.x=0; P.z=0; W.nextWaveAt=-1; W.nextQuiz=1e9;
@@ -283,7 +283,7 @@ async function stgShowRank(){
   $('#stRankMe').textContent=myR?`나는 ${list.length}명 중 ${myR}등 · ${STG.score}점 · 정답 ${STG.correct}개`:'';
   $('#stRank').hidden=false;
 }
-function stgEndUI(){ stgUnlisten(); stgRemoveAvatars(); if (knight) stgSpirit(knight,false); if (STG.mark) STG.mark.visible=false; document.body.classList.remove('stagemode'); ['#stHud','#stQ','#stMsg','#stRank'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; }); STG.ring.visible=false; }
+function stgEndUI(){ stgUnlisten(); stgRemoveAvatars(); if (STG.texs&&STG.texs.length){ STG.texs.forEach(t=>t.dispose()); STG.texs=[]; } if (knight) stgSpirit(knight,false); if (STG.mark) STG.mark.visible=false; document.body.classList.remove('stagemode'); ['#stHud','#stQ','#stMsg','#stRank'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; }); if (STG.ring) STG.ring.visible=false; }
 function stgFinish(){ $('#stRank').hidden=true; if (W.state==='play') endGame(STG.lives>0); }
 function stageFrame(dt,real,now){
   if (knight && (knight.anim.dead||endPose)){ knight.anim.revive(); endPose=false; }   // 지난 판에서 쓰러진(누운) 자세가 남지 않게

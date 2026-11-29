@@ -1,10 +1,12 @@
 /* 사회 게임 RPG · 매 프레임 루프
    파일은 01 → 13 순서로 불러와요. 모든 파일이 같은 전역 공간을 함께 써요. */
 /* ---------- 루프 ---------- */
-let last=performance.now(), hurtT=0, idleDrawn=0, idleNext=0;
-const camOff=new THREE.Vector3(0,13.5,14.5);
+let last=performance.now(), hurtT=0, idleDrawn=0, idleNext=0, pauseDrawn=0;
+const camOff=new THREE.Vector3(0,13.5,14.5), _camTarget=new THREE.Vector3(), _camGoal=new THREE.Vector3();
+document.addEventListener('visibilitychange',()=>{ if (!document.hidden){ last=performance.now(); idleNext=0; } });
 function frame(now){
   requestAnimationFrame(frame);
+  if (document.hidden) return;   // 다른 탭으로 넘어가면 그리기·계산을 쉬어 배터리와 발열을 줄여요
   if (typeof PARTY==='undefined') return;   // 마지막 파일(14-party.js)이 아직 도착하지 않았으면 기다려요 (느린 와이파이에서 오류가 줄줄이 나던 것)
   if (W.state==='play'){ if (IDLE_SH.on) idleShadowOff(); if (BATT_EL&&!BATT_EL.hidden) BATT_EL.hidden=true; }   // 게임 중: 그림자 늘 · 충전 안내 숨기기
   // 판이 막 시작됐으면: 한 번 쉬어 '준비 중'을 먼저 보여 주고 → 셰이더를 미리 만든 뒤 → 다음 번부터 게임을 그려요
@@ -37,6 +39,12 @@ function frame(now){
   if (MAPK==='village' && W.state==='play' && !PARTY.on){ villageFrame(dt,real,now); return; }
   if (MAPK==='teamwar' && W.state==='play' && !PARTY.on){ twFrame(dt,real,now); return; }
   if (MAPK==='raid' && W.state==='play' && !PARTY.on){ raidFrame(dt,real,now); return; }
+  // 퀴즈 · 정비 · 레벨업 카드 · 일시 정지 중에는 3D 배경을 초당 약 15번만 그려 노트북 발열과 배터리 소모를 줄여요 (퀴즈 타이머·시간 제한은 그대로 부드럽게 갱신)
+  if (W.state==='play' && W.paused && !PARTY.on){
+    limitTick(); if (W.state!=='play'){ renderFrame(); return; }
+    if (now-pauseDrawn<65) return;
+    pauseDrawn=now; idleShadow(now,500);
+  }
   if (PARTY.on && W.state==='play' && W.paused){ W.t+=dt; W.effects=W.effects.filter(e=>e.until>W.t); partyTick(dt); }
   if (W.state==='play' && !W.paused){
     W.t+=dt;
@@ -279,8 +287,8 @@ function frame(now){
   { const o=sun.userData.off||[22,38,14]; sun.position.set(P.x+o[0],o[1],P.z+o[2]); } sun.target.position.set(P.x,0,P.z); sun.target.updateMatrixWorld();
   const inLobby=lobbyTick(real,dt);
   if (!shopCamera(real) && !inLobby){
-    const target=new THREE.Vector3(P.x,0,P.z);
-    camera.position.lerp(target.clone().add(camOff), W.state==='play'&&!W.snapCam?.12:1); W.snapCam=false;
+    _camTarget.set(P.x,0,P.z); _camGoal.copy(_camTarget).add(camOff);
+    camera.position.lerp(_camGoal, W.state==='play'&&!W.snapCam?.12:1); W.snapCam=false;
     camera.lookAt(P.x,1.4,P.z);
   }
   if (shake>0){ shake=Math.max(0,shake-dt); camera.position.x+=rnd(-1,1)*shake*.9; camera.position.y+=rnd(-1,1)*shake*.9; }

@@ -169,7 +169,7 @@ function raidReset(){
   raidEndUI();
   if (MAPK!=='raid'){ RAID.on=false; return; }
   RAID.on=true; RAID.sk=0; raidNewSession();
-  raidRemoveAll(); RAID.proj.forEach(p=>RAID.dyn.remove(p.mesh)); RAID.bl.forEach(b=>RAID.dyn.remove(b.sp)); RAID.proj=[]; RAID.bl=[];
+  raidRemoveAll(); raidClearDyn();
   const a=rnd(0,Math.PI*2), r=rnd(13,17); P.x=Math.sin(a)*r; P.z=Math.cos(a)*r; P.fx=-Math.sin(a); P.fz=-Math.cos(a); W.snapCam=true;
   W.nextWaveAt=-1; W.nextQuiz=1e9; RAID.joinSrv=raidSrv();
   document.body.classList.add('raidmode'); ['#rdTop','#rdMe','#rdRank','#rdFeed'].forEach(s=>{ const e=$(s); if (e) e.hidden=false; }); $('#rdFeed').innerHTML='';
@@ -842,11 +842,15 @@ function raidFinish(){
   try{ fbDb.ref(`raid/${RAID.cid}/pl/${myUid()}`).remove(); }catch(e){}
   endGame(!!RAID.win);
 }
+function raidClearDyn(){
+  if (RAID.dyn){ RAID.proj.forEach(p=>RAID.dyn.remove(p.mesh)); RAID.bl.forEach(b=>{ RAID.dyn.remove(b.sp); if (b.sp&&b.sp.material) b.sp.material.dispose(); }); }
+  RAID.proj=[]; RAID.bl=[];
+}
 function raidEndUI(){
   document.body.classList.remove('raidmode','rdstorm');
   ['#rdTop','#rdMe','#rdRank','#rdFeed','#rdWait','#rdEnd','#rdAtk','#rdToast','#rdHelp'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; });
   document.body.classList.remove('rdko'); if (RAID.chainFx) RAID.chainFx.visible=false;
-  raidOff();
+  raidOff(); raidClearDyn();
 }
 $('#raidBtn')&&$('#raidBtn').addEventListener('click',raidJoin);
 $('#rdEndGo')&&$('#rdEndGo').addEventListener('click',raidFinish);
