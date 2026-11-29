@@ -9,7 +9,7 @@
 const RUN_LANES=[-4.5,-1.5,1.5,4.5], RUN_COL=['#e5484d','#3b82f6','#22a35a','#e8a400'], RUN_OXCOL=['#3b82f6','#e5484d'];
 const RUN_TILE=40, RUN_NT=9;
 // 단계별: 문제 수 · 기본 속도 · 읽는 시간 배율 · 한 줄에 장애물이 나올 확률
-const RUN_LV={easy:{n:10,spd:8,read:1.12,obs:.42}, normal:{n:12,spd:9.5,read:1,obs:.72}, hard:{n:15,spd:11,read:.88,obs:.82}, hero:{n:18,spd:12.5,read:.78,obs:.88}};
+const RUN_LV={easy:{n:8,spd:8,read:1.12,obs:.42}, normal:{n:10,spd:9.5,read:1,obs:.72}, hard:{n:11,spd:11,read:.88,obs:.82}, hero:{n:12,spd:12.5,read:.78,obs:.88}};
 const RN_READ=2.6, RN_READK=.45, RN_SLOWK=.5, RN_BEEP=[1.8,1.2,.6];   // 크게 읽는 시간(초) · 그동안 속도 · S 천천히 · 문 앞 삑 소리(남은 초)
 const RN_BIOME=['field','forest','sea','castle'];
 const RN_BNAME={field:'🌾 들판 마을 길',forest:'🍁 단풍 숲길',sea:'🌊 바닷가 절벽길',castle:'🏰 성곽 도시',finish:'🏁 결승선 경기장'};
