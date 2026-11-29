@@ -122,6 +122,7 @@ function funSettle(ok,item,source,extras){
   if (!NEWQ() || !source || source.type==='revive') return;
   if (ok){ W.qs=(W.qs||0)+1; W.qsMax=Math.max(W.qsMax||0,W.qs); const t=QS_TIER(W.qs);
     if (W.qs===3||W.qs===5) extras.push(`🔥 ${W.qs}연속 정답! ${QS_NAME[t]} 상태 · 경험치 ×${QS_XP[t]}`);
+    if (W.up && W.up.qsh>0){ W.qshield=Math.min(100,(W.qshield||0)+W.up.qsh); extras.push(`🛡️ 정답 방어막 +${W.up.qsh}`); }
     if (!W.prep && source.type!=='am' && source.type!=='lv') funBlast(false); }
   else { if ((W.qs||0)>=3) extras.push(`연속 정답 ${W.qs}개가 끊겼어요`); W.qs=0; }
   if (ok && MAPK==='defense' && source.type==='am'){ const b=W.door; W.door=Math.min(W.doorMax,W.door+Math.round(W.doorMax*.1)); if (W.door>b) extras.push(`성문 수리 +${W.door-b}`); }
