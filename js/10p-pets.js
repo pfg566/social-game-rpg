@@ -20,7 +20,7 @@ const PET_TYPES={
   // 모델 파일(GLB) 펫: models/pets/{glb}.glb · h = 펫 크기(키)
   //  애니메이션 이름으로 찾아요: 가만히(Idle) · 걷기/달리기(Walk · Run) · 날기(Fly) · 앉기(Sit) · 잠자기(Sleep). 애니메이션이 없으면 몸 전체를 코드로 움직여요
   lbird:  {move:'fly',   size:1,   spd:1.1, glb:'lavender_bird', h:.7, flyH:1.6},
-  mfox:   {move:'walk',  size:1,   spd:1.1, glb:'maple_fox_v7', h:.8, runRef:.667, vilRef:.945}   // 단풍 여우 v4: 꼬리는 모양 키(FoxMotion)로 움직여요 (Tripo · Run · Sit · LieDown_Sleep + 잘 때 덮는 눈꺼풀, 가만히 애니메이션은 없어서 서 있는 기본 자세)
+  mfox:   {move:'walk',  size:1,   spd:1.1, glb:'maple_fox_v8', h:.8, runRef:.667, vilRef:.945, galRef:2.607}   // 단풍 여우 v4: 꼬리는 모양 키(FoxMotion)로 움직여요 (Tripo · Run · Sit · LieDown_Sleep + 잘 때 덮는 눈꺼풀, 가만히 애니메이션은 없어서 서 있는 기본 자세)
 };
 const PET_SIZE=1.25;
 const PETS=[];
@@ -404,11 +404,11 @@ function makeGlbPet(type,T){
     const find=(...res)=>{ for (const re of res){ const c=clips.find(c=>re.test(c.name)); if (c) return c; } return null; };
     // 처음과 끝 자세가 다른 애니메이션(앉기 · 눕기)은 한 번 하고 끝 자세로 멈춰 있어요. 같으면(달리기 · 가만히) 계속 반복
     const act=c=>{ if (!c) return null; const a=mx.clipAction(c); if (!petClipLoops(c)){ a.setLoop(THREE.LoopOnce,1); a.clampWhenFinished=true; a.once=true; } return a; };
-    const cIdle=find(/idle|stand|breath|대기/i), cMove=T.move==='fly'?find(/fly|날/i):find(/^(?!village).*(run|gallop|trot|달리)/i,/walk|걷/i), cVil=find(/village/i), cSit=find(/sit|squat|앉/i), cSleep=find(/sleep|lie|rest|잠/i);
+    const cIdle=find(/idle|stand|breath|대기/i), cMove=T.move==='fly'?find(/fly|날/i):find(/^(?!village|gallop).*(run|trot|달리)/i,/gallop/i,/walk|걷/i), cVil=find(/village/i), cGal=T.move==='fly'?null:find(/gallop/i), cSit=find(/sit|squat|앉/i), cSleep=find(/sleep|lie|rest|잠/i);
     R.aIdle=act(cIdle)||(!cMove&&!cSit&&!cSleep?act(clips[0]):null);   // 가만히 애니메이션이 없으면 뼈대 기본 자세(서 있기)
-    R.aMove=R.aRun=act(cMove)||R.aIdle; R.aVil=act(cVil); R.aSit=act(cSit); R.aSleep=act(cSleep);   // aVil: 노을 마을 전용 달리기(있으면)
+    R.aMove=R.aRun=act(cMove)||R.aIdle; R.aVil=act(cVil); R.aGal=cGal&&cGal!==cMove?act(cGal):null; if (R.aGal) R.aMove=R.aVil||R.aRun;   // aGal: 빨리 달릴 때 질주(있으면) — 느릴 때 동작(aMove)과 빠르기에 따라 섞어요 R.aSit=act(cSit); R.aSleep=act(cSleep);   // aVil: 노을 마을 전용 달리기(있으면)
     R.mw=T.move==='fly'?1:0; R.sw=0; R.zw=0;
-    [R.aIdle,R.aMove,R.aVil,R.aSit,R.aSleep].forEach(a=>{ if (a&&!a.isRunning()){ a.play(); a.setEffectiveWeight(0); } });
+    [R.aIdle,R.aMove,R.aRun,R.aVil,R.aGal,R.aSit,R.aSleep].forEach(a=>{ if (a&&!a.isRunning()){ a.play(); a.setEffectiveWeight(0); } });
     if (R.aIdle) R.aIdle.setEffectiveWeight(1-R.mw); if (R.aMove&&R.aMove!==R.aIdle) R.aMove.setEffectiveWeight(R.mw);
     R.tailBone=null; for (const k in R.bones) if (/^tail[_ .]?(0?1|base|root)$/i.test(k)){ R.tailBone=R.bones[k]; break; }
     mx.update(Math.random()*2); });
@@ -524,7 +524,7 @@ function petPoseGlb(p,dt,moving,sit,sleep,hop,sad){
   if (fly){ bobY+=st.fy+(sleep?T.h*.5:Math.sin(t*2.2)*.05); bodyX=moving?.28*mv:0; }   // 졸면 땅에 내려앉아요
   R.bob.position.y=damp(R.bob.position.y,bobY,fly?20:30,dt); R.body.rotation.x=damp(R.body.rotation.x,bodyX,8,dt);
   if (!R.mixer) return;
-  if (R.aVil&&R.aRun){ const use=R.inVil?R.aVil:R.aRun; if (R.aMove!==use){ R.aMove.setEffectiveWeight(0); R.aMove=use; } }   // 마을에서는 마을 달리기
+  if (R.aVil&&R.aRun&&!R.aGal){ const use=R.inVil?R.aVil:R.aRun; if (R.aMove!==use){ R.aMove.setEffectiveWeight(0); R.aMove=use; } }   // 마을에서는 마을 달리기
   const want=fly?(sleep?0:1):(moving?1:0); R.mw=damp(R.mw,want,6,dt);
   // 앉기 · 잠자기 애니메이션이 있으면 섞어요: 들어갈 때 처음부터(앉는 모습 · 눕는 모습) 하고 끝 자세로 멈춰 있어요
   //  (없으면 가만히 애니메이션을 느리게 + 고개 숙이기)
@@ -538,6 +538,12 @@ function petPoseGlb(p,dt,moving,sit,sleep,hop,sad){
   if (R.aMove&&R.aMove!==R.aIdle) R.aMove.setEffectiveWeight(R.mw);
   if (R.aIdle) R.aIdle.setEffectiveWeight(R.aMove===R.aIdle?Math.max(R.mw,rest):rest);
   if (R.aMove) R.aMove.setEffectiveTimeScale(hop>0?1.7:fly?(moving?1+.3*mv:.6):Math.max(.6,Math.min(2.2,st.v/(T.runRef?(R.aMove===R.aVil?T.vilRef:T.runRef)*(R.wf||1):R.aMove.getClip().duration<.8?3.4:2.3))));   // runRef: 잰 발 빠르기(빠르기 1일 때)   // 걷는 빠르기에 맞춰 발을 굴러요 (짧은 달리기 동작은 조금 천천히)
+  if (R.aGal){   // 질주가 있으면: 느릴 땐 (마을)달리기, 빠르면 질주 — 둘 다 잰 보폭에 맞춰 발을 굴러요
+    const slow=R.aMove, wf=R.wf||1, v=st.v/wf, tsc=ref=>Math.max(.6,Math.min(2.2,st.v/(ref*wf)));
+    R.fast=R.fast?v>1.4:v>1.8; R.fw=damp(R.fw||0,R.fast?1:0,6,dt);
+    slow.setEffectiveWeight(R.mw*(1-R.fw)); slow.setEffectiveTimeScale(tsc(slow===R.aVil?T.vilRef:T.runRef));
+    R.aGal.setEffectiveWeight(R.mw*R.fw); R.aGal.setEffectiveTimeScale(tsc(T.galRef));
+    if (R.aRun&&R.aRun!==slow) R.aRun.setEffectiveWeight(0); }
   if (R.aIdle&&R.aIdle!==R.aMove) R.aIdle.setEffectiveTimeScale(sleep&&!R.aSleep?.35:1);
   R.mixer.update(dt);
   for (const m of R.lids) m.visible=m.morphTargetInfluences[0]>.02;   // 눈을 뜨고 있을 때는 아예 숨겨요 (멀리서 눈 위로 비쳐 보이지 않게)
