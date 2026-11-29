@@ -417,7 +417,10 @@ function petClipLoops(c){ for (const tr of c.tracks){ const v=tr.values, n=tr.ge
     if (/quaternion$/.test(tr.name)){ const d=Math.abs(v[0]*v[L]+v[1]*v[L+1]+v[2]*v[L+2]+v[3]*v[L+3]); if (2*Math.acos(Math.min(1,d))>.06) return false; }
     else { const lim=/position$/.test(tr.name)?.01:.05; for (let i=0;i<n;i++) if (Math.abs(v[i]-v[L+i])>lim) return false; } }
   return true; }
-function petDispose(R){ R.dead=true; if (R.mixer) R.mixer.stopAllAction(); R.g.traverse(o=>{ if (o.isSkinnedMesh&&o.skeleton) o.skeleton.dispose(); }); }
+function petDispose(R){ R.dead=true; if (R.mixer){ try{ R.mixer.stopAllAction(); R.mixer.uncacheRoot(R.mixer.getRoot()); }catch(e){} }
+  if (R.z&&R.z.material) R.z.material.dispose();
+  if (R.spark) R.spark.forEach(s=>{ if (s&&s.material) s.material.dispose(); });
+  R.g.traverse(o=>{ if (o.isSkinnedMesh&&o.skeleton) o.skeleton.dispose(); }); }
 function makePet(type){
   const T0=PET_TYPES[type]; if (T0&&T0.glb) return makeGlbPet(type,T0);
   const g=petTpl(type).g.clone(true), R={g,eyes:[],legs:[],ears:[],wings:[],tail:null,head:null}, arr={eye:R.eyes,leg:R.legs,ear:R.ears,wing:R.wings};
@@ -453,7 +456,9 @@ const damp=(a,b,k,dt)=>a+(b-a)*Math.min(1,k*dt);
 function petsTick(){
   PET_CAP.value=(typeof bloom!=='undefined'&&bloom&&bloom.enabled&&typeof composer!=='undefined'&&composer)?Math.max(.3,bloom.threshold-.03):10;
   const now=performance.now()/1000, dt=PET_LAST?Math.min(.1,now-PET_LAST):0; PET_LAST=now;
-  for (let i=PETS.length-1;i>=0;i--){ const p=PETS[i]; if (!p.R.g.parent){ PETS.splice(i,1); if (p.R.glb) petDispose(p.R); continue; } if (!p.ch.root.parent) continue;
+  for (let i=PETS.length-1;i>=0;i--){ const p=PETS[i];
+    if (!p.R.g.parent||(p.ch.root&&p.ch.root.userData&&p.ch.root.userData.disposed)){ PETS.splice(i,1); petDispose(p.R); continue; }
+    if (!p.ch.root.parent||(typeof inScene==='function'&&!inScene(p.ch.root))) continue;
     try{ petUpdate(p,dt,now); }catch(e){} }
 }
 function petUpdate(p,dt,now){

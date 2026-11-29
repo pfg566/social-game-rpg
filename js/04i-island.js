@@ -462,14 +462,19 @@ function islWaveStart(d){
   if (!d.boss && !PARTY.on && (S.tour.st==='none'||S.tour.st==='done')) S.tourAt=W.t+9;
   if (d.boss) islBossLand(liveBoss()); }
 function islWaveDone(){ const S=W.isl; return MAPK!=='island' || !S || (S.spawned>=S.quota && !parcels.length && !S.thiefQ.length); }
+const _isBeamGeo=new THREE.CylinderGeometry(.35,.55,5,14,1,true), _isRingGeo=new THREE.RingGeometry(.55,.85,28);
+const _isBeamMat=[new THREE.MeshBasicMaterial({color:PARCEL_COL,transparent:true,opacity:.25,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}),
+  new THREE.MeshBasicMaterial({color:0xffd34d,transparent:true,opacity:.25,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending})];
+const _isRingMat=[new THREE.MeshBasicMaterial({color:PARCEL_COL,transparent:true,opacity:.6,side:THREE.DoubleSide,depthWrite:false}),
+  new THREE.MeshBasicMaterial({color:0xffd34d,transparent:true,opacity:.6,side:THREE.DoubleSide,depthWrite:false})];
 function spawnParcel(){
   const S=W.isl; let di; do { di=Math.floor(Math.random()*ISL_HOUSES.length); } while (di===S.lastDest && ISL_HOUSES.length>1); S.lastDest=di;
   const a=rnd(0,6.283), r=rnd(.3,1.8), x=ISL_DOCK.x+Math.cos(a)*r, z=ISL_DOCK.z+Math.sin(a)*r, exp=S.spawned>=1&&Math.random()<.34;
   const g=new THREE.Group(); g.position.set(x,0,z);
   const mesh=makeBox(exp); mesh.position.y=.75; g.add(mesh);
-  const col=exp?0xffd34d:PARCEL_COL;
-  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.35,.55,5,14,1,true),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.25,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending})); beam.position.y=2.5; g.add(beam);
-  const ring=new THREE.Mesh(new THREE.RingGeometry(.55,.85,28),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.6,side:THREE.DoubleSide,depthWrite:false})); ring.rotation.x=-Math.PI/2; ring.position.y=.07; g.add(ring);
+  const col=exp?0xffd34d:PARCEL_COL, mi=exp?1:0;
+  const beam=new THREE.Mesh(_isBeamGeo,_isBeamMat[mi]); beam.position.y=2.5; g.add(beam);
+  const ring=new THREE.Mesh(_isRingGeo,_isRingMat[mi]); ring.rotation.x=-Math.PI/2; ring.position.y=.07; g.add(ring);
   (IS.root||scene).add(g);
   parcels.push({state:'ground',x,z,dest:di,g,mesh,beam,ring,born:W.t,express:exp});
   S.spawned++; fx.burst(x,1,z,col,10,3);
@@ -522,7 +527,10 @@ function thiefAI(m,dt){
 
 /* ---------- 🧳 공정 여행 관광객: 여객선이 오면 퀴즈를 맞히고, 마을 가게(민박 · 전통 시장 · 체험 공방)로 안내해요 ---------- */
 const IS_TPATH=[[IS_FERRY.x-1.5,IS_FERRY.z],[IS_FPIER.x+.2,IS_FERRY.z],[IS_FPIER.x,-30],[IS_WAIT.x,IS_WAIT.z]];
-function islTourClear(T){ if (T&&T.c&&T.c.root.parent) T.c.root.parent.remove(T.c.root); if (T) { T.c=null; if (T.mk&&T.mk.parent) T.mk.parent.remove(T.mk); T.mk=null; } }
+function islTourClear(T){
+  if (T&&T.c){ if (T.c.root.parent) T.c.root.parent.remove(T.c.root); charDispose(T.c.root,T.c.mixer,T.c.root); T.c=null; }
+  if (T&&T.mk){ if (T.mk.parent) T.mk.parent.remove(T.mk); if (T.mk.material){ if (T.mk.material.map) T.mk.material.map.dispose(); T.mk.material.dispose(); } T.mk=null; }
+}
 function islTourSpawn(T){
   const jobs=Object.keys(DEFAULTS), job=jobs[Math.floor(Math.random()*jobs.length)];
   let c=null; try{ c=makePlayerChar(job); dressP2(c,cfLookFix(job,cfRandLook(job))).catch(()=>{}); cfAnimKeys(c); }catch(e){ c=makeChar('rogue',1,{idle:'Idle',run:'Running_A'}); c.anim.actions.cidle=c.anim.actions.idle; c.anim.actions.crun=c.anim.actions.run; }
@@ -584,14 +592,14 @@ function islandTick(dt){
   if (!PEACE_RUN && !mobs.length && !W.gate && (parcels.length || S.spawned<S.quota) && W.t>=S.waitHint){ S.waitHint=W.t+9; flashPrompt('남은 택배를 모두 배달하면 웨이브가 끝나요',2.5); } }
 
 /* ---------- 매 프레임 (그림) ---------- */
-const IS_FR=new THREE.Frustum(), IS_PM=new THREE.Matrix4(), IS_DB=new THREE.Vector2();
+const IS_FR=new THREE.Frustum(), IS_PM=new THREE.Matrix4(), IS_DB=new THREE.Vector2(), _isSunD=new THREE.Vector3();
 function islandLook(real,dt){
   if (MAPK!=='island' || !IS.built){ if (islArrow) islArrow.visible=false; if (islArrow2) islArrow2.visible=false; return; }
   const play=W.state==='play';
   GF_SEE.value=(play&&!(typeof SHOP!=='undefined'&&SHOP.open))?1:0;
   if (!IS.skyOff){ IS.skyOff=true; gfSkyVis(false); clouds.forEach(c=>c.visible=true); }
   NAT_U.uTime.value=real; NAT_U.uCam.value.copy(camera.position); NAT_U.uPlr.value.set(P.x,1.1,P.z);
-  const fc=scene.fog.color, sunD=new THREE.Vector3().copy(sun.position).sub(sun.target.position).normalize();
+  const fc=scene.fog.color, sunD=_isSunD.copy(sun.position).sub(sun.target.position).normalize();
   if (IS.skyU){ IS.skyU.uTime.value=real; IS.skyU.uFog.value.copy(fc); IS.sky.position.copy(camera.position); IS.skyU.uSun.value.copy(sunD); }
   if (IS.WU){ const U=IS.WU; U.uTime.value=real; U.uFog.value.copy(fc); U.uFogN.value=scene.fog.near; U.uFogF.value=scene.fog.far; U.uTop.value.copy(IS.skyU.uTop.value); U.uHor.value.copy(IS.skyU.uHor.value); U.uSun.value.copy(sunD); }
   if (IS.U){ const U=IS.U; U.uPlayer.value.set(P.x,0,P.z); U.uCenter.value.set(P.x,P.z-4); U.uFog.value.copy(fc); U.uFogN.value=scene.fog.near; U.uFogF.value=scene.fog.far; U.uSun.value.copy(sunD); }

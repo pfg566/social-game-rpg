@@ -128,7 +128,21 @@ function openPartyPanel(){
   if (PARTY.rid) showRoom(); else showList();
 }
 function closePartyPanel(){ if (PARTY.rid) return; PP.open=false; $('#partyPanel').hidden=true; stopList(); }
+function ppClosePanel(){ PP.open=false; const p=$('#partyPanel'); if (p) p.hidden=true; stopList(); }
 function stopList(){ if (PP.listRef){ PP.listRef.off('value',PP.listCb); PP.listRef=null; } }
+function partyArmDisconnect(){
+  if (!PARTY.rid||!fbDb) return;
+  try{
+    if (PARTY.host){ pRef(idxPath()).onDisconnect().remove(); pRef(livePath()).onDisconnect().remove(); }
+    else { pRef(idxPath()+'/m/'+PARTY.me).onDisconnect().remove(); if (PARTY.on) pRef(livePath()+'/p/'+PARTY.me).onDisconnect().remove(); }
+  }catch(e){}
+}
+function partyWatchConn(){
+  if (PARTY.connRef||!fbDb) return;
+  const r=fbDb.ref('.info/connected'), cb=s=>{ if (s.val()===true&&PARTY.rid) partyArmDisconnect(); };
+  r.on('value',cb,()=>{}); PARTY.connRef=[r,cb];
+}
+function partyStopConn(){ if (PARTY.connRef){ const [r,cb]=PARTY.connRef; r.off('value',cb); PARTY.connRef=null; } }
 function showList(){
   $('#ppList').hidden=false; $('#ppRoom').hidden=true; ppNote(partyGateOpen()?'같은 반 친구가 만든 방에 들어가거나, 새 방을 만들어요. 한 방에 5명까지 · 🧠 퀴즈 점령은 보통 정도, ⚔️ 몹 막기는 보통보다 조금 쉬워요.':gateWhy());
   stopList(); PP.listRef=pRef('partyIdx/'+PARTY.cid);
@@ -167,21 +181,21 @@ async function createRoom(){
   if (!partyGateOpen()){ ppNote(gateWhy(),'err'); return; }
   if (modeLocked(PP.mode)){ ppNote(lockWhy(PP.mode),'err'); return; }
   PARTY.cid=partyCid(); PARTY.me=myUid(); if (!PARTY.cid||!PARTY.me){ ppNote('로그인 정보를 확인하지 못했어요. 새로고침 후 다시 해 주세요.','err'); return; }
-  const rid=pRef('partyIdx/'+PARTY.cid).push().key; PARTY.rid=rid;
+  const rid=pRef('partyIdx/'+PARTY.cid).push().key; PARTY.rid=rid; PARTY.host=true;
   const room={meta:{host:PARTY.me,hostName:myName().slice(0,12),mode:PP.mode,state:'wait',at:firebase.database.ServerValue.TIMESTAMP},m:{[PARTY.me]:memberInfo()}};
   try{
     await withTimeout(pRef(idxPath()).set(room),8000);
     await withTimeout(pRef(livePath()+'/host').set(PARTY.me),8000);
-    try{ pRef(idxPath()).onDisconnect().remove(); pRef(livePath()).onDisconnect().remove(); }catch(e){}
+    partyArmDisconnect(); partyWatchConn();
     showRoom();
-  }catch(e){ const code=String(e&&(e.code||e.message)||'오류'); try{ pRef(idxPath()).remove().catch(()=>{}); }catch(_){} PARTY.rid=''; ppNote(`방을 만들지 못했어요 (${code}).`+(/permission/i.test(code)?' 선생님께 보안 규칙이 최신인지 알려 주세요.':' 잠시 뒤 다시 해 보세요.'),'err'); }
+  }catch(e){ const code=String(e&&(e.code||e.message)||'오류'); try{ pRef(idxPath()).remove().catch(()=>{}); }catch(_){} PARTY.rid=''; PARTY.host=false; ppNote(`방을 만들지 못했어요 (${code}).`+(/permission/i.test(code)?' 선생님께 보안 규칙이 최신인지 알려 주세요.':' 잠시 뒤 다시 해 보세요.'),'err'); }
 }
 async function joinRoom(rid){
   const r=PP.rooms[rid]; if (!r) return; if (!partyGateOpen()){ ppNote(gateWhy(),'err'); return; }
   if (modeLocked(r.meta.mode)){ ppNote(lockWhy(r.meta.mode),'err'); return; }
   if (Object.keys(r.m||{}).length>=5){ ppNote('방이 가득 찼어요.','err'); return; }
-  PARTY.rid=rid; PARTY.me=myUid();
-  try{ await withTimeout(pRef(idxPath()+'/m/'+PARTY.me).set(memberInfo()),8000); try{ pRef(idxPath()+'/m/'+PARTY.me).onDisconnect().remove(); }catch(e){} showRoom(); }
+  PARTY.rid=rid; PARTY.me=myUid(); PARTY.host=false;
+  try{ await withTimeout(pRef(idxPath()+'/m/'+PARTY.me).set(memberInfo()),8000); partyArmDisconnect(); partyWatchConn(); showRoom(); }
   catch(e){ const code=String(e&&(e.code||e.message)||'오류'); PARTY.rid=''; ppNote(`들어가지 못했어요 (${code}). 잠시 뒤 다시 해 보세요.`,'err'); }
 }
 function showRoom(){
@@ -207,14 +221,18 @@ function renderRoom(r){
   $('#ppRoomNote').textContent=lk?lockWhy(r.meta.mode)+' 방에서 나가 다른 방을 골라 주세요.':host?'친구들이 다 들어오면 시작을 눌러요. 아래에서 직업을 바꿀 수 있어요.':'방장이 시작하면 바로 게임이 열려요. 아래에서 직업을 바꿀 수 있어요.';
 }
 function leaveRoomLocal(){
+  partyStopConn();
   if (PARTY.roomRef){ PARTY.roomRef.off('value',PARTY.roomCb); PARTY.roomRef=null; }
   PARTY.rid=''; PARTY.room=null; PARTY.host=false;
   if (PP.open) showList();
 }
 async function leaveRoom(){
-  const wasHost=PARTY.host, ip=idxPath(), lp=livePath();
+  const wasHost=PARTY.host, ip=idxPath(), lp=livePath(), me=PARTY.me;
   leaveRoomLocal();
-  try{ if (wasHost){ await pRef(ip).remove(); await pRef(lp).remove(); } else await pRef(ip+'/m/'+PARTY.me).remove(); }catch(e){}
+  try{
+    if (wasHost){ pRef(ip).onDisconnect().cancel(); pRef(lp).onDisconnect().cancel(); await pRef(ip).remove(); await pRef(lp).remove(); }
+    else { pRef(ip+'/m/'+me).onDisconnect().cancel(); await pRef(ip+'/m/'+me).remove(); }
+  }catch(e){}
 }
 async function hostStart(){
   if (!PARTY.host || !PARTY.room || !partyGateOpen()) return;
@@ -251,7 +269,7 @@ function startPartyGame(r){
   if (knight) knight.anim.onAct=PCH[JOB].anim.onAct;
   // 친구 캐릭터
   PARTY.order.forEach(u=>{ if (u!==PARTY.me) makeRemote(u,PARTY.members[u]); });
-  try{ pRef(livePath()+'/p/'+PARTY.me).onDisconnect().remove(); }catch(e){}
+  partyArmDisconnect(); partyWatchConn();
   // 실시간 소식 듣기
   const onP=s=>{ const u=s.key; if (u===PARTY.me) return; const R=PARTY.rp[u]; const st=s.val(); if (!R||!st) return; remoteNet(R,st); };
   listen(livePath()+'/p','child_added',onP); listen(livePath()+'/p','child_changed',onP);
@@ -664,13 +682,22 @@ function partyEnd(win,reason,bonus){
   $('#endTitle').textContent=T[0]; $('#endMsg').textContent=T[1]+(PARTY.bonus?` 거점을 지킨 보너스 +${PARTY.bonus}점.`:'')+' 아래 틀린 문제를 한 번 더 읽어 보고 마무리해요.';
   $('#againBtn').hidden=true; $('#partyHud').hidden=true; $('#partyList').hidden=true;
   partyOff();
+  if (PARTY.roomRef){ PARTY.roomRef.off('value',PARTY.roomCb); PARTY.roomRef=null; }
 }
-function partyCleanup(){
+function partyCleanup(isUnload){
   const wasOn=PARTY.on;
-  partyOff(); removeRemotes(); RPROJ.forEach(p=>scene.remove(p.mesh)); RPROJ.length=0;
-  if (PARTY.rid){ const host=PARTY.host, ip=idxPath(), lp=livePath();
-    if (host) { pRef(ip).remove().catch(()=>{}); pRef(lp).remove().catch(()=>{}); } else pRef(ip+'/m/'+PARTY.me).remove().catch(()=>{});
-    try{ pRef(ip).onDisconnect().cancel(); pRef(lp).onDisconnect().cancel(); }catch(e){} }
+  partyOff(); partyStopConn(); removeRemotes(); RPROJ.forEach(p=>scene.remove(p.mesh)); RPROJ.length=0;
+  if (PARTY.rid){ const host=PARTY.host, ip=idxPath(), lp=livePath(), me=PARTY.me;
+    if (!isUnload){
+      if (host){
+        try{ pRef(ip).onDisconnect().cancel(); pRef(lp).onDisconnect().cancel(); }catch(e){}
+        pRef(ip).remove().catch(()=>{}); pRef(lp).remove().catch(()=>{});
+      } else {
+        try{ pRef(ip+'/m/'+me).onDisconnect().cancel(); pRef(lp+'/p/'+me).onDisconnect().cancel(); }catch(e){}
+        pRef(ip+'/m/'+me).remove().catch(()=>{}); pRef(lp+'/p/'+me).remove().catch(()=>{});
+      }
+    }
+  }
   if (PARTY.roomRef){ PARTY.roomRef.off('value',PARTY.roomCb); PARTY.roomRef=null; }
   Object.assign(PARTY,{on:false,host:false,rid:'',room:null,ended:false,snap:null,bonus:0});
   for (const j in PCH) PCH[j].anim.onAct=null;
@@ -678,7 +705,7 @@ function partyCleanup(){
   if (wasOn && MAPK==='conquest'){ try{ applyPlay(); }catch(e){} }
 }
 $('#homeBtn').addEventListener('click',()=>{ if (PARTY.on||PARTY.rid) partyCleanup(); });
-addEventListener('beforeunload',()=>{ if (PARTY.rid) partyCleanup(); });
+addEventListener('beforeunload',()=>{ if (PARTY.rid) partyCleanup(true); });
 
 /* ---------- 버튼 ---------- */
 $('#partyBtn').addEventListener('click',openPartyPanel);

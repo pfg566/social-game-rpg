@@ -90,6 +90,7 @@ function buildRaid(){
   RAID.dyn=new THREE.Group(); scene.add(RAID.dyn);
   RAID.orbMat=new THREE.SpriteMaterial({map:glowTex,color:0xb48cff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
   RAID.ringGeo=new THREE.RingGeometry(.5,.66,28);
+  RAID.ringMat=new THREE.MeshBasicMaterial({color:0xc4b5fd,transparent:true,opacity:.7,depthWrite:false});
   /* 쓰러진 친구 표시 (모든 친구가 같이 써요): 구조 고리 · 차오르는 막대 · 보호막 방울 · 머리 위 글씨 */
   RAID.helpGeo=new THREE.RingGeometry(RD_RESC_R-.16,RD_RESC_R,48);
   RAID.helpMat=new THREE.MeshBasicMaterial({color:0x4ade80,transparent:true,opacity:.7,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
@@ -200,15 +201,25 @@ async function raidRestore(k){
 /* ---------- 네트워크 ---------- */
 function raidListen(){
   raidOff(); const c=RAID.cid, me=myUid(); if (!c||!fbDb) return;
+  RAID.piWait={};
   const L=(path,ev,cb)=>{ const r=fbDb.ref(path); r.on(ev,cb,()=>{}); RAID.refs.push([r,ev,cb]); };
   L(`raid/${c}/st`,'value',s=>raidOnSt(s.val()));
-  L(`raid/${c}/pi`,'child_added',s=>{ RAID.pi[s.key]=s.val()||{}; }); L(`raid/${c}/pi`,'child_changed',s=>{ RAID.pi[s.key]=s.val()||{}; });
+  const onPi=s=>{ RAID.pi[s.key]=s.val()||{}; const w=RAID.piWait&&RAID.piWait[s.key]; if (w){ clearTimeout(w.t); delete RAID.piWait[s.key]; raidRemoteNet(s.key,w.v); } };
+  L(`raid/${c}/pi`,'child_added',onPi); L(`raid/${c}/pi`,'child_changed',onPi);
   const onP=s=>{ if (s.key===me) return; raidRemoteNet(s.key,s.val()); };
   L(`raid/${c}/pl`,'child_added',onP); L(`raid/${c}/pl`,'child_changed',onP); L(`raid/${c}/pl`,'child_removed',s=>raidRemoveOne(s.key));
-  if (me) L(`raid/${c}/rk/${me}`,'value',s=>{ RAID.rank=+s.val()||0; });
-  try{ if (me) fbDb.ref(`raid/${c}/pl/${me}`).onDisconnect().remove(); }catch(e){}
+  if (me){
+    L(`raid/${c}/rk/${me}`,'value',s=>{ RAID.rank=+s.val()||0; });
+    const cr=fbDb.ref('.info/connected'), ccb=s=>{ if (s.val()===true&&RAID.on&&RAID.cid===c){ try{ fbDb.ref(`raid/${c}/pl/${me}`).onDisconnect().remove(); }catch(e){} RAID.lastSent=''; } };
+    cr.on('value',ccb,()=>{}); RAID.connRef=[cr,ccb,c,me];
+  }
 }
-function raidOff(){ RAID.refs.forEach(([r,ev,cb])=>{ try{ r.off(ev,cb); }catch(e){} }); RAID.refs=[]; }
+function raidOff(){
+  RAID.refs.forEach(([r,ev,cb])=>{ try{ r.off(ev,cb); }catch(e){} }); RAID.refs=[];
+  if (RAID.piWait){ for (const k in RAID.piWait) clearTimeout(RAID.piWait[k].t); RAID.piWait={}; }
+  if (RAID.connRef){ const [cr,ccb,c,me]=RAID.connRef; cr.off('value',ccb); RAID.connRef=null;
+    try{ fbDb.ref(`raid/${c}/pl/${me}`).onDisconnect().cancel(); fbDb.ref(`raid/${c}/pl/${me}`).remove().catch(()=>{}); }catch(e){} }
+}
 function raidSend(dt){
   RAID.sendT-=dt; if (RAID.sendT>0||!RAID.cid) return; RAID.sendT=.15;
   // 1 넘어짐·쓰러짐 · 2 문제 푸는 중 · 4 맞음 · 8 쓰러짐(하트 0) · 16 친구 구조를 이미 받음 · 32 사슬 · 64 보호막
@@ -228,10 +239,16 @@ function raidFlush(force){
 }
 function raidDecP(v){ const a=String(v).split(','); return {t:+a[0],x:+a[1]/10,z:+a[2]/10,f:+a[3]/100,fl:+a[4]|0,ak:+a[5]|0,an:+a[6]|0,bd:+a[7]|0}; }
 async function raidRemoteNet(u,v){
-  if (v==null) return; const st=raidDecP(v); let R=RAID.rp[u];
-  if (!R){ if (RAID.rp[u]===null) return; RAID.rp[u]=null; let info=RAID.pi[u];
-    if (!info){ try{ info=(await fbDb.ref(`raid/${RAID.cid}/pi/${u}`).once('value')).val()||{}; }catch(e){ info={}; } RAID.pi[u]=info; }
-    if (!RAID.on||RAID.rp[u]!==null){ if (RAID.rp[u]===null) delete RAID.rp[u]; return; }
+  if (v==null||!RAID.on) return; const st=raidDecP(v); let R=RAID.rp[u];
+  if (!R){ if (RAID.rp[u]===null) return;
+    let info=RAID.pi[u];
+    if (!info){
+      const pw=RAID.piWait||(RAID.piWait={});
+      if (pw[u]){ pw[u].v=v; return; }
+      pw[u]={v,t:setTimeout(async()=>{ const cur=pw[u]; delete pw[u]; if (!cur||!RAID.on||RAID.rp[u]) return;
+        let inf=RAID.pi[u]; if (!inf){ try{ inf=(await fbDb.ref(`raid/${RAID.cid}/pi/${u}`).once('value')).val()||{}; }catch(e){ inf={}; } RAID.pi[u]=inf; }
+        raidRemoteNet(u,cur.v); },1200)};
+      return; }
     R=raidMakeRemote(u,info,st); RAID.rp[u]=R; }
   if (R.st){ let dts=(st.t-R.st.t)/100; if (dts<0) dts+=600; if (dts>.03&&dts<1.5){ R.vx=(st.x-R.st.x)/dts; R.vz=(st.z-R.st.z)/dts; const sp=Math.hypot(R.vx,R.vz); if (sp>14){ R.vx*=14/sp; R.vz*=14/sp; } } else { R.vx=R.vz=0; } }
   const pf=R.st?R.st.fl:0, nm=(R.info&&R.info.n)||'친구';
@@ -250,7 +267,7 @@ function raidMakeRemote(u,info,st){
   const job=JOBS[info.job]?info.job:'knight', ch=makePlayerChar(job), g=new THREE.Group(); g.add(ch.root); RAID.dyn.add(g); remoteLite(ch,g);   // 친구는 동그란 그림자만
   dressP2(ch,{...DEFAULTS[job],...(info.look||{})}).catch(()=>{});
   const tag=twTag(info.n||'친구',null); tag.position.y=3.05; g.add(tag);
-  const ring=new THREE.Mesh(RAID.ringGeo,new THREE.MeshBasicMaterial({color:0xc4b5fd,transparent:true,opacity:.7,depthWrite:false})); ring.rotation.x=-Math.PI/2; ring.position.y=.06; g.add(ring);
+  const ring=new THREE.Mesh(RAID.ringGeo,RAID.ringMat); ring.rotation.x=-Math.PI/2; ring.position.y=.06; g.add(ring);
   const book=twItemIcon('📖'); book.scale.set(.95,.95,1); book.position.y=3.85; book.visible=false; g.add(book);
   const mk=new THREE.Sprite(RAID.lblHelp); mk.scale.set(3,.68,1); mk.position.y=3.78; mk.renderOrder=9; mk.visible=false; g.add(mk);
   const hr=new THREE.Mesh(RAID.helpGeo,RAID.helpMat); hr.rotation.x=-Math.PI/2; hr.position.y=.07; hr.visible=false; g.add(hr);
@@ -260,7 +277,7 @@ function raidMakeRemote(u,info,st){
   ch.anim.setBase('idle'); g.position.set(st.x,0,st.z);
   return {u,info,job,ch,g,tag,ring,book,mk,hr,pr,chn,bub,st:null,x:st.x,z:st.z,f:st.f,vx:0,vz:0,netAt:0};
 }
-function raidRemoveOne(u){ const R=RAID.rp[u]; if (R){ RAID.dyn.remove(R.g); charDispose(R.ch.root,R.ch.mixer,R.g); } delete RAID.rp[u]; }
+function raidRemoveOne(u){ if (RAID.piWait&&RAID.piWait[u]){ clearTimeout(RAID.piWait[u].t); delete RAID.piWait[u]; } const R=RAID.rp[u]; if (R){ RAID.dyn.remove(R.g); charDispose(R.ch.root,R.ch.mixer,R.g); } delete RAID.rp[u]; }
 function raidRemoveAll(){ for (const u in RAID.rp) raidRemoveOne(u); RAID.rp={}; }
 function raidRemoteFx(R,k,bd){
   const dx=Math.sin(R.f), dz=Math.cos(R.f), J=RD_JOB[R.job]||RD_JOB.knight, near=Math.hypot(R.x-P.x,R.z-P.z)<26&&RAID.proj.length<40;
@@ -849,10 +866,11 @@ function raidClearDyn(){
   RAID.proj=[]; RAID.bl=[];
 }
 function raidEndUI(){
+  RAID.on=false;
   document.body.classList.remove('raidmode','rdstorm');
   ['#rdTop','#rdMe','#rdRank','#rdFeed','#rdWait','#rdEnd','#rdAtk','#rdToast','#rdHelp'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; });
   document.body.classList.remove('rdko'); if (RAID.chainFx) RAID.chainFx.visible=false;
-  raidOff(); raidClearDyn();
+  raidOff(); raidRemoveAll(); raidClearDyn();
 }
 $('#raidBtn')&&$('#raidBtn').addEventListener('click',raidJoin);
 $('#rdEndGo')&&$('#rdEndGo').addEventListener('click',raidFinish);

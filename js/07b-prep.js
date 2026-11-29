@@ -100,7 +100,7 @@ function prepFinish(){
 $('#prepGo').addEventListener('click',()=>{ if (performance.now()<UI_LOCK) return; const k=$('#prep').dataset.kind; if (k==='intro') prepNext(); else if (k==='done') prepFinish(); });
 $('#prepCards').addEventListener('click',e=>{ const b=e.target.closest('[data-up]'); if (b) prepChoose(+b.dataset.up); });
 addEventListener('keydown',e=>{
-  if ($('#prep').hidden) return;
+  if ($('#prep').hidden || e.key==='Escape') return;
   e.stopPropagation();
   if (e.target.closest && e.target.closest('input,textarea,select')) return;
   const m=/^(Digit|Numpad)([1-3])$/.exec(e.code);

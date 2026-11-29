@@ -183,7 +183,7 @@ const lvAsk=()=>{ if (NEWQ() && W.state==='play' && FUN.lv.pend>0) FUN.lv.want=t
 $('#lvPend').addEventListener('click',()=>{ lvAsk(); canvas.focus({preventScroll:true}); });
 addEventListener('keydown',e=>{ if (e.code!=='KeyF' || e.repeat || (e.target.closest&&e.target.closest('input,textarea,select'))) return; if (!NEWQ()||W.state!=='play'||MAPK==='village'||MAPK==='teamwar'||MAPK==='raid') return; lvAsk(); });
 addEventListener('keydown',e=>{
-  if ($('#lvUp').hidden) return; e.stopPropagation();
+  if ($('#lvUp').hidden || e.key==='Escape') return; e.stopPropagation();
   const m=/^(Digit|Numpad)([1-3])$/.exec(e.code); if (m){ e.preventDefault(); lvChoose(+m[2]-1); }
 },true);
 
@@ -195,7 +195,11 @@ function duelAsk(boss){
   b.asking=true; b.next=Infinity;
   SFX.wave(); fx.shock(boss.x,boss.z,6); fx.burst(boss.x,4,boss.z,0xc06bff,30,7); shake=.35;
   showBanner(boss.shield>0?'👑 보스가 문제를 냈어요! 맞히면 지식 방패가 깨져요':'👑 보스의 문제! 맞히면 보스가 휘청여요');
-  setTimeout(()=>{ if (W.state!=='play'||!liveBoss()){ b.asking=false; return; } openQuiz(item,{type:'bossq'}); $('#qtag').textContent='👑 보스의 문제'; $('#qtag').style.background='#7b2fd0'; },900);
+  setTimeout(()=>{
+    const blocked=W.state!=='play'||W.paused||!liveBoss()||!$('#quiz').hidden||!$('#lvUp').hidden||!$('#reviveIntro').hidden||!$('#quitPop').hidden;
+    if (blocked){ b.asking=false; b.next=W.t+2; const w=W.wrong&&W.wrong.find(x=>x.item===item); if (w) w.pending=false; return; }
+    openQuiz(item,{type:'bossq'}); $('#qtag').textContent='👑 보스의 문제'; $('#qtag').style.background='#7b2fd0';
+  },900);
 }
 function duelSettle(ok,extras){
   const boss=liveBoss(); if (!boss) return;
@@ -235,9 +239,9 @@ function funTick(dt){
   L0.calm=calm?(L0.calm||0)+dt:0;
   const free=W.state==='play' && !W.paused && $('#quiz').hidden && $('#prep').hidden && !W.loc && !W.revive && !W.review;
   if (free && L0.pend>0 && (L0.want || (L0.calm>=LV_CALM && !(FUN.am&&!FUN.am.done)))){ L0.want=false; L0.calm=0; lvOpen(); }
-  { const b=$('#lvPend'); const show=L0.pend>0&&W.state==='play'; if (b.hidden===show) b.hidden=!show; if (show){ const t=`🃏 레벨업 카드 ${L0.pend}장 · F`; if (b.textContent!==t) b.textContent=t; } }
+  { const b=$('#lvPend'); const show=L0.pend>0&&W.state==='play'; setHid(b,!show); if (show) setTxt(b,`🃏 레벨업 카드 ${L0.pend}장 · F`); }
   const L=FUN.lv, need=LV_NEED(L.n), t=QS_TIER(W.qs||0);
-  $('#lvLv').textContent=`Lv.${L.n}`; $('#lvXp').style.width=Math.min(100,L.xp/need*100)+'%';
-  $('#lvQs').textContent=(W.qs||0)>=1?`🔥 ${W.qs}연속${t?' · '+QS_NAME[t]:''}`:'';
-  $('#lvQs').className='lv-qs t'+t;
+  setTxt($('#lvLv'),`Lv.${L.n}`); setWid($('#lvXp'),Math.min(100,L.xp/need*100));
+  const lq=$('#lvQs'); setTxt(lq,(W.qs||0)>=1?`🔥 ${W.qs}연속${t?' · '+QS_NAME[t]:''}`:'');
+  const lc='lv-qs t'+t; if (lq.className!==lc) lq.className=lc;
 }

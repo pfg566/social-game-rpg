@@ -20,8 +20,10 @@ function skShare(root,prefer){
   return reps[0]||null;
 }
 /* 캐릭터를 장면에서 치울 때: 뼈대마다 그래픽 카드에 올린 뼈 텍스처를 지워요 (안 지우면 판마다 쌓여요). 재질 · 모양은 다른 캐릭터와 함께 쓰니 그대로 둬요 */
+function inScene(o){ let p=o; while (p){ if (p===scene) return true; p=p.parent; } return false; }
 function charDispose(root,mixer,g){
-  if (!root) return; const S=new Set(); root.traverse(o=>{ if (o.isSkinnedMesh&&o.skeleton) S.add(o.skeleton); }); S.forEach(s=>s.dispose());
+  if (!root) return; root.userData.disposed=true;
+  const S=new Set(); root.traverse(o=>{ if (o.isSkinnedMesh&&o.skeleton) S.add(o.skeleton); if (o.userData&&o.userData.ownMat&&o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m&&m.dispose()); } }); S.forEach(s=>s.dispose());
   if (mixer){ try{ mixer.stopAllAction(); mixer.uncacheRoot(mixer.getRoot()); }catch(e){} }
   if (g) g.traverse(o=>{ if (o.isSprite&&o.userData.ownTex){ if (o.material&&o.material.map) o.material.map.dispose(); if (o.material) o.material.dispose(); } });   // 친구 이름표·정답 깃발 그림과 재질도
 }
@@ -132,14 +134,15 @@ const qTex=canvasTex(128,160,(g,w,h)=>{ g.fillStyle='#efe2c0'; roundRect(g,6,6,w
   g.fillStyle='#5a3d14'; g.font='96px Jua, "Malgun Gothic", sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('?',w/2,h/2+6); });
 qTex.wrapS=qTex.wrapT=THREE.ClampToEdgeWrapping;
 const cardGeo=new THREE.PlaneGeometry(.85,1.06), cardMat=new THREE.MeshBasicMaterial({map:qTex,side:THREE.DoubleSide,transparent:true,toneMapped:false});
+const cardBeamGeo=new THREE.CylinderGeometry(.35,.5,4,14,1,true), cardGlowGeo=new THREE.RingGeometry(.45,.75,28);
 const cardBeamMat=new THREE.MeshBasicMaterial({color:0xffc531,transparent:true,opacity:.22,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
 const cardGlowMat=new THREE.MeshBasicMaterial({color:0xffc531,transparent:true,opacity:.45,side:THREE.DoubleSide,depthWrite:false});
 let cards=[];
 function dropCard(x,z){
   const g=new THREE.Group();
   const card=new THREE.Mesh(cardGeo,cardMat); card.position.y=1.2;
-  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.35,.5,4,14,1,true),cardBeamMat); beam.position.y=2;
-  const glow=new THREE.Mesh(new THREE.RingGeometry(.45,.75,28),cardGlowMat); glow.rotation.x=-Math.PI/2; glow.position.y=.06;
+  const beam=new THREE.Mesh(cardBeamGeo,cardBeamMat); beam.position.y=2;
+  const glow=new THREE.Mesh(cardGlowGeo,cardGlowMat); glow.rotation.x=-Math.PI/2; glow.position.y=.06;
   g.add(card,beam,glow); g.position.set(x,0,z); scene.add(g);
   cards.push({m:g,card,x,z,born:W.t}); fx.burst(x,1,z,0xffc531,8,3);
 }

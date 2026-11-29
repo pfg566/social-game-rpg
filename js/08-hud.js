@@ -86,7 +86,7 @@ function fillSchools(){
   }
   const sids=[...new Set(act.map(([k,c])=>c.sid))].sort((a,b)=>((SCHOOLS[a].order||0)-(SCHOOLS[b].order||0))||SCHOOLS[a].name.localeCompare(SCHOOLS[b].name,'ko'));
   $('#pkSchWrap').hidden=sids.length<2; $('#classPick').classList.toggle('one',sids.length<2);
-  $('#pkSch').innerHTML=sids.map(id=>`<option value="${id}">${esc(SCHOOLS[id].name)}</option>`).join('');
+  $('#pkSch').innerHTML=sids.map(id=>`<option value="${esc(id)}">${esc(SCHOOLS[id].name)}</option>`).join('');
   let saved=''; try{ saved=localStorage.getItem('gsd-sch')||''; }catch(e){}
   if (sids.includes(saved)) $('#pkSch').value=saved;
   fillClasses();
@@ -96,7 +96,7 @@ function fillClasses(){
   const sid=$('#pkSch').value;
   const list=Object.entries(CLASSES).filter(([k,c])=>!c.hidden&&c.sid===sid).sort((a,b)=>(b[1].year-a[1].year)||(a[1].grade-b[1].grade)||(a[1].cls-b[1].cls));
   const years=new Set(list.map(([k,c])=>c.year));
-  $('#pkCls').innerHTML='<option value="">학급 선택</option>'+list.map(([k,c])=>`<option value="${k}">${years.size>1?c.year+'년 ':''}${clsLabel(c)}</option>`).join('');
+  $('#pkCls').innerHTML='<option value="">학급 선택</option>'+list.map(([k,c])=>`<option value="${esc(k)}">${years.size>1?esc(c.year)+'년 ':''}${esc(clsLabel(c))}</option>`).join('');
   let saved=''; try{ saved=localStorage.getItem('gsd-cid')||''; }catch(e){}
   if (list.some(([k])=>k===saved)) $('#pkCls').value=saved;
 }
@@ -167,11 +167,12 @@ function limitTick(){
   if (s<=60 && W.limWarn<1){ W.limWarn=1; showBanner('1분 남았어요!'); }
   if (s<=30 && W.limWarn<2){ W.limWarn=2; flashPrompt('30초 남았어요! 서둘러요',2.5); }
   if (rem>0) return;
-  // 퀴즈 창이 열려 있으면 그 문제까지는 풀고 끝나요
-  if (!H.quiz.hidden){ setTxt(H.timeTxt,'이 문제까지!'); return; }
+  // 퀴즈 · 복습 · 레벨업 · 부활 · 정비 창이 열려 있으면 그 단계까지는 마치고 끝나요
+  const busyModal=!H.quiz.hidden || !$('#reviewIntro').hidden || !$('#lvUp').hidden || !$('#reviveIntro').hidden || !$('#prep').hidden;
+  if (busyModal){ setTxt(H.timeTxt,'이 문제까지!'); return; }
   W.timeUp=true; endGame(false);
 }
-function esc(s){ return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function questionText(item){ return item.kind==='cls' ? `“${item.q}” ${ZCFG.q}` : item.kind==='ox' ? `[O/X] ${item.q}` : item.q; }
 function pct(r){ return r.asked?Math.round(r.correct/r.asked*100):0; }
 function resultText(r){
