@@ -54,6 +54,9 @@ function charBob(c,dt,moving){
   c.bobK=(c.bobK||0)+((on?1:0)-(c.bobK||0))*Math.min(1,dt*10);
   const ph=a?a.time/a.getClip().duration*Math.PI*4:0;   // 한 번 돌 때 두 걸음
   c.inner.position.y=Math.abs(Math.sin(ph))*.045*c.bobK; c.inner.rotation.x=.11*c.bobK; c.inner.rotation.z=Math.sin(ph/2)*.035*c.bobK; }
+/* 따로 정한 빠르기로 움직이는 모드(레이드 · 점령전 · 발판 · 카페 · 수업)의 달리기 동작 배속:
+   기존 캐릭터는 원래대로 1.15, 루미처럼 보폭을 잰 캐릭터는 실제 움직이는 빠르기에 맞춰요 (발이 덜 미끄러지게) */
+function modeRunTs(c,sp){ return c&&c.own&&c.runRef?Math.min(c.runMax||2,Math.max(.8,sp/c.runRef)):1.15; }
 function pkeyFor(job){ if (job==='mage'&&lumiOn()){ if (GL.p_lumi) return 'lumi'; lumiLoad(); } return job; }
 /* ---------- 여럿이 하는 판의 친구 캐릭터: 진짜 그림자 대신 발밑 동그란 그림자 ----------
    진짜 그림자는 그림자 지도에 캐릭터를 한 번 더 그려요 (친구 20명이면 조각 150개를 더). 동그란 그림자는 판 하나라 거의 공짜예요. */

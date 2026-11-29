@@ -14,7 +14,9 @@
    레이드 점수 = 맞힌 문제 ×100 (+빨리 맞히면 최대 50) · 쓰러져서 맞힌 문제 ×50 · 보스 피해 30마다 1점
    파일은 01 → 13 순서로 불러와요. 모든 파일이 같은 전역 공간을 함께 써요. */
 const RD_R=24, RD_SC=3.8, RD_BR=2.9, RD_INTRO=8, RD_PAT=7, RD_PAT0=5, RD_QCD=9, RD_QAUTO=4;
-const RD_HEART=3, RD_RESC=2, RD_RESC_R=1.9, RD_KOQ=1.2, RD_CHAIN=4, RD_GUARD=3, RD_CH_R=3.3, RD_PULL_R=10.2, RD_PULL_V=3.5;
+const RD_HEART=3, RD_RESC=2, RD_RESC_R=1.9, RD_KOQ=1.2, RD_CHAIN=4, RD_GUARD=3, RD_CH_R=3.3, RD_PULL_R=10.2, RD_PULL_V=3.0;
+/* 이동 빠르기 (전에는 7.2) · 끌어당기는 힘(전에는 3.5)과 빨간 표시 시간(×1.17)도 같은 비율로 맞춰서, 느려져도 피할 수 있는 정도는 그대로예요 */
+const RD_SPD=6.2, RD_TELK=1.17;
 const RD_NAME='망각의 해골 대왕';
 const RD_MY0=()=>({d:0,c:0,a:0,t:0,g:0,cd:0,sp:0,pd:0,rv:0});   // 피해 · 정답 · 푼 문제 · 정답 시간 · 폭풍 정답 · 쓰러져서 맞힘 · 빠른 정답 점수 · 완벽 회피 · 구조
 /* 레이드 점수 (선생님 화면 teacher.html의 rdScore와 같은 계산) */
@@ -592,7 +594,7 @@ function raidMove(dt){
   if (can && MOUSE.held) raidAttack();
   if (can && !(RAID.dash>0)){
     const am=arrowsMove(); let ix=(keys.KeyD||am&&keys.ArrowRight?1:0)-(keys.KeyA||am&&keys.ArrowLeft?1:0)+joy.x, iz=(keys.KeyS||am&&keys.ArrowDown?1:0)-(keys.KeyW||am&&keys.ArrowUp?1:0)+joy.y;
-    const L=Math.hypot(ix,iz); if (L>.12){ if (L>1){ ix/=L; iz/=L; } P.x+=ix*7.2*dt; P.z+=iz*7.2*dt; if (!mouseAiming()&&!kbAimDir()){ P.fx=ix; P.fz=iz; } moving=true; }
+    const L=Math.hypot(ix,iz); if (L>.12){ if (L>1){ ix/=L; iz/=L; } P.x+=ix*RD_SPD*dt; P.z+=iz*RD_SPD*dt; if (!mouseAiming()&&!kbAimDir()){ P.fx=ix; P.fz=iz; } moving=true; }
     if (mouseAiming()&&!kbAimDir()){ const md=mouseAimDir(); if (md){ P.fx=md.x; P.fz=md.z; } } }
   if (RAID.dash>0){ RAID.dash-=dt; const d=RAID.dashDir; P.x+=d.x*19*dt; P.z+=d.z*19*dt; moving=true;
     if (!RAID.dashHit && Math.hypot(P.x,P.z)<RD_BR+1.4){ RAID.dashHit=true; raidDeal(36); impactFx(P.x+d.x,1.4,P.z+d.z,0xffd34d,2.6); RAID.dash=0; } }
@@ -618,7 +620,7 @@ canvas.addEventListener('contextmenu',e=>{ if (MAPK==='raid'&&W.state==='play'){
    처음 세 번은 0~3만 나와요. 같은 공격이 두 번 이어지지 않게 해요. */
 function raidPatK(i){ const h=stgHash(RAID.sk+':p'+i); return i<3?h%4:h%6; }
 function raidPat(i){ const h=stgHash(RAID.sk+':p'+i), n=i<3?4:6; let k=raidPatK(i); if (i>0&&k===raidPatK(i-1)) k=(k+1)%n; return {i,k,h,a:((h>>>5)%3600)/3600*Math.PI*2}; }
-function raidPatTel(k,rage){ return k===5?(rage?2:2.4):k===4?(rage?1.6:1.9):(rage?1.35:1.7); }   // 빨간 표시가 보이는 시간
+function raidPatTel(k,rage){ return (k===5?(rage?2:2.4):k===4?(rage?1.6:1.9):(rage?1.35:1.7))*RD_TELK; }   // 빨간 표시가 보이는 시간
 function raidChainPos(p){ const out=[]; for (let j=0;j<5;j++){ const a=p.a+j*Math.PI*.4+((((p.h>>>(3+j*4))&15)/15)-.5)*.5, r=6.4+(((p.h>>>(9+j*3))&7)/7)*9.2; out.push([Math.sin(a)*r,Math.cos(a)*r]); } return out; }
 function raidPull(dt){ const d=Math.hypot(P.x,P.z); if (d<RD_BR+.9||d>RD_R+.5) return; const s=RD_PULL_V*dt; P.x-=P.x/d*s; P.z-=P.z/d*s; }
 function raidPatTick(dt){
@@ -810,7 +812,7 @@ function raidFrame(dt,real,now){
   if (ph==='end'&&!RAID.endShown) raidShowEnd();
   if (RAID.endShown&&!$('#rdEnd').hidden&&performance.now()-RAID.endAt>30000) raidFinish();   // 30초 지나면 알아서 결과로
   pg.position.set(P.x,0,P.z); { let dy=Math.atan2(P.fx,P.fz)-pg.rotation.y; dy=Math.atan2(Math.sin(dy),Math.cos(dy)); pg.rotation.y+=dy*Math.min(1,dt*14); }
-  if (knight){ if (RAID.downT<=0&&!knight.anim.dead) setBaseSynced(knight.anim,moving?'run':'idle',moving?1.15:1); knight.mixer.update(dt); }
+  if (knight){ if (RAID.downT<=0&&!knight.anim.dead) setBaseSynced(knight.anim,moving?'run':'idle',moving?modeRunTs(knight,RD_SPD):1); knight.mixer.update(dt); charBob(knight,dt,moving&&RAID.downT<=0); }
   for (const c of clouds){ c.position.x+=c.userData.v*dt; if (c.position.x>130) c.position.x=-130; }
   fx.update(dt); updateCombatFx(dt); updateDreamy(real); qualityTick(now);
   { const o=sun.userData.off||[22,38,14]; sun.position.set(P.x+o[0],o[1],P.z+o[2]); sun.target.position.set(P.x,0,P.z); sun.target.updateMatrixWorld(); }

@@ -3,7 +3,7 @@
    거점 원 안에 우리 조만 있으면 점령, 가진 거점마다 1초마다 점수. 황금 거점 ×3, 마지막 30초 피버 ×2.
    데이터: tw/{학급}/meta · st(선생님 화면이 계산) · pl/{uid}(내 위치) · pi/{uid} · hit/{uid} · req · inv · trap · ev
    파일은 01 → 13 순서로 불러와요. 모든 파일이 같은 전역 공간을 함께 써요. */
-const TW_R=30;
+const TW_R=30, TW_SPD=6.2;   // 점령전 이동 빠르기 (전에는 7.2)
 const TW_PTS=[{x:0,z:0,r:5.5,v:2,n:'가운데'},{x:0,z:-21,r:4,v:1,n:'북쪽'},{x:21,z:0,r:4,v:1,n:'동쪽'},{x:0,z:21,r:4,v:1,n:'남쪽'},{x:-21,z:0,r:4,v:1,n:'서쪽'}];
 const TW_BASES=[{x:-17,z:-17},{x:17,z:-17},{x:17,z:17},{x:-17,z:17}], TW_BASE_R=4.2;
 const TW_COL=['#e5484d','#3b82f6','#22a35a','#e8a400'], TW_NAME=['빨강 조','파랑 조','초록 조','노랑 조'], TW_EMO=['🔴','🔵','🟢','🟡'];
@@ -245,7 +245,7 @@ function twTick(dt){
   let ix=0, iz=0;
   if (TWC.team>=0 && TWC.slipT<=0){ const am=arrowsMove(); ix=(keys.KeyD||am&&keys.ArrowRight?1:0)-(keys.KeyA||am&&keys.ArrowLeft?1:0)+joy.x; iz=(keys.KeyS||am&&keys.ArrowDown?1:0)-(keys.KeyW||am&&keys.ArrowUp?1:0)+joy.y; }
   const L=Math.hypot(ix,iz); let moving=false;
-  const spd=7.2*(TWC.fastT>0?1.6:1)*(TWC.boostT>0?1.3:1)*(TWC.slowT>0?.55:1);
+  const spd=TW_SPD*(TWC.fastT>0?1.6:1)*(TWC.boostT>0?1.3:1)*(TWC.slowT>0?.55:1);
   if (L>.12){ if (L>1){ ix/=L; iz/=L; } P.x+=ix*spd*dt; P.z+=iz*spd*dt; if (!mouseAiming()&&!kbAimDir()){ P.fx=ix; P.fz=iz; } moving=true; }
   if (TWC.dash<=0 && mouseAiming() && !kbAimDir()){ const md=mouseAimDir(); if (md){ P.fx=md.x; P.fz=md.z; } }   // 마우스 방향 보기 (360도)
   if (TWC.dash>0){ TWC.dash-=dt; const d=TWC.dashDir; P.x+=d.x*19*dt; P.z+=d.z*19*dt; for (const R of twEnemies()){ if (TWC.dashHit[R.u]) continue; if (Math.hypot(R.x-P.x,R.z-P.z)<1.7){ TWC.dashHit[R.u]=1; twHitSend(R,R.x-P.x+d.x,R.z-P.z+d.z,12,16,0); } } }
@@ -349,7 +349,7 @@ function twFrame(dt,real,now){
   if (m&&m.state==='end'&&!TWC.endShown&&!(TWC.st&&TWC.st.end)) twShowEnd();
   pg.position.set(P.x,TWC.y,P.z); { let dy=Math.atan2(P.fx,P.fz)-pg.rotation.y; dy=Math.atan2(Math.sin(dy),Math.cos(dy)); pg.rotation.y+=dy*Math.min(1,dt*14); }
   if (TWC.bub) TWC.bub.visible=TWC.bubbleT>0;
-  if (knight){ const A=knight.anim; setBaseSynced(A,TWC.launch>0?'idle':moving?'run':'idle',moving?1.15:1); knight.mixer.update(dt); }
+  if (knight){ const A=knight.anim; setBaseSynced(A,TWC.launch>0?'idle':moving?'run':'idle',moving?modeRunTs(knight,TW_SPD):1); knight.mixer.update(dt); charBob(knight,dt,moving&&!(TWC.launch>0)); }
   for (const c of clouds){ c.position.x+=c.userData.v*dt; if (c.position.x>130) c.position.x=-130; }
   fx.update(dt); updateCombatFx(dt); updateDreamy(real); qualityTick(now);
   { const o=sun.userData.off||[22,38,14]; sun.position.set(P.x+o[0],o[1],P.z+o[2]); sun.target.position.set(P.x,0,P.z); sun.target.updateMatrixWorld(); }

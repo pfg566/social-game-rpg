@@ -6,7 +6,7 @@
    데이터: live/{학급}/meta {state,t0,q:{id,k,text,opts,ans,ph:'ask'|'lock'|'reveal',res},freeze,pick:{u,n,t}}
            live/{학급}/p/{uid} · pos/{uid} · a/{질문id}/{uid} {v,r,n,t} · log/{질문id} */
 const LV_HX=12, LV_Z0=-8.2, LV_Z1=3.6, LV_SZ=6.6, LV_HZ=8.6;   // 방 크기 · 답 구역(z0~z1) · 출발선(z≈6.6)
-const LV_COIN=5, LV_COIN_MAX=50;
+const LV_COIN=5, LV_COIN_MAX=50, LV_SPD=6;   // LV_SPD: 이동 빠르기 (전에는 7)
 const LV_PAL=['#e5484d','#3b82f6','#22a35a','#e8a400','#8b5cf6','#ec4899'];
 const LV_KIND={mc:'4지선다',ox:'O/X',sa:'단답형',light:'신호등',debate:'찬반',line:'수직선',group:'모둠 나누기'};
 const LIVE={cid:'',metaRef:null,meta:null,joining:false,on:false,root:null,zoneG:null,zones:[],q:null,qid:'',ph:'',
@@ -307,7 +307,7 @@ function liveFrame(dt,real,now){
   if (!W.paused && !frozen){
     const am=arrowsMove();
     let ix=(keys.KeyD||am&&keys.ArrowRight?1:0)-(keys.KeyA||am&&keys.ArrowLeft?1:0)+joy.x, iz=(keys.KeyS||am&&keys.ArrowDown?1:0)-(keys.KeyW||am&&keys.ArrowUp?1:0)+joy.y;
-    const L=Math.hypot(ix,iz); if (L>.12){ if (L>1){ ix/=L; iz/=L; } P.x+=ix*7*dt; P.z+=iz*7*dt; P.fx=ix; P.fz=iz; moving=true; }
+    const L=Math.hypot(ix,iz); if (L>.12){ if (L>1){ ix/=L; iz/=L; } P.x+=ix*LV_SPD*dt; P.z+=iz*LV_SPD*dt; P.fx=ix; P.fz=iz; moving=true; }
     P.x=Math.max(-LV_HX,Math.min(LV_HX,P.x)); P.z=Math.max(-LV_HZ,Math.min(LV_HZ,P.z));
   }
   lvZoneTick(dt);
@@ -316,7 +316,7 @@ function liveFrame(dt,real,now){
   lvSendPos(dt); lvAvatarTick(dt); lvSpotTick();
   pg.position.set(P.x,0,P.z); stgMarkTickFor(LIVE,dt);
   { let dy=Math.atan2(P.fx,P.fz)-pg.rotation.y; dy=Math.atan2(Math.sin(dy),Math.cos(dy)); pg.rotation.y+=dy*Math.min(1,dt*14); }
-  if (knight){ setBaseSynced(knight.anim,moving?'run':'idle',moving?1.15:1); knight.mixer.update(dt); }
+  if (knight){ setBaseSynced(knight.anim,moving?'run':'idle',moving?modeRunTs(knight,LV_SPD):1); knight.mixer.update(dt); charBob(knight,dt,moving); }
   for (const c of clouds){ c.position.x+=c.userData.v*dt; if (c.position.x>130) c.position.x=-130; }
   fx.update(dt); updateCombatFx(dt); updateDreamy(real); qualityTick(now);
   { const o=sun.userData.off||[22,38,14]; sun.position.set(P.x+o[0],o[1],P.z+o[2]); sun.target.position.set(P.x,0,P.z); sun.target.updateMatrixWorld(); }
