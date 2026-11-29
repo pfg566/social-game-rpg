@@ -435,7 +435,7 @@ function attachPet(ch,type){
   if (!PET_TYPES[type]||!ch||!ch.root) return null;
   const R=makePet(type);
   const st=ch.petSt||(ch.petSt={pos:null,yaw:0,op:new THREE.Vector3(),ov:0,still:0,k:0,ph:Math.random()*6,t:0,blink:2+Math.random()*3,react:null,fy:0});
-  ch.root.add(R.g);
+  R.g.userData.petRoot=true; ch.root.add(R.g);   // 캐릭터 키를 잴 때 빼요 (charHeight)
   PETS.push({ch,type,T:PET_TYPES[type],R,st});
   return R.g;
 }
