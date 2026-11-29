@@ -177,7 +177,8 @@ function showResult(ok,timeout,item){
   v.textContent=(ok?'정답! ':(timeout?'시간 초과… ':'아쉬워요… '))+fx.label+(fx.dur?` (${fx.dur}초)`:'');
   const ex=$('#qextra'); ex.hidden=!extras.length; ex.textContent=extras.join(' ');
   $('#qexp').textContent=(ok?'':`정답: ${correctText(item)}. `)+(item.e||'');
-  $('#qres').hidden=false; blurAll(); Q.closeAt=performance.now()+800; const qn=$('#qnext'); qn.disabled=true; clearTimeout(Q.nextT); Q.nextT=setTimeout(()=>{ qn.disabled=false; },800);
+  const nextWait=ok?350:800;
+  $('#qres').hidden=false; blurAll(); Q.closeAt=performance.now()+nextWait; const qn=$('#qnext'); qn.disabled=true; clearTimeout(Q.nextT); Q.nextT=setTimeout(()=>{ qn.disabled=false; },nextWait);
 }
 function applyEffect(fx){
   if (fx.k==='heal') P.hp=Math.min(P.max,P.hp+fx.amount);
