@@ -6,6 +6,7 @@ const W={t:0,paused:true,state:'title',wave:-1,nextWaveAt:-1,gate:false,nextQuiz
 let mobs=[];
 
 function atkMult(){ return W.effects.filter(e=>e.k==='atk').reduce((a,e)=>a*e.mult,1)*(W.up?W.up.atk:1); }
+const PLAYER_SPD=6;   // 전투 기본 이동 빠르기 (전에는 7) × 직업 빠르기(기사 1 · 궁수 1.1 · 마법사 .75) × 버프
 function spdMult(){ return W.effects.filter(e=>e.k==='spd').reduce((a,e)=>a*e.mult,1)*(W.up?W.up.spd:1); }
 
 function resolve(p,r){
