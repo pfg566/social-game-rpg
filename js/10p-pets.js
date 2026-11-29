@@ -20,7 +20,7 @@ const PET_TYPES={
   // 모델 파일(GLB) 펫: models/pets/{glb}.glb · h = 펫 크기(키)
   //  애니메이션 이름으로 찾아요: 가만히(Idle) · 걷기/달리기(Walk · Run) · 날기(Fly) · 앉기(Sit) · 잠자기(Sleep). 애니메이션이 없으면 몸 전체를 코드로 움직여요
   lbird:  {move:'fly',   size:1,   spd:1.1, glb:'lavender_bird', h:.7, flyH:1.6},
-  mfox:   {move:'walk',  size:1,   spd:1.1, glb:'maple_fox_v3', h:.8}   // 단풍 여우 v3: 잘 때 꼬리 수정 (Tripo · Run · Sit · LieDown_Sleep + 잘 때 덮는 눈꺼풀, 가만히 애니메이션은 없어서 서 있는 기본 자세)
+  mfox:   {move:'walk',  size:1,   spd:1.1, glb:'maple_fox_v4', h:.8}   // 단풍 여우 v4: 꼬리는 모양 키(FoxMotion)로 움직여요 (Tripo · Run · Sit · LieDown_Sleep + 잘 때 덮는 눈꺼풀, 가만히 애니메이션은 없어서 서 있는 기본 자세)
 };
 const PET_SIZE=1.25;
 const PETS=[];
@@ -376,9 +376,13 @@ function petGlbLoad(key,cb){ let E=PET_GLB[key];
   if (!E){ E=PET_GLB[key]={g:null,cbs:[],err:false};
     new THREE.GLTFLoader().load('models/pets/'+key+'.glb?v='+PET_GLB_V,g=>{
       g.scene.traverse(o=>{ if (o.isMesh){ o.castShadow=!(o.material&&o.material.transparent); o.frustumCulled=false; o.userData.noFlash=true; const m=o.material; if (m&&!m.userData.petPrep){ m.userData.petPrep=true; addRim(m,.22,0xfff2dc); petNoGlow(m); } } });
-      g.userData.bb=new THREE.Box3().setFromObject(g.scene); g.userData.piv=petPaws(g.scene,g.userData.bb); E.g=g; const c=E.cbs; E.cbs=[]; c.forEach(f=>{ try{ f(g); }catch(e){} }); },
+      g.userData.bb=petBox(g.scene); g.userData.piv=petPaws(g.scene,g.userData.bb); E.g=g; const c=E.cbs; E.cbs=[]; c.forEach(f=>{ try{ f(g); }catch(e){} }); },
       undefined,()=>{ E.err=true; E.cbs=[]; }); }
   if (E.g) cb(E.g); else if (!E.err) E.cbs.push(cb); }
+/* 모델 크기: 모양 키(morph)가 크게 움직이는 모델도 기본 모양으로만 재요 (three.js는 모양 키까지 넣어 재서 펫이 아주 작아져요) */
+function petBox(scene){ const bb=new THREE.Box3(), v=new THREE.Vector3(); scene.updateMatrixWorld(true);
+  scene.traverse(o=>{ if (!o.isMesh) return; const P=o.geometry.attributes.position; for (let i=0;i<P.count;i++){ v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); bb.expandByPoint(v); } });
+  return bb; }
 /* 앞발 · 뒷발이 땅에 닿는 곳(앞뒤 위치): 애니메이션 없는 펫이 앉을 때 앞발을 축으로 몸을 뒤로 기울여요 */
 function petPaws(scene,bb){ const lowY=bb.min.y+(bb.max.y-bb.min.y)*.06, cz=(bb.min.z+bb.max.z)/2, v=new THREE.Vector3(); let f=0,nf=0,r=0,nr=0;
   scene.updateMatrixWorld(true);
