@@ -344,15 +344,16 @@ async function applyLook(){
       if (t!==lookToken) return; }
   }catch(e){ if (t===lookToken && !$('#shop').hidden) shopMsg('꾸미기 파일을 불러오지 못했어요. 인터넷을 확인해 주세요.','err'); }
 }
+const _trailCol=new THREE.Color();
 function trailColor(type){
   const t=TRAIL||CAT.gold_p0;
-  if (t.rainbow) return new THREE.Color().setHSL((performance.now()/700)%1,.9,.62).getHex();
+  if (t.rainbow) return _trailCol.setHSL((performance.now()/700)%1,.9,.62).getHex();
   if (t.id==='gold_p0') return SLASH_TYPES[type].color;
   return t.color;
 }
 /* 화살 · 구슬 꼬리 색 (없으면 null) */
 function projTrailColor(){ const t=CAT[(LOOK||{}).trail]; if (!t||t.none||t.slot!=='trail') return null;
-  if (t.rainbow) return new THREE.Color().setHSL((performance.now()/700)%1,.9,.62).getHex(); return t.color; }
+  if (t.rainbow) return _trailCol.setHSL((performance.now()/700)%1,.9,.62).getHex(); return t.color; }
 function wardRef(){ return fbDb.ref(`wardrobe/${STUDENT.cid}/${STUDENT.num}`); }
 async function loadWardrobe(){
   if (!STUDENT||!fbDb){ WARDROBE=null; applyLook(); return; }

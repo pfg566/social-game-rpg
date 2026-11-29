@@ -40,8 +40,9 @@ function amTag(label,text,color){
     lines.forEach((l,i)=>g.fillText(l,290,100+(i-(lines.length-1)/2)*fs*1.15)); }
   else { g.font='bold 130px Jua, "Malgun Gothic", sans-serif'; g.fillText(label,256,108); }
   const t=new THREE.CanvasTexture(cv); t.encoding=THREE.sRGBEncoding;
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false,toneMapped:false})); sp.scale.set(2.9,1.13,1); sp.renderOrder=9; return sp;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false,toneMapped:false})); sp.scale.set(2.9,1.13,1); sp.renderOrder=9; sp.userData.ownTex=true; return sp;
 }
+const AM_RING_GEO=new THREE.RingGeometry(.9,1.2,32);
 function amStart(){
   if (!funOn() || W.gate || W.prep || W.loc || W.wave<0 || liveBoss() || FUN.am || W.spawnQ.length>6) return false;
   const useOx=OX.length && (!MC.length || Math.random()<.35);
@@ -57,9 +58,9 @@ function amStart(){
     m.hp=m.max=Math.round(m.max*.75); m.ans={i,ok:i===ci}; m.spd*=.85; m.hold={x:at.x,z:at.z};   // 쫓아오지 않고 제자리에서 깃발을 들고 기다려요 · 2~3대면 쓰러져요(전투 실력보다 정답 판단)
     const col=item.kind==='mc'?AM_COL[i]:AM_OXCOL[i];
     m.body.scale.multiplyScalar(1.22);
-    if (m.bar&&m.bar.fg) m.bar.fg.material.color.set(col);
+    if (m.bar&&m.bar.fg){ m.bar.fg.material=m.bar.fg.material.clone(); m.bar.fg.userData.ownMat=true; m.bar.fg.material.color.set(col); }
     const tag=amTag(item.kind==='mc'?String(i+1):o,item.kind==='mc'?o:'',col); tag.position.y=3.6; m.g.add(tag); m.ansTag=tag;
-    const ring=new THREE.Mesh(new THREE.RingGeometry(.9,1.2,32),new THREE.MeshBasicMaterial({color:new THREE.Color(col),transparent:true,opacity:.85,depthWrite:false})); ring.rotation.x=-Math.PI/2; ring.position.y=.06; m.g.add(ring);
+    const ring=new THREE.Mesh(AM_RING_GEO,new THREE.MeshBasicMaterial({color:new THREE.Color(col),transparent:true,opacity:.85,depthWrite:false})); ring.rotation.x=-Math.PI/2; ring.position.y=.06; m.g.add(ring); m.ansRing=ring;
     elites.push(m);
   });
   if (!elites.length) return false;
@@ -227,7 +228,7 @@ async function dexWrite(){
 /* ---------- 매 프레임 · 화면 ---------- */
 function funTick(dt){
   if (!NEWQ()) return;
-  { const l=$('#nextLbl'); if (l) l.textContent='정답 몬스터까지'; const nc=$('#nextCard'); if (nc&&FUN.am&&!FUN.am.done) nc.hidden=true; }
+  { const l=$('#nextLbl'); if (l) setTxt(l,'정답 몬스터까지'); const nc=$('#nextCard'); if (nc&&FUN.am&&!FUN.am.done) setHid(nc,true); }
   amTick();
   // 레벨업 카드: 싸우는 중에 바로 뜨지 않아요. 주변(8칸)에 몬스터가 없는 채로 1초가 지나거나 F 키를 누르면 열려요
   const L0=FUN.lv, calm=!mobs.some(m=>m.dying<0&&!(m.spawnT>0)&&Math.hypot(m.x-P.x,m.z-P.z)<LV_SAFE_R);

@@ -45,10 +45,15 @@ try{
     composer.addPass(GRADE);   // 감마 보정도 이 단계에서 같이 해요 (화면 전체를 한 번 덜 그려요)
   }
 }catch(e){ composer=null; }
+let CANVAS_RECT={left:0,top:0,width:innerWidth||1,height:innerHeight||1}, GL_LOST=false;
+function syncCanvasRect(){ try{ const r=canvas.getBoundingClientRect(); if (r.width>0&&r.height>0) CANVAS_RECT=r; else CANVAS_RECT={left:0,top:0,width:innerWidth||1,height:innerHeight||1}; }catch(e){} }
+function getCanvasRect(){ if (!CANVAS_RECT||!CANVAS_RECT.width||!CANVAS_RECT.height) syncCanvasRect(); return CANVAS_RECT; }
+canvas.addEventListener('webglcontextlost',e=>{ e.preventDefault(); GL_LOST=true; try{ if (typeof showBanner==='function') showBanner('화면 연결을 복구하는 중… 잠시만 기다려 주세요'); }catch(_){} },false);
+canvas.addEventListener('webglcontextrestored',()=>{ GL_LOST=false; try{ if (typeof applyQuality==='function') applyQuality(QCUR); else resize(); }catch(_){} },false);
 function resize(){ const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();
-  if (composer){ composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w,h); } }
+  if (composer){ composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w,h); } syncCanvasRect(); }
 addEventListener('resize', resize); resize();
-function renderFrame(){ if (typeof natCullTick==='function') natCullTick(); if (typeof guardTick==='function') guardTick(); if (typeof myMarkTick==='function') myMarkTick(); if (typeof petsTick==='function') petsTick(); if (typeof faceTick==='function') faceTick(); if (composer) composer.render(); else renderer.render(scene,camera); }
+function renderFrame(){ if (GL_LOST) return; if (typeof natCullTick==='function') natCullTick(); if (typeof guardTick==='function') guardTick(); if (typeof myMarkTick==='function') myMarkTick(); if (typeof petsTick==='function') petsTick(); if (typeof faceTick==='function') faceTick(); if (composer) composer.render(); else renderer.render(scene,camera); }
 
 /* 하늘 */
 let SKY=null;
