@@ -178,6 +178,7 @@ function animMob(m,real,dt){
   } else m.anim.setBase(m.atDoor||m.stun>0||(m.ranged&&!m.moving)?'idle':'run',Math.max(.6,m.spd*(W.loc?.5:1)/RUN_SPEED.minion));
 }
 function removeMob(m){
+  if (m.ram&&m.ram.g){ m.ram.g.traverse(o=>{ if (o.isMesh){ if (o.geometry) o.geometry.dispose(); const ms=Array.isArray(o.material)?o.material:[o.material]; ms.forEach(mt=>{ if (mt&&mt.userData&&mt.userData.ownRamMat){ if (mt.map) mt.map.dispose(); mt.dispose(); } }); } }); }
   if (m.leapRing){ scene.remove(m.leapRing); if (m.leapRing.material) m.leapRing.material.dispose(); }
   if (m.aimLine){ scene.remove(m.aimLine); if (m.aimLine.material) m.aimLine.material.dispose(); }
   if (m.slamMesh){ scene.remove(m.slamMesh); if (m.slamMesh.geometry) m.slamMesh.geometry.dispose(); if (m.slamMesh.material) m.slamMesh.material.dispose(); }
@@ -289,7 +290,7 @@ const ATK_KEYS=['slashH','slashD','chop','shoot','cast'];
 function partClip(clip,upper,name){ return new THREE.AnimationClip(name,clip.duration,clip.tracks.filter(t=>UPPER_BONES.has(t.name.split('.')[0])===upper)); }
 function setupKnightLayers(k){
   const D=P2[k.pkey||k.job||'knight'], clips=k.clips||GL.pclips.animations, A=k.anim, by=n=>clips.find(c=>c.name===n), M=D.map;
-  k.runRef=D.runRef||RUN_SPEED.knight; k.runMax=D.runMax||2.6; k.walkRef=D.walkRef||0;   // 달리기 동작마다 발 빠르기가 달라요
+  k.runRef=D.runRef||RUN_SPEED.knight; k.runMax=D.runMax||2.6; k.walkRef=D.walkRef||0; k.walkH=D.walkH||0;   // 달리기 동작마다 발 빠르기가 달라요
   if (by(M.run)) A.actions.runLow=k.mixer.clipAction(partClip(by(M.run),false,'runLow'));
   if (by(M.idle)) A.actions.idleLow=k.mixer.clipAction(partClip(by(M.idle),false,'idleLow'));
   const src={}; ATK_KEYS.forEach(key=>{ if (M[key]) src[key]=M[key]; });

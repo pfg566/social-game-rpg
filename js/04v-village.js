@@ -21,6 +21,8 @@ const VL_PORTAL={x:43.4,z:-29.4,r:-Math.PI/4};
 const vlPortalW=(lx,lz)=>({x:VL_PORTAL.x+lx*Math.cos(VL_PORTAL.r)+lz*Math.sin(VL_PORTAL.r),z:VL_PORTAL.z-lx*Math.sin(VL_PORTAL.r)+lz*Math.cos(VL_PORTAL.r)});
 // 가로등: 큰길을 따라 약 12.5m마다 양쪽을 번갈아 세우고, 등불 팔은 길 쪽을 향해요 (시작 위치 앞 시야는 비워 둬요) [x, z, 회전]
 const VL_WALKS=3.9, VL_RUNS=6.4;   // 걷기 · 달리기 빠르기 (전에는 4.6 · 7.5)
+/* 루미처럼 walkH가 있는 캐릭터는 걸을 때 1초에 키(마을에서는 1.75)의 walkH배만큼 천천히 걸어요 */
+function vlMoveSp(){ const k=knight; if (k&&k.walkH&&!VL.run) return k.walkH*1.75*VL.slow; return (VL.run?VL_RUNS:VL_WALKS)*VL.slow*(k&&k.spdK||1); }
 const VL_LAMPS=[[-33.58,21.47,2.05],[-24.64,11.38,-1.127],[-11.18,11.24,1.908],[-5.39,3.86,-1.197],[12.34,1.53,2.103],[19.74,-9.69,-.89],[31.28,-13.45,2.355]];
 const VL_COLL=[], VL_SOFT=[];   // VL_SOFT: 덤불처럼 지나갈 수 있지만 느려지는 곳
 const vlSegD=(p,a,b)=>{ const abx=b.x-a.x, aby=b.y-a.y, t=Math.max(0,Math.min(1,((p.x-a.x)*abx+(p.y-a.y)*aby)/(abx*abx+aby*aby))); return Math.hypot(p.x-(a.x+abx*t),p.y-(a.y+aby*t)); };
@@ -432,7 +434,8 @@ function villageReset(){
   pg.scale.setScalar(1); if (knight){ const h=charHeight(knight.root); VL.ks=h>.3?1.75/h:1; } pg.scale.setScalar(VL.ks);
   camera.fov=55; camera.updateProjectionMatrix();
   vlSetSky(false); if (VL.rays) VL.rays.enabled=false;
-  const C=QUALITY[QCUR]||QUALITY.medium; if (VL.grass){ bladeLOD(VL.grass,QCUR!=='high'); VL.grass.geometry.instanceCount=Math.floor(VL.grass.geometry.userData.max*C.vlGrass); }
+  const C=QUALITY[QCUR]||QUALITY.medium; if (VL.grass){ bladeLOD(VL.grass,QCUR!=='high'); VL.grass.geometry.instanceCount=Math.floor(VL.grass.geometry.userData.max*C.vlGrass); VL.grass.visible=C.vlGrass>0; }
+  VL.miniAt=0; VL.miniKey='';
   (VL.lod||[]).forEach(L=>{ const n=Math.floor(L.n*(QCUR==='high'?1:QCUR==='medium'?.6:.2)), r=L.im.userData.natc; if (r) r.lim=n; else L.im.count=n; });
   if (VL.skyU) VL.skyU.uCloud.value=QCUR==='low'?0:1; vlParticlesReset(); vlEnvClockInit(); vlEnvReset();
   document.body.classList.add('village'); $('#vlHud').hidden=false; $('#vlMini').hidden=false; $('#vlClock').hidden=false;
@@ -445,7 +448,7 @@ function charHeight(root){ const bb=new THREE.Box3(), b=new THREE.Box3(); root.u
   const pets=new Set(); root.traverse(o=>{ if (o.userData&&o.userData.petRoot) o.traverse(c=>pets.add(c)); });
   root.traverse(o=>{ if (!o.isMesh||pets.has(o)) return; const g=o.geometry; if (!g.boundingBox) g.computeBoundingBox(); b.copy(g.boundingBox).applyMatrix4(o.matrixWorld); bb.union(b); });
   return bb.isEmpty()?0:bb.max.y-bb.min.y; }
-function vlRestore(){ pg.scale.setScalar(1); camera.fov=42; camera.updateProjectionMatrix(); vlSetSky(true); if (VL.rays) VL.rays.enabled=false; }
+function vlRestore(){ pg.scale.setScalar(1); camera.fov=42; camera.updateProjectionMatrix(); vlSetSky(true); if (VL.rays) VL.rays.enabled=false; if (typeof VL_ENVU!=='undefined'){ VL_ENVU.uSnow.value=0; VL_ENVU.uWet.value=0; VL_ENVU.uPoolK.value=0; } }
 function vlSetSky(on){ scene.children.forEach(o=>{ if (o.material===SKY) o.visible=on; }); try{ clouds.forEach(c=>c.visible=on); }catch(e){} }
 function villageEndUI(){ document.body.classList.remove('village'); ['#vlHud','#vlPrompt','#vlCall','#vlMini','#vlClock'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; }); vlRestore(); }
 function villageLeave(after){
@@ -483,7 +486,7 @@ function villageFrame(dt,real,now){
     const L=Math.hypot(ix,iz);
     // 키 큰 풀밭 · 덤불: 지나갈 수 있지만 느려져요 (길 · 짧은 잔디는 그대로)
     { let f=1-.3*Math.max(0,Math.min(1,(vlGrassAt(P.x,P.z)-.5)/.4)); for (const b of VL_SOFT){ const d=Math.hypot(P.x-b.x,P.z-b.z); if (d<b.r){ const k=d/b.r; f=Math.min(f,.45+.55*k*k); } } VL.slow+=(f-VL.slow)*Math.min(1,dt*8); }
-    if (L>.12){ if (L>1){ ix/=L; iz/=L; } const c=Math.cos(VL.yaw), s=Math.sin(VL.yaw), dx=ix*c+iz*s, dz=-ix*s+iz*c, sp=(VL.run?VL_RUNS:VL_WALKS)*VL.slow*(knight&&knight.spdK||1);
+    if (L>.12){ if (L>1){ ix/=L; iz/=L; } const c=Math.cos(VL.yaw), s=Math.sin(VL.yaw), dx=ix*c+iz*s, dz=-ix*s+iz*c, sp=vlMoveSp();
       P.x+=dx*sp*dt; P.z+=dz*sp*dt; P.fx=dx; P.fz=dz; moving=true; }
     for (const c of VL_COLL){ const dx=P.x-c.x, dz=P.z-c.z, d=Math.hypot(dx,dz), r=c.r+.35; if (d<r&&d>1e-4){ P.x=c.x+dx/d*r; P.z=c.z+dz/d*r; } }
     for (const H of VL_HOUSES){ const c=Math.cos(H.r), s=Math.sin(H.r); let lx=(P.x-H.x)*c-(P.z-H.z)*s, lz=(P.x-H.x)*s+(P.z-H.z)*c; const hw=H.w/2+.5+(H.cozy&&lx>0?1.5:0), hd=H.d/2+.5;
@@ -492,8 +495,8 @@ function villageFrame(dt,real,now){
   }
   pg.position.set(P.x,0,P.z);
   { let dy=Math.atan2(P.fx,P.fz)-pg.rotation.y; dy=Math.atan2(Math.sin(dy),Math.cos(dy)); pg.rotation.y+=dy*Math.min(1,dt*12); }
-  if (knight){ const own=knight.runRef&&knight.own, jog=own&&!VL.run&&knight.walkRef&&knight.anim.actions.walk;   // 루미: 걸을 땐 가볍게 뛰기 · 달릴 땐 달리기, 실제 움직이는 빠르기에 맞춰 발을 굴러요 (마을은 캐릭터를 줄여서 보여 줘요)
-    const ts=own?Math.min(knight.runMax||2,Math.max(.8,(VL.run?VL_RUNS:VL_WALKS)*VL.slow*(knight.spdK||1)/((jog?knight.walkRef:knight.runRef)*(VL.ks||1)))):(VL.run?1.25:.9)*(.45+.55*VL.slow);
+  if (knight){ const own=knight.runRef&&knight.own, jog=own&&!VL.run&&knight.walkRef&&knight.anim.actions.walk;   // 루미: 걸을 땐 걷기 · 달릴 땐 달리기, 실제 움직이는 빠르기에 맞춰 발을 굴러요 (마을은 캐릭터를 줄여서 보여 줘요)
+    const ts=own?Math.min(knight.runMax||2,Math.max(.8,vlMoveSp()/((jog?knight.walkRef:knight.runRef)*(VL.ks||1)))):(VL.run?1.25:.9)*(.45+.55*VL.slow);
     setBaseSynced(knight.anim,moving?(jog?'walk':'run'):'idle',moving?ts:1); knight.mixer.update(W.paused?0:dt); charBob(knight,W.paused?0:dt,moving); }
   vlEnvTick(dt,real);
   const U=VL.U; U.uTime.value=real; U.uPlayer.value.set(P.x,0,P.z); U.uCenter.value.set(P.x-Math.sin(VL.yaw)*5,P.z-Math.cos(VL.yaw)*5);   // 풀잎은 카메라가 보는 앞쪽에 모아 심어요 (등 뒤 안 보이는 곳 대신)
@@ -529,20 +532,28 @@ function villageFrame(dt,real,now){
 }
 /* 미니맵 · 시계 */
 function vlMini(real){
-  const cv=$('#vlMini'); if (!cv||!VL.miniSrc) return; const g=cv.getContext('2d'), R=80, span=46, N=VL.miniSrc.width, px=(P.x/VL_MAP+.5)*N, pz=(P.z/VL_MAP+.5)*N, sw=span/VL_MAP*N, S=160;
-  g.clearRect(0,0,S,S); g.save(); g.beginPath(); g.arc(R,R,R-6,0,7); g.clip(); g.fillStyle='#7d8a3a'; g.fillRect(0,0,S,S);
-  g.drawImage(VL.miniSrc,px-sw/2,pz-sw/2,sw,sw,0,0,S,S);
-  const toM=(x,z)=>[R+(x-P.x)/span*S,R+(z-P.z)/span*S];
-  VL_HOUSES.forEach(H=>{ const [x,y]=toM(H.x,H.z); g.save(); g.translate(x,y); g.rotate(-H.r); g.fillStyle=H.cozy?'#3f6fd8':H.shop?'#d9483a':'#a0624a'; const w=H.w/span*S, d=H.d/span*S; g.fillRect(-w/2,-d/2,w,d); g.restore(); });
-  VL_TREES.forEach(T=>{ const [x,y]=toM(T[0],T[1]); g.fillStyle=T[3]==='gr'?'#4f8a34':'#d8662e'; g.beginPath(); g.arc(x,y,T[2]*4.5,0,7); g.fill(); });
-  VL_DOORS.forEach(d=>{ const [x,y]=toM(d.x,d.z); g.font='14px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(d.sign.split(' ')[0],x,y); });
-  g.restore();
-  g.lineWidth=7; g.strokeStyle='#f6ecd8'; g.beginPath(); g.arc(R,R,R-4.5,0,7); g.stroke(); g.lineWidth=2; g.strokeStyle='#8a6a48'; g.beginPath(); g.arc(R,R,R-1.2,0,7); g.stroke();
-  g.save(); g.translate(R,R); g.rotate(Math.atan2(P.fx,-P.fz)*-1+Math.PI); g.rotate(Math.PI); g.restore();
-  g.save(); g.translate(R,R); g.rotate(Math.atan2(P.fx,P.fz)*-1+Math.PI); g.fillStyle='#ff4d6d'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.moveTo(0,-9); g.lineTo(6.5,7); g.lineTo(0,3.5); g.lineTo(-6.5,7); g.closePath(); g.fill(); g.stroke(); g.restore();
-  vlEnvClockInit(); const dn=new Date(), h=dn.getHours(), mi=dn.getMinutes(), te=$('#vlClockT'), re=$('#vlClockR');
-  const gt=vlEnvClockText(); if (te&&te._t!==gt){ te._t=gt; te.textContent=gt; }
-  const rt=`지금 ${h<12?'오전':'오후'} ${((h+11)%12)+1}:${String(mi).padStart(2,'0')}`; if (re&&re._t!==rt){ re._t=rt; re.textContent=rt; }
+  const cv=$('#vlMini'); if (!cv||!VL.miniSrc) return;
+  const now=performance.now();
+  if (now-(VL.miniAt||0)>=95){
+    const key=Math.round(P.x*10)+','+Math.round(P.z*10)+','+Math.round(Math.atan2(P.fx,P.fz)*20);
+    if (key!==VL.miniKey){ VL.miniKey=key; VL.miniAt=now;
+      const g=cv.getContext('2d'), R=80, span=46, N=VL.miniSrc.width, px=(P.x/VL_MAP+.5)*N, pz=(P.z/VL_MAP+.5)*N, sw=span/VL_MAP*N, S=160;
+      g.clearRect(0,0,S,S); g.save(); g.beginPath(); g.arc(R,R,R-6,0,7); g.clip(); g.fillStyle='#7d8a3a'; g.fillRect(0,0,S,S);
+      g.drawImage(VL.miniSrc,px-sw/2,pz-sw/2,sw,sw,0,0,S,S);
+      const toM=(x,z)=>[R+(x-P.x)/span*S,R+(z-P.z)/span*S];
+      VL_HOUSES.forEach(H=>{ const [x,y]=toM(H.x,H.z); g.save(); g.translate(x,y); g.rotate(-H.r); g.fillStyle=H.cozy?'#3f6fd8':H.shop?'#d9483a':'#a0624a'; const w=H.w/span*S, d=H.d/span*S; g.fillRect(-w/2,-d/2,w,d); g.restore(); });
+      VL_TREES.forEach(T=>{ const [x,y]=toM(T[0],T[1]); g.fillStyle=T[3]==='gr'?'#4f8a34':'#d8662e'; g.beginPath(); g.arc(x,y,T[2]*4.5,0,7); g.fill(); });
+      VL_DOORS.forEach(d=>{ const [x,y]=toM(d.x,d.z); g.font='14px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(d.sign.split(' ')[0],x,y); });
+      g.restore();
+      g.lineWidth=7; g.strokeStyle='#f6ecd8'; g.beginPath(); g.arc(R,R,R-4.5,0,7); g.stroke(); g.lineWidth=2; g.strokeStyle='#8a6a48'; g.beginPath(); g.arc(R,R,R-1.2,0,7); g.stroke();
+      g.save(); g.translate(R,R); g.rotate(Math.atan2(P.fx,P.fz)*-1+Math.PI); g.fillStyle='#ff4d6d'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.moveTo(0,-9); g.lineTo(6.5,7); g.lineTo(0,3.5); g.lineTo(-6.5,7); g.closePath(); g.fill(); g.stroke(); g.restore();
+    }
+  }
+  if (now-(VL.clkAt||0)>=500){ VL.clkAt=now;
+    vlEnvClockInit(); const dn=new Date(), h=dn.getHours(), mi=dn.getMinutes(), te=$('#vlClockT'), re=$('#vlClockR');
+    const gt=vlEnvClockText(); if (te&&te._t!==gt){ te._t=gt; te.textContent=gt; }
+    const rt=`지금 ${h<12?'오전':'오후'} ${((h+11)%12)+1}:${String(mi).padStart(2,'0')}`; if (re&&re._t!==rt){ re._t=rt; re.textContent=rt; }
+  }
 }
 
 /* ---------- 조작: 이동 키는 그대로 · 공격 키는 막고 · Shift 달리기 · E 들어가기 · 마우스 드래그 시점 ---------- */
@@ -573,4 +584,4 @@ $('#vilBtn')&&$('#vilBtn').addEventListener('click',villageJoin);
 $('#vlLeave')&&$('#vlLeave').addEventListener('click',()=>villageLeave());
 $('#vlCall')&&$('#vlCall').addEventListener('click',()=>{ const k=$('#vlCall').dataset.k; villageLeave(()=>{ if (k==='live') liveJoin(); else if (k==='stage') stageJoin(); else if (k==='tw') twJoin(); else if (k==='raid') raidJoin(); }); });
 $('#shopClose')&&$('#shopClose').addEventListener('click',()=>{ if (VL.backShop){ VL.backShop=false; setTimeout(villageJoin,60); } });
-setInterval(()=>{ const b=$('#vilBtn'); if (b) b.disabled=!assetsReady; },1000);
+{ const iv=setInterval(()=>{ const b=$('#vilBtn'); if (b) b.disabled=!assetsReady; if (assetsReady) clearInterval(iv); },1000); }

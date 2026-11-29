@@ -23,8 +23,9 @@ function netSample(L,now){
       const k=(rt-a.t)/Math.max(1,c.t-a.t); return {x:a.x+(c.x-a.x)*k,z:a.z+(c.z-a.z)*k}; } }
   return b[b.length-1];
 }
-const STG={av:{},live:{},liveRef:null,names:{},posT:0,posLast:'',nameT:0,cid:'',metaRef:null,meta:null,qs:null,qsKey:'',joining:false,on:false,qi:-1,phase:'',lives:3,score:0,correct:0,perm:null,oxLeft:0,
-  slotHold:-1,holdT:0,locked:-1,lockFrac:0,answered:false,ghosts:[],fallY:0,falling:false,rvShown:-1,slabs:[],oxSlabs:[],texs:[],ended:false,rank:null,off:0,pT:0,joinN:0,dropK:0,wasDead:false};
+const STG={av:{},live:{},liveRef:null,pRef:null,connRef:null,names:{},posT:0,posLast:'',cid:'',metaRef:null,meta:null,qs:null,qsKey:'',joining:false,on:false,runId:0,qi:-1,phase:'',lives:3,score:0,correct:0,perm:null,oxLeft:0,
+  slotHold:-1,holdT:0,locked:-1,lockFrac:0,answered:false,ghosts:[],fallY:0,falling:false,rvShown:-1,slabs:[],oxSlabs:[],texs:[],ended:false,rank:null,off:0,joinN:0,dropK:0,wasDead:false,msgHtml:'',barW:'',barHurry:false};
+const _stgCam=new THREE.Vector3();
 let stageSea=null;
 
 /* 시드 섞기: 학생마다 · 문제마다 다르게 */
@@ -97,25 +98,30 @@ function stageReset(){
   if (MAPK!=='stage'){ stgEndUI(); STG.on=false; return; }
   document.body.classList.remove('stagemode');
   ['#stHud','#stQ','#stMsg','#stRank'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; });
-  STG.on=true; Object.assign(STG,{qi:-1,phase:'',lives:3,score:0,correct:0,ta:0,tc:0,wq:[],restoring:true,sk:STG.meta&&+STG.meta.t0||0,perm:null,slotHold:-1,holdT:0,locked:-1,lockFrac:0,answered:false,falling:false,fallY:0,rvShown:-1,ended:false,rank:null,pT:0,dropK:0,wasDead:false});
-  stgRemoveAvatars(); stgSlabsUp(true); stgListenLive(); STG.nameT=0; STG.posLast='';
+  STG.runId=(STG.runId||0)+1;
+  STG.on=true; Object.assign(STG,{qi:-1,phase:'',lives:3,score:0,correct:0,ta:0,tc:0,wq:[],restoring:true,sk:STG.meta&&+STG.meta.t0||0,perm:null,slotHold:-1,holdT:0,locked:-1,lockFrac:0,answered:false,falling:false,fallY:0,rvShown:-1,ended:false,rank:null,dropK:0,wasDead:false,msgHtml:'',barW:'',barHurry:false});
+  stgRemoveAvatars(); stgSlabsUp(true); stgListenLive(); STG.posLast='';
   P.x=0; P.z=0; W.nextWaveAt=-1; W.nextQuiz=1e9;
   document.body.classList.add('stagemode'); $('#stHud').hidden=false;
-  stgRestore();
+  stgRestore(STG.runId);
 }
 /* 같은 판(선생님이 시작한 한 번)에 다시 들어오면 하트 · 점수 · 푼 문제 수를 그대로 이어서 해요
    (나갔다 들어와서 하트를 채우거나, 보상을 여러 번 받는 걸 막아요) */
-async function stgRestore(){
+async function stgRestore(runId){
   const u=myUid(), k=STG.sk; let v=null;
   if (u && STG.cid && k){ try{ v=(await withTimeout(fbDb.ref(`stage/${STG.cid}/p/${u}`).once('value'),6000)).val(); }catch(e){} }
-  if (v && +v.k===+k){ STG.lives=Math.max(0,Math.min(3,v.l|0)); STG.score=v.s|0; STG.correct=v.c|0; STG.ta=v.ta|0; STG.tc=v.tc|0;
+  if (!STG.on||STG.runId!==runId) return;
+  if (v && +v.k===+k && !STG.ta){ STG.lives=Math.max(0,Math.min(3,v.l|0)); STG.score=v.s|0; STG.correct=v.c|0; STG.ta=v.ta|0; STG.tc=v.tc|0;
     STG.wq=v.wq?String(v.wq).split('\n').filter(Boolean):[];
     // 나가 있는 동안 지나간 문제는 '틀림'으로 쳐요 (하트도 하나씩 줄어요)
-    for (let i=0;i<50&&!(STG.qs&&STG.meta&&STG.qsKey===STG.meta.t0);i++) await new Promise(r=>setTimeout(r,100));
-    const miss=Math.max(0,stgRevealedN()-STG.ta);
-    for (let j=0;j<miss;j++){ const q=STG.qs&&STG.qs[STG.ta+j]; if (q&&!STG.wq.includes(q.q)) STG.wq.push(q.q); }
-    if (miss){ STG.ta+=miss; if (STG.lives>0) STG.lives=Math.max(0,STG.lives-miss); }
-    if (typeof flashPrompt==='function') flashPrompt((miss?`나가 있는 동안 지나간 ${miss}문제는 틀린 걸로 쳐요 · `:'이어서 해요 · ')+(STG.lives>0?`❤️ ${STG.lives}개 · ${STG.score}점`:'👻 관전하며 맞히면 부활해요'),3); }
+    for (let i=0;i<50&&!(STG.qs&&STG.meta&&STG.qsKey===STG.meta.t0);i++){ if (!STG.on||STG.runId!==runId) return; await new Promise(r=>setTimeout(r,100)); }
+    if (!STG.on||STG.runId!==runId) return;
+    if (!STG.ta || STG.ta===(v.ta|0)){
+      const miss=Math.max(0,stgRevealedN()-STG.ta);
+      for (let j=0;j<miss;j++){ const q=STG.qs&&STG.qs[STG.ta+j]; if (q&&!STG.wq.includes(q.q)) STG.wq.push(q.q); }
+      if (miss){ STG.ta+=miss; if (STG.lives>0) STG.lives=Math.max(0,STG.lives-miss); }
+      if (typeof flashPrompt==='function') flashPrompt((miss?`나가 있는 동안 지나간 ${miss}문제는 틀린 걸로 쳐요 · `:'이어서 해요 · ')+(STG.lives>0?`❤️ ${STG.lives}개 · ${STG.score}점`:'👻 관전하며 맞히면 부활해요'),3); } }
+  if (!STG.on||STG.runId!==runId) return;
   STG.restoring=false; stgWriteMe();
 }
 /* 지금까지 정답이 공개된(지나간) 문제 수 */
@@ -147,7 +153,7 @@ function stgClock(){
 }
 function stgItem(i){ const q=STG.qs[i]; return q.k==='mc'?{kind:'mc',q:q.q,o:q.o,e:q.e||''}:{kind:'ox',q:q.q,a:!!q.a,e:q.e||''}; }
 function stgSetupQ(i){
-  STG.qi=i; STG.locked=-1; STG.slotHold=-1; STG.holdT=0; STG.answered=false; STG.lockFrac=0; STG.dropK=0;
+  STG.qi=i; STG.locked=-1; STG.slotHold=-1; STG.holdT=0; STG.answered=false; STG.lockFrac=0; STG.dropK=0; STG.msgHtml='';
   stgClearGhosts(); stgSlabsUp(false);
   P.x=0; P.z=0; W.snapCam=true; STG.falling=false; STG.fallY=0;   // 문제마다 모두 가운데에서 출발해요
   // 처음 몇 문제(판마다 1~4문제, 무작위)는 모두 같은 배치 → 그다음부터 친구마다 다른 배치
@@ -188,12 +194,14 @@ function stgQTick(dt,C){
     const q=STG.qs[STG.qi];
     $('#stLock').textContent=slot<0?(STG.lives>0?'정답 발판으로 달려가요! 일찍 도착할수록 점수 UP':'👻 관전 중 · 이 문제를 맞히면 부활해요!')
       :`지금 ${q.k==='mc'?(slot+1)+'번':(stgOptOfSlot(slot)?'X':'O')} 발판 · 시간이 끝날 때 서 있는 발판이 내 답이에요`; }
-  const k=Math.max(0,Math.min(1,C.left/C.dur)); $('#stBar').style.width=(k*100)+'%'; $('#stBar').classList.toggle('hurry',k<.3);
-  $('#stTime').textContent=Math.ceil(C.left)+'초';
+  const k=Math.max(0,Math.min(1,C.left/C.dur)), w=(k*100).toFixed(1)+'%', h=k<.3;
+  if (w!==STG.barW){ STG.barW=w; $('#stBar').style.width=w; }
+  if (h!==STG.barHurry){ STG.barHurry=h; $('#stBar').classList.toggle('hurry',h); }
+  setTxt($('#stTime'),Math.ceil(C.left)+'초');
   STG.ring.visible=false;
 }
 function stgReveal(){
-  const i=STG.qi, item=stgItem(i), C=stgCorrectOpt();
+  const i=STG.qi, runId=STG.runId, item=stgItem(i), C=stgCorrectOpt();
   const slot=stgSlotAt(P.x,P.z), opt=stgOptOfSlot(slot), frac=slot>=0&&slot===STG.slotHold?STG.lockFrac:0;
   if (opt>=0) stgSendAns(opt,frac);
   const ok=opt===C, dead=STG.lives<=0;
@@ -209,10 +217,11 @@ function stgReveal(){
     shake=.3; }
   if (!ok && STG.lives<=0 && !dead) msg+=' · 목숨을 모두 잃었어요. 👻 관전하며 맞히면 부활해요';
   const m=$('#stMsg'); m.className='run-res card '+(ok?'good':'bad'); m.hidden=false;
-  m.innerHTML=`<b>${msg}</b><small>정답: ${esc(correctText(item))}</small><p>${esc(item.e||'')}</p>`;
+  const html=`<b>${msg}</b><small>정답: ${esc(correctText(item))}</small><p>${esc(item.e||'')}</p>`;
+  STG.msgHtml=html; m.innerHTML=html;
   $('#stQ').hidden=true; STG.ring.visible=false;
   stgWriteMe();
-  setTimeout(()=>{ if (STG.qi===i) stgLoadGhosts(i); },1300);   // 친구들 답이 모두 올라올 때까지 잠깐 기다려요
+  setTimeout(()=>{ if (STG.on&&STG.runId===runId&&STG.qi===i) stgLoadGhosts(i); },1300);   // 친구들 답이 모두 올라올 때까지 잠깐 기다려요
 }
 /* 친구들: 결과가 나올 때만, 내 발판 배치 위에 보여요 */
 /* 친구들: 항상 보여요. 친구 화면에서 서 있는 자리를 그대로 보여 주는데, 발판 배치가 학생마다 달라서 따라가도 소용없어요.
@@ -228,11 +237,27 @@ function stgAvatar(u){
 }
 function stgRemoveAvatars(){ for (const u in STG.av){ const A=STG.av[u]; scene.remove(A.g); charDispose(A.ch.root,A.ch.mixer,A.g); } STG.av={}; }
 function stgListenLive(){
-  stgUnlisten(); const c=STG.cid, me=myUid(); const r=fbDb.ref(`stage/${c}/pos`);
+  stgUnlisten(); const c=STG.cid, me=myUid(); if (!c||!fbDb) return;
+  const r=fbDb.ref(`stage/${c}/pos`);
   const cb=s=>{ if (s.key===me) return; const a=String(s.val()||'').split(','); if (a.length<3) return; STG.live[s.key]=netPush(STG.live[s.key],+a[0]/10,+a[1]/10,{f:+a[2]/100,d:a[3]==='1'}); };
-  r.on('child_added',cb,()=>{}); r.on('child_changed',cb,()=>{}); STG.liveRef=[r,cb];
+  const rm=s=>{ delete STG.live[s.key]; const A=STG.av[s.key]; if (A){ scene.remove(A.g); charDispose(A.ch.root,A.ch.mixer,A.g); delete STG.av[s.key]; } };
+  r.on('child_added',cb,()=>{}); r.on('child_changed',cb,()=>{}); r.on('child_removed',rm,()=>{}); STG.liveRef=[r,cb,rm];
+  const pr=fbDb.ref(`stage/${c}/p`);
+  const pAdd=s=>{ const v=s.val(); if (v){ STG.names[s.key]=v; STG.joinN=Object.keys(STG.names).length; } };
+  const pRm=s=>{ delete STG.names[s.key]; STG.joinN=Object.keys(STG.names).length; };
+  pr.on('child_added',pAdd,()=>{}); pr.on('child_changed',pAdd,()=>{}); pr.on('child_removed',pRm,()=>{}); STG.pRef=[pr,pAdd,pRm];
+  if (me){
+    const cr=fbDb.ref('.info/connected'), ccb=s=>{ if (s.val()===true&&STG.on&&STG.cid===c){ try{ fbDb.ref(`stage/${c}/pos/${me}`).onDisconnect().remove(); }catch(e){} STG.posLast=''; } };
+    cr.on('value',ccb,()=>{}); STG.connRef=[cr,ccb,c,me];
+  }
 }
-function stgUnlisten(){ if (STG.liveRef){ const [r,cb]=STG.liveRef; r.off('child_added',cb); r.off('child_changed',cb); STG.liveRef=null; } STG.live={}; }
+function stgUnlisten(){
+  if (STG.liveRef){ const [r,cb,rm]=STG.liveRef; r.off('child_added',cb); r.off('child_changed',cb); r.off('child_removed',rm); STG.liveRef=null; }
+  if (STG.pRef){ const [pr,pAdd,pRm]=STG.pRef; pr.off('child_added',pAdd); pr.off('child_changed',pAdd); pr.off('child_removed',pRm); STG.pRef=null; }
+  if (STG.connRef){ const [cr,ccb,c,me]=STG.connRef; cr.off('value',ccb); STG.connRef=null;
+    try{ fbDb.ref(`stage/${c}/pos/${me}`).onDisconnect().cancel(); fbDb.ref(`stage/${c}/pos/${me}`).remove().catch(()=>{}); }catch(e){} }
+  STG.live={}; STG.names={}; STG.joinN=0;
+}
 function stgSendPos(dt){
   STG.posT-=dt; if (STG.posT>0) return; STG.posT=.2;
   const s=[Math.round(P.x*10),Math.round(P.z*10),Math.round(Math.atan2(P.fx,P.fz)*100),STG.lives>0?0:1].join(','); if (s===STG.posLast) return; STG.posLast=s;
@@ -254,7 +279,7 @@ function stgAvatarTick(dt){
 }
 async function stgLoadGhosts(i){
   let v=null; try{ v=(await fbDb.ref(`stage/${STG.cid}/ans/${i}`).once('value')).val(); }catch(e){}
-  if (STG.qi!==i||!v) return;
+  if (!STG.on||STG.qi!==i||!v) return;
   const me=myUid(), C=stgCorrectOpt(), q=STG.qs[i]; let right=0, all=0;
   for (const u in v){ const a=v[u]; if (!a||typeof a.c!=='number'||a.c<0) continue; all++; if (a.c===C) right++; if (u===me) continue;
     const A=stgAvatar(u); if (!A) continue;
@@ -276,14 +301,14 @@ function stgRvTick(dt){
 async function stgShowRank(){
   if (STG.rank) return; STG.rank=true;
   $('#stQ').hidden=true; $('#stMsg').hidden=true;
-  let v={}; try{ v=(await fbDb.ref(`stage/${STG.cid}/p`).once('value')).val()||{}; }catch(e){}
+  let v=Object.keys(STG.names).length?STG.names:{}; try{ v=(await fbDb.ref(`stage/${STG.cid}/p`).once('value')).val()||v; }catch(e){}
   const me=myUid(), list=Object.entries(v).map(([u,p])=>({u,...p})).sort((a,b)=>(b.s|0)-(a.s|0)||(b.l|0)-(a.l|0));
   const myR=list.findIndex(p=>p.u===me)+1;
-  $('#stRankList').innerHTML=list.slice(0,10).map((p,i)=>`<li class="${p.u===me?'me':''}"><b>${i+1}</b><span>${esc(p.n||'친구')}</span><em>${'❤️'.repeat(Math.max(0,p.l|0))||'👻'}</em><strong>${p.s|0}점</strong></li>`).join('')+(myR>10?`<li class="me"><b>${myR}</b><span>${esc(myName())}</span><em></em><strong>${STG.score}점</strong></li>`:'');
+  $('#stRankList').innerHTML=list.slice(0,10).map((p,i)=>`<li class="${p.u===me?'me':''}"><b>${i+1}</b><span>${esc(p.n||'친구')}</span><em>${'❤️'.repeat(Math.min(10,Math.max(0,p.l|0)))||'👻'}</em><strong>${p.s|0}점</strong></li>`).join('')+(myR>10?`<li class="me"><b>${myR}</b><span>${esc(myName())}</span><em></em><strong>${STG.score}점</strong></li>`:'');
   $('#stRankMe').textContent=myR?`나는 ${list.length}명 중 ${myR}등 · ${STG.score}점 · 정답 ${STG.correct}개`:'';
   $('#stRank').hidden=false;
 }
-function stgEndUI(){ stgUnlisten(); stgRemoveAvatars(); if (STG.texs&&STG.texs.length){ STG.texs.forEach(t=>t.dispose()); STG.texs=[]; } if (knight) stgSpirit(knight,false); if (STG.mark) STG.mark.visible=false; document.body.classList.remove('stagemode'); ['#stHud','#stQ','#stMsg','#stRank'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; }); if (STG.ring) STG.ring.visible=false; }
+function stgEndUI(){ STG.on=false; STG.runId=(STG.runId||0)+1; stgUnlisten(); stgRemoveAvatars(); if (STG.texs&&STG.texs.length){ STG.texs.forEach(t=>t.dispose()); STG.texs=[]; } if (knight) stgSpirit(knight,false); if (STG.mark) STG.mark.visible=false; document.body.classList.remove('stagemode'); ['#stHud','#stQ','#stMsg','#stRank'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; }); if (STG.ring) STG.ring.visible=false; }
 function stgFinish(){ $('#stRank').hidden=true; if (W.state==='play') endGame(STG.lives>0); }
 function stageFrame(dt,real,now){
   if (knight && (knight.anim.dead||endPose)){ knight.anim.revive(); endPose=false; }   // 지난 판에서 쓰러진(누운) 자세가 남지 않게
@@ -302,28 +327,26 @@ function stageFrame(dt,real,now){
   // 단계 바뀜
   if (C.ph==='q'){ if (STG.qi!==C.i || STG.phase!=='q') stgSetupQ(C.i); stgQTick(dt,C); }
   else if (C.ph==='rv'){ if (STG.qi!==C.i){ stgSetupQ(C.i); } if (STG.phase!=='rv'||STG.rvShown!==C.i){ STG.rvShown=C.i; stgReveal(); } stgRvTick(dt); }
-  else if (C.ph==='wait'||C.ph==='intro'||C.ph==='load'){ $('#stQ').hidden=true; const m=$('#stMsg'); m.hidden=false; m.className='run-res card';
-    STG.pT-=dt; if (STG.pT<=0){ STG.pT=3; fbDb.ref(`stage/${STG.cid}/p`).once('value').then(s=>{ STG.joinN=Object.keys(s.val()||{}).length; }).catch(()=>{}); }
-    m.innerHTML=C.ph==='intro'?`<b>곧 시작해요! ${Math.ceil(C.left)}</b><p>문제가 뜨면 정답 발판으로 달려가요. 처음엔 모두 같은 배치지만, 어느 순간 친구마다 달라져요! 친구만 따라가면 위험해요</p>`:`<b>선생님이 곧 시작해요</b><p>지금 ${STG.joinN}명 들어왔어요 · WASD로 발판 위를 걸어 보세요</p>`; }
+  else if (C.ph==='wait'||C.ph==='intro'||C.ph==='load'){ setHid($('#stQ'),true); const m=$('#stMsg'); setHid(m,false); if (m.className!=='run-res card') m.className='run-res card';
+    const html=C.ph==='intro'?`<b>곧 시작해요! ${Math.ceil(C.left)}</b><p>문제가 뜨면 정답 발판으로 달려가요. 처음엔 모두 같은 배치지만, 어느 순간 친구마다 달라져요! 친구만 따라가면 위험해요</p>`:`<b>선생님이 곧 시작해요</b><p>지금 ${STG.joinN}명 들어왔어요 · WASD로 발판 위를 걸어 보세요</p>`;
+    if (html!==STG.msgHtml){ STG.msgHtml=html; m.innerHTML=html; } }
   else if (C.ph==='done'||C.ph==='gone'){ stgShowRank(); }
   STG.phase=C.ph;
-  STG.nameT-=dt; if (STG.nameT<=0){ STG.nameT=4; fbDb.ref(`stage/${STG.cid}/p`).once('value').then(s=>{ const v=s.val()||{}; STG.names=v; STG.joinN=Object.keys(v).length; }).catch(()=>{}); }
   if (C.ph!=='done'&&C.ph!=='gone'&&!STG.falling) stgSendPos(dt);
   stgAvatarTick(dt);
   // 캐릭터
   const meDead=STG.lives<=0; if (knight) stgSpirit(knight,meDead);
   pg.position.set(P.x,STG.fallY+(meDead?.45+Math.sin(now/400)*.15:0),P.z); stgMarkTick(dt,meDead); { let dy=Math.atan2(P.fx,P.fz)-pg.rotation.y; dy=Math.atan2(Math.sin(dy),Math.cos(dy)); pg.rotation.y+=dy*Math.min(1,dt*14); }
-  pg.traverse&&0;
   if (knight){ const A=knight.anim; setBaseSynced(A,moving?'run':'idle',moving?modeRunTs(knight,STG_SPD):1); knight.mixer.update(dt); charBob(knight,dt,moving); }
   if (STG.falling && STG.fallY<-14 && C.ph!=='rv'){ STG.falling=false; STG.fallY=0; P.x=0; P.z=0; }
   for (const c of clouds){ c.position.x+=c.userData.v*dt; if (c.position.x>130) c.position.x=-130; }
   fx.update(dt); updateCombatFx(dt); updateDreamy(real); qualityTick(now);
   { const o=sun.userData.off||[22,38,14]; sun.position.set(P.x+o[0],o[1],P.z+o[2]); sun.target.position.set(P.x,0,P.z); sun.target.updateMatrixWorld(); }
-  const tgt=new THREE.Vector3(P.x*.3,19,P.z*.3+12.5); camera.position.lerp(tgt,W.snapCam?1:Math.min(1,dt*6)); W.snapCam=false; camera.lookAt(P.x*.3,0,P.z*.3-3.2);
+  _stgCam.set(P.x*.3,19,P.z*.3+12.5); camera.position.lerp(_stgCam,W.snapCam?1:Math.min(1,dt*6)); W.snapCam=false; camera.lookAt(P.x*.3,0,P.z*.3-3.2);
   if (shake>0){ shake=Math.max(0,shake-dt); camera.position.x+=rnd(-1,1)*shake*.6; camera.position.y+=rnd(-1,1)*shake*.6; }
-  $('#stLives').textContent=STG.lives>0?'❤️'.repeat(STG.lives)+'🤍'.repeat(Math.max(0,3-STG.lives)):'👻 관전 중';
-  $('#stScore').textContent=`${STG.score}점`;
-  $('#stProg').textContent=STG.meta&&STG.qs?`문제 ${Math.min((STG.meta.n||STG.qs.length),Math.max(1,STG.qi+1))}/${Math.min(STG.meta.n||STG.qs.length,STG.qs.length)}`:'';
+  setTxt($('#stLives'),STG.lives>0?'❤️'.repeat(STG.lives)+'🤍'.repeat(Math.max(0,3-STG.lives)):'👻 관전 중');
+  setTxt($('#stScore'),`${STG.score}점`);
+  setTxt($('#stProg'),STG.meta&&STG.qs?`문제 ${Math.min((STG.meta.n||STG.qs.length),Math.max(1,STG.qi+1))}/${Math.min(STG.meta.n||STG.qs.length,STG.qs.length)}`:'');
   renderFrame();
 }
 /* 👻 목숨을 다 잃으면 반투명 귀신 모습 (나 · 친구 모두) */

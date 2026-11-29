@@ -3,6 +3,7 @@
 /* ---------- 루프 ---------- */
 let last=performance.now(), hurtT=0, idleDrawn=0, idleNext=0, pauseDrawn=0;
 const camOff=new THREE.Vector3(0,13.5,14.5), _camTarget=new THREE.Vector3(), _camGoal=new THREE.Vector3();
+const EL_QUIZ=$('#quiz'), EL_QBAR=$('#qbar'), EL_QTIME=$('#qtime'), EL_HURT=$('#hurt'), EL_PROMPT=$('#prompt');
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden){ last=performance.now(); idleNext=0; } });
 function frame(now){
   requestAnimationFrame(frame);
@@ -25,10 +26,10 @@ function frame(now){
   if (hitStop>0 && W.state==='play' && !W.paused){ hitStop-=dt; dt=0; }
   const real=now/1000;
 
-  if (!$('#quiz').hidden && !Q.answered && !Q.resultOnly){
+  if (EL_QUIZ && !EL_QUIZ.hidden && !Q.answered && !Q.resultOnly){
     const rem=Q.dur-(now-Q.start)/1000;
-    $('#qbar').style.width=Math.max(0,rem/Q.dur*100)+'%';
-    $('#qtime').textContent=Math.max(0,Math.ceil(rem))+'초';
+    setWid(EL_QBAR,Math.max(0,rem/Q.dur*100));
+    setTxt(EL_QTIME,Math.max(0,Math.ceil(rem))+'초');
     if (rem<=0) answer(-1);
   }
 
@@ -294,11 +295,11 @@ function frame(now){
   if (shake>0){ shake=Math.max(0,shake-dt); camera.position.x+=rnd(-1,1)*shake*.9; camera.position.y+=rnd(-1,1)*shake*.9; }
   gfTick(dt,real);
 
-  hurtT=Math.max(0,hurtT-dt); { const hu=$('#hurt'), ho=hurtT>0?'1':'0'; if (hu.style.opacity!==ho) hu.style.opacity=ho; }
+  hurtT=Math.max(0,hurtT-dt); { const ho=hurtT>0?'1':'0'; if (EL_HURT&&EL_HURT.style.opacity!==ho) EL_HURT.style.opacity=ho; }
   if (W.state==='play'){
     limitTick(); if (W.state!=='play'){ renderFrame(); return; }
     updateHUD(); updateSkillHUD(); partyHUD();
-    const pr=$('#prompt');
+    const pr=EL_PROMPT;
     let msg='';
     if (W.t<promptUntil) msg=promptMsg;
     else { for (const s of stations){ if (W.t<s.readyAt && s.readyAt<1e9 && stationOn(s) && Math.hypot(P.x-s.g.position.x,P.z-s.g.position.z)<3) msg=`충전 중 · ${Math.ceil(s.readyAt-W.t)}초 후 다시 풀 수 있어요`; } }

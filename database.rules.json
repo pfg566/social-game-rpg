@@ -126,7 +126,7 @@
         "$num": {
           ".read": "auth != null && auth.token.email == ($cls + '-' + $num + '-' + root.child('roster').child($cls).child($num).child('code').val() + '@stu.sgame.kr')",
           ".write": "(auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)) || (auth != null && auth.token.email == ($cls + '-' + $num + '-' + root.child('roster').child($cls).child($num).child('code').val() + '@stu.sgame.kr'))",
-          ".validate": "newData.hasChildren(['name', 'xp', 'coins', 'plays', 'updatedAt', 'createdAt']) && ((auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)) || (newData.child('updatedAt').val() == now && ((!data.exists() && newData.child('xp').val() == 0 && newData.child('coins').val() == 0 && newData.child('plays').val() == 0) || (data.exists() && ((root.child('playgate').child($cls).child('until').exists() && root.child('playgate').child($cls).child('until').val() + 900000 > now) || (root.child('playgate').child('all').child('until').exists() && root.child('playgate').child('all').child('until').val() + 900000 > now) || (root.child('stage').child($cls).child('meta').child('t0').exists() && root.child('stage').child($cls).child('meta').child('t0').val() + 3600000 > now) || (root.child('tw').child($cls).child('meta').child('t0').exists() && root.child('tw').child($cls).child('meta').child('t0').val() + 3600000 > now) || (root.child('raid').child($cls).child('meta').child('t0').exists() && root.child('raid').child($cls).child('meta').child('t0').val() + 3600000 > now) || (root.child('live').child($cls).child('meta').child('t0').exists() && root.child('live').child($cls).child('meta').child('t0').val() + 10800000 > now)) && now - data.child('updatedAt').val() >= 10000 && newData.child('xp').val() >= data.child('xp').val() && newData.child('xp').val() - data.child('xp').val() <= 2000 && newData.child('coins').val() - data.child('coins').val() <= 1000 && newData.child('plays').val() - data.child('plays').val() <= 1 && newData.child('name').val() == data.child('name').val() && newData.child('createdAt').val() == data.child('createdAt').val()))))",
+          ".validate": "newData.hasChildren(['name', 'xp', 'coins', 'plays', 'updatedAt', 'createdAt']) && ((auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)) || (data.exists() && newData.child('xp').val() == data.child('xp').val() && newData.child('coins').val() == data.child('coins').val() && newData.child('plays').val() == data.child('plays').val() && newData.child('wins').val() == data.child('wins').val() && newData.child('best').val() == data.child('best').val() && newData.child('correct').val() == data.child('correct').val() && newData.child('asked').val() == data.child('asked').val() && newData.child('fixed').val() == data.child('fixed').val() && newData.child('skill').val() == data.child('skill').val() && newData.child('elems').val() == data.child('elems').val() && newData.child('awk').val() == data.child('awk').val() && newData.child('name').val() == data.child('name').val() && newData.child('createdAt').val() == data.child('createdAt').val() && newData.child('updatedAt').val() == data.child('updatedAt').val()) || (newData.child('updatedAt').val() == now && ((!data.exists() && newData.child('xp').val() == 0 && newData.child('coins').val() == 0 && newData.child('plays').val() == 0) || (data.exists() && ((root.child('playgate').child($cls).child('until').exists() && root.child('playgate').child($cls).child('until').val() + 900000 > now) || (root.child('playgate').child('all').child('until').exists() && root.child('playgate').child('all').child('until').val() + 900000 > now) || (root.child('stage').child($cls).child('meta').child('t0').exists() && root.child('stage').child($cls).child('meta').child('t0').val() + 3600000 > now) || (root.child('tw').child($cls).child('meta').child('t0').exists() && root.child('tw').child($cls).child('meta').child('t0').val() + 3600000 > now) || (root.child('raid').child($cls).child('meta').child('t0').exists() && root.child('raid').child($cls).child('meta').child('t0').val() + 3600000 > now) || (root.child('live').child($cls).child('meta').child('t0').exists() && root.child('live').child($cls).child('meta').child('t0').val() + 10800000 > now)) && now - data.child('updatedAt').val() >= 10000 && newData.child('xp').val() >= data.child('xp').val() && newData.child('xp').val() - data.child('xp').val() <= 2000 && newData.child('coins').val() - data.child('coins').val() <= 1000 && newData.child('plays').val() - data.child('plays').val() <= 1 && newData.child('name').val() == data.child('name').val() && newData.child('createdAt').val() == data.child('createdAt').val()))))",
           "name": {
             ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12"
           },
@@ -192,7 +192,7 @@
             }
           },
           "title": {
-            ".validate": "newData.isString() && newData.val().length <= 12"
+            ".validate": "newData.isString() && newData.val().length <= 12 && ((auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)) || newData.parent().child('ach').child(newData.val()).val() == 1)"
           },
           "sk": {
             ".validate": "newData.isNumber()"
@@ -227,10 +227,10 @@
         "cid"
       ],
       "$id": {
-        ".write": "auth != null && newData.exists() && (!data.exists() || ($id.matches(/^s[0-9]+_/) && data.child('uid').val() == auth.uid))",
+        ".write": "auth != null && auth.token.email != null && (auth.token.email.endsWith('@stu.sgame.kr') || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true))) && newData.exists() && (!data.exists() || ($id.matches(/^s[0-9]+_/) && data.child('uid').val() == auth.uid))",
         ".validate": "newData.hasChildren(['uid', 'cls', 'nick', 'score', 'ts'])",
         "uid": {
-          ".validate": "newData.val() == auth.uid || (auth.token.email_verified == true && auth.token.email.toLowerCase() == 'owner@example.com')"
+          ".validate": "newData.val() == auth.uid || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true))"
         },
         "cls": {
           ".validate": "newData.isString() && newData.val().length <= 4"
@@ -297,7 +297,7 @@
         },
         "cs": {
           "$k": {
-            ".validate": "(newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000) || (newData.isString() && newData.val().length <= 200)"
+            ".validate": "($k != 'wt' && newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000) || ($k == 'wt' && newData.isString() && newData.val().length <= 200)"
           }
         },
         "mp": {
@@ -312,13 +312,17 @@
       }
     },
     "wardrobe": {
-      ".read": "auth != null",
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)",
       "$cls": {
+        ".read": "auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)",
+        ".write": "auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)",
         "$num": {
+          ".read": "(auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)) || (auth != null && auth.token.email == ($cls + '-' + $num + '-' + root.child('roster').child($cls).child($num).child('code').val() + '@stu.sgame.kr'))",
           ".write": "(auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)) || (auth != null && auth.token.email == ($cls + '-' + $num + '-' + root.child('roster').child($cls).child($num).child('code').val() + '@stu.sgame.kr'))",
           ".validate": "(!data.child('eggs').child('1').exists() || newData.child('eggs').child('1').exists()) && (!data.child('eggs').child('2').exists() || newData.child('eggs').child('2').exists()) && (!data.child('eggs').child('3').exists() || newData.child('eggs').child('3').exists())",
           "spent": {
-            ".validate": "newData.isNumber() && (!data.exists() || newData.val() >= data.val()) && newData.val() <= root.child('profiles').child($cls).child($num).child('coins').val()"
+            ".validate": "(auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true) && newData.isNumber() && newData.val() >= 0) || (newData.isNumber() && (!data.exists() || newData.val() >= data.val()) && newData.val() <= root.child('profiles').child($cls).child($num).child('coins').val())"
           },
           "inv": {
             "$item": {
@@ -327,7 +331,7 @@
           },
           "equip": {
             "$slot": {
-              ".validate": "newData.isString() && $slot.matches(/^((knight|archer|mage)_)?(outfit|hat|cape|weapon|shield|hair|color|trail|pet|eyes|eyecol)$/) && ((newData.val().matches(/^[a-z0-9]+_p[0-9]+$/) && (newData.val().matches(/_p0$/) || newData.parent().parent().child('inv').child(newData.val()).exists())) || (newData.val().matches(/^[a-z]+_egg$/) && (newData.parent().parent().child('eggs').child('1').child('pet').val() == newData.val() || newData.parent().parent().child('eggs').child('2').child('pet').val() == newData.val() || newData.parent().parent().child('eggs').child('3').child('pet').val() == newData.val())))"
+              ".validate": "newData.isString() && $slot.matches(/^((knight|archer|mage)_)?(outfit|hat|cape|weapon|shield|hair|color|trail|pet|eyes|eyecol)$/) && ((newData.val().matches(/^[a-z0-9]+_p[0-9]+$/) && ((newData.val().matches(/_p0$/) && (!newData.val().matches(/^x[a-z0-9]+_p0$/) || (newData.val() == 'xpgowl_p0' && root.child('profiles').child($cls).child($num).child('ach').child('q500').val() == 1) || (newData.val() == 'xhdoc_p0' && root.child('profiles').child($cls).child($num).child('ach').child('q1000').val() == 1) || (newData.val() == 'xtphx_p0' && root.child('profiles').child($cls).child($num).child('ach').child('fix30').val() == 1) || (newData.val() == 'xhfire_p0' && root.child('profiles').child($cls).child($num).child('ach').child('streak10').val() == 1) || (newData.val() == 'xtexp_p0' && root.child('profiles').child($cls).child($num).child('ach').child('explorer').val() == 1) || (newData.val() == 'xtdex_p0' && root.child('profiles').child($cls).child($num).child('ach').child('dex').val() == 1))) || newData.parent().parent().child('inv').child(newData.val()).exists())) || (newData.val().matches(/^[a-z]+_egg$/) && (newData.parent().parent().child('eggs').child('1').child('pet').val() == newData.val() || newData.parent().parent().child('eggs').child('2').child('pet').val() == newData.val() || newData.parent().parent().child('eggs').child('3').child('pet').val() == newData.val())))"
             }
           },
           "$other": {
@@ -407,7 +411,7 @@
           ".read": "auth != null && auth.token.email == ($cid + '-' + $num + '-' + root.child('roster').child($cid).child($num).child('code').val() + '@stu.sgame.kr')",
           "$sid": {
             ".write": "auth != null && auth.token.email == ($cid + '-' + $num + '-' + root.child('roster').child($cid).child($num).child('code').val() + '@stu.sgame.kr')",
-            ".validate": "(auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true) && newData.isNumber() && newData.val() >= 0) || (newData.isNumber() && ((!data.exists() && newData.val() == 1) || (data.exists() && newData.val() == data.val() + 1)) && ((root.child('playgate').child($cid).child('sid').val() == $sid && root.child('playgate').child($cid).child('until').val() > now && newData.val() <= root.child('playgate').child($cid).child('plays').val()) || (root.child('playgate').child('all').child('sid').val() == $sid && root.child('playgate').child('all').child('until').val() > now && newData.val() <= root.child('playgate').child('all').child('plays').val())))"
+            ".validate": "(auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true) && newData.isNumber() && newData.val() >= 0) || (newData.isNumber() && ((!data.exists() && newData.val() == 1) || (data.exists() && newData.val() == data.val() + 1)) && ((root.child('playgate').child($cid).child('sid').val() == $sid && root.child('playgate').child($cid).child('until').val() > now && root.child('playgate').child($cid).child('stop').val() != true && newData.val() <= root.child('playgate').child($cid).child('plays').val()) || (root.child('playgate').child('all').child('sid').val() == $sid && root.child('playgate').child('all').child('until').val() > now && root.child('playgate').child('all').child('stop').val() != true && newData.val() <= root.child('playgate').child('all').child('plays').val())))"
           }
         }
       }
@@ -420,18 +424,19 @@
           ".read": "auth != null && auth.token.email == ($cid + '-' + $num + '-' + root.child('roster').child($cid).child($num).child('code').val() + '@stu.sgame.kr')",
           "$sid": {
             ".write": "auth != null && auth.token.email == ($cid + '-' + $num + '-' + root.child('roster').child($cid).child($num).child('code').val() + '@stu.sgame.kr')",
-            ".validate": "(auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true) && newData.isNumber() && newData.val() >= 0) || (newData.isNumber() && ((!data.exists() && newData.val() == 1) || (data.exists() && newData.val() == data.val() + 1)) && ((root.child('playgate').child($cid).child('sid').val() == $sid && root.child('playgate').child($cid).child('until').val() > now && newData.val() <= root.child('playgate').child($cid).child('plays').val()) || (root.child('playgate').child('all').child('sid').val() == $sid && root.child('playgate').child('all').child('until').val() > now && newData.val() <= root.child('playgate').child('all').child('plays').val())))"
+            ".validate": "(auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true) && newData.isNumber() && newData.val() >= 0) || (newData.isNumber() && ((!data.exists() && newData.val() == 1) || (data.exists() && newData.val() == data.val() + 1)) && ((root.child('playgate').child($cid).child('sid').val() == $sid && root.child('playgate').child($cid).child('until').val() > now && root.child('playgate').child($cid).child('stop').val() != true && newData.val() <= root.child('playgate').child($cid).child('plays').val()) || (root.child('playgate').child('all').child('sid').val() == $sid && root.child('playgate').child('all').child('until').val() > now && root.child('playgate').child('all').child('stop').val() != true && newData.val() <= root.child('playgate').child('all').child('plays').val())))"
           }
         }
       }
     },
     "partyIdx": {
       "$cid": {
-        ".read": "auth != null && (auth.token.email.beginsWith($cid + '-') || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
+        ".read": "auth != null && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
+        ".write": "auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)",
         "$rid": {
-          ".write": "auth != null && (data.child('meta/host').val() == auth.uid || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)) || (!data.exists() && newData.child('meta/host').val() == auth.uid && auth.token.email.beginsWith($cid + '-')) || (data.exists() && data.child('meta/at').val() < now - 10800000))",
+          ".write": "auth != null && (data.child('meta/host').val() == auth.uid || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)) || (!data.exists() && newData.child('meta/host').val() == auth.uid && auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (data.exists() && !newData.exists() && data.child('meta/at').val() < now - 10800000 && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))))",
           "meta": {
-            ".write": "auth != null && ((auth.token.email.beginsWith($cid + '-') || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true))) && ((!data.exists() && newData.child('host').val() == auth.uid) || data.child('host').val() == auth.uid))",
+            ".write": "auth != null && (((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true))) && ((!data.exists() && newData.child('host').val() == auth.uid) || data.child('host').val() == auth.uid))",
             ".validate": "newData.hasChildren(['host','mode','state'])",
             "mode": {
               ".validate": "newData.val() == 'quiz' || newData.val() == 'fight'"
@@ -445,7 +450,7 @@
           },
           "m": {
             "$uid": {
-              ".write": "auth != null && auth.uid == $uid && (auth.token.email.beginsWith($cid + '-') || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
+              ".write": "auth != null && auth.uid == $uid && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
               ".validate": "newData.hasChildren(['name','job'])",
               "name": {
                 ".validate": "newData.isString() && newData.val().length <= 12"
@@ -460,22 +465,23 @@
     },
     "partyLive": {
       "$rid": {
-        ".read": "auth != null",
+        ".read": "auth != null && auth.token.email != null && (auth.token.email.endsWith('@stu.sgame.kr') || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
         ".write": "auth != null && (data.child('host').val() == auth.uid || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
         "host": {
-          ".write": "auth != null && ((!data.exists() && newData.val() == auth.uid) || data.val() == auth.uid)"
+          ".write": "auth != null && auth.token.email != null && (auth.token.email.endsWith('@stu.sgame.kr') || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true))) && ((!data.exists() && newData.val() == auth.uid) || data.val() == auth.uid)"
         },
         "g": {
           ".write": "auth != null && data.parent().child('host').val() == auth.uid"
         },
         "p": {
           "$uid": {
-            ".write": "auth != null && auth.uid == $uid"
+            ".write": "auth != null && auth.uid == $uid && auth.token.email != null && (auth.token.email.endsWith('@stu.sgame.kr') || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
+            ".validate": "!newData.exists() || (newData.isString() && newData.val().length < 160)"
           }
         },
         "ev": {
           "$e": {
-            ".write": "auth != null && (!data.exists() || data.parent().parent().child('host').val() == auth.uid)"
+            ".write": "auth != null && auth.token.email != null && (auth.token.email.endsWith('@stu.sgame.kr') || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true))) && (!data.exists() || data.parent().parent().child('host').val() == auth.uid)"
           }
         },
         "dm": {
@@ -489,29 +495,34 @@
     },
     "tw": {
       "$cid": {
-        ".read": "auth != null",
+        ".read": "auth != null && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
         ".write": "auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)",
+        "meta": {
+          "state": {
+            ".read": "auth != null"
+          }
+        },
         "pl": {
           "$uid": {
-            ".write": "auth != null && auth.uid == $uid",
+            ".write": "auth != null && auth.uid == $uid && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
             ".validate": "!newData.exists() || (newData.isString() && newData.val().length < 90)"
           }
         },
         "pi": {
           "$uid": {
-            ".write": "auth != null && auth.uid == $uid"
+            ".write": "auth != null && auth.uid == $uid && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))"
           }
         },
         "hit": {
           "$uid": {
             "$e": {
-              ".write": "auth != null"
+              ".write": "auth != null && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true))) && (!data.exists() || auth.uid == $uid)"
             }
           }
         },
         "req": {
           "$uid": {
-            ".write": "auth != null && auth.uid == $uid"
+            ".write": "auth != null && auth.uid == $uid && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))"
           }
         },
         "inv": {
@@ -521,47 +532,55 @@
         },
         "trap": {
           "$id": {
-            ".write": "auth != null"
+            ".write": "auth != null && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))"
           }
         },
         "ev": {
+          ".indexOn": [
+            "t"
+          ],
           "$id": {
-            ".write": "auth != null && !data.exists()"
+            ".write": "auth != null && !data.exists() && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))"
           }
         },
         "stats": {
           "$uid": {
-            ".write": "auth != null && auth.uid == $uid"
+            ".write": "auth != null && auth.uid == $uid && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))"
           }
         }
       }
     },
     "raid": {
       "$cid": {
-        ".read": "auth != null",
+        ".read": "auth != null && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
         ".write": "auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)",
+        "meta": {
+          "state": {
+            ".read": "auth != null"
+          }
+        },
         "pi": {
           "$uid": {
-            ".write": "auth != null && auth.uid == $uid",
+            ".write": "auth != null && auth.uid == $uid && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
             ".validate": "!newData.exists() || (newData.hasChildren(['n']) && newData.child('n').isString() && newData.child('n').val().length <= 20)"
           }
         },
         "pl": {
           "$uid": {
-            ".write": "auth != null && auth.uid == $uid",
+            ".write": "auth != null && auth.uid == $uid && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
             ".validate": "!newData.exists() || (newData.isString() && newData.val().length < 90)"
           }
         },
         "dmg": {
           "$uid": {
-            ".write": "auth != null && auth.uid == $uid",
-            ".validate": "newData.hasChildren(['k','d','c','a']) && newData.child('k').val() == root.child('raid').child($cid).child('meta').child('t0').val() && newData.child('d').isNumber() && newData.child('d').val() >= 0 && newData.child('d').val() <= 2000000 && newData.child('c').isNumber() && newData.child('a').isNumber() && newData.child('c').val() <= newData.child('a').val()"
+            ".write": "auth != null && auth.uid == $uid && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
+            ".validate": "newData.hasChildren(['k','d','c','a']) && newData.child('k').val() == root.child('raid').child($cid).child('meta').child('t0').val() && newData.child('d').isNumber() && newData.child('d').val() >= 0 && newData.child('d').val() <= 2000000 && newData.child('c').isNumber() && newData.child('c').val() >= 0 && newData.child('c').val() <= 500 && newData.child('a').isNumber() && newData.child('a').val() >= 0 && newData.child('a').val() <= 500 && newData.child('c').val() <= newData.child('a').val()"
           }
         },
         "ans": {
           "$k": {
             "$uid": {
-              ".write": "auth != null && auth.uid == $uid && !data.exists()",
+              ".write": "auth != null && auth.uid == $uid && !data.exists() && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
               ".validate": "newData.isNumber() && (newData.val() == 0 || newData.val() == 1)"
             }
           }
@@ -570,26 +589,31 @@
     },
     "stage": {
       "$cid": {
-        ".read": "auth != null",
+        ".read": "auth != null && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
         ".write": "auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)",
+        "meta": {
+          "state": {
+            ".read": "auth != null"
+          }
+        },
         "ans": {
           "$qi": {
             "$uid": {
-              ".write": "auth != null && auth.uid == $uid",
+              ".write": "auth != null && auth.uid == $uid && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
               ".validate": "newData.hasChildren(['c']) && newData.child('c').isNumber()"
             }
           }
         },
         "p": {
           "$uid": {
-            ".write": "auth != null && auth.uid == $uid",
-            ".validate": "newData.hasChildren(['n','l','s'])"
+            ".write": "auth != null && auth.uid == $uid && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
+            ".validate": "newData.hasChildren(['n','l','s']) && newData.child('n').isString() && newData.child('n').val().length <= 20 && newData.child('l').isNumber() && newData.child('l').val() >= 0 && newData.child('l').val() <= 10 && newData.child('s').isNumber() && newData.child('s').val() >= 0 && newData.child('s').val() <= 1000000"
           }
         },
         "pos": {
           "$uid": {
-            ".write": "auth != null && auth.uid == $uid",
-            ".validate": "newData.isString() && newData.val().length < 40"
+            ".write": "auth != null && auth.uid == $uid && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
+            ".validate": "!newData.exists() || (newData.isString() && newData.val().length < 40)"
           }
         }
       }
@@ -599,7 +623,7 @@
       ".write": "auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)",
       "$cid": {
         "$num": {
-          ".read": true,
+          ".read": "auth != null",
           ".write": "(auth != null && auth.token.email == ($cid + '-' + $num + '-' + root.child('roster').child($cid).child($num).child('code').val() + '@stu.sgame.kr')) || (auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true))",
           ".validate": "newData.isString() && newData.val() == root.child('roster').child($cid).child($num).child('code').val()"
         }
@@ -610,10 +634,10 @@
       ".write": "auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)",
       "$cid": {
         "$sid": {
-          ".read": "auth != null && (auth.token.email.beginsWith($cid + '-') || (auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
+          ".read": "auth != null && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
           "$num": {
             ".write": "(auth != null && auth.token.email == ($cid + '-' + $num + '-' + root.child('roster').child($cid).child($num).child('code').val() + '@stu.sgame.kr') && ((root.child('playgate').child($cid).child('sid').val() == $sid && root.child('playgate').child($cid).child('until').val() + 900000 > now) || (root.child('playgate').child('all').child('sid').val() == $sid && root.child('playgate').child('all').child('until').val() + 900000 > now))) || (auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true))",
-            ".validate": "newData.hasChildren(['n','s','c','a','g','t']) && newData.child('n').isString() && newData.child('n').val().length <= 12 && newData.child('s').isNumber() && newData.child('s').val() >= 0 && newData.child('s').val() <= 100000 && newData.child('c').isNumber() && newData.child('c').val() >= 0 && newData.child('c').val() <= 5000 && newData.child('a').isNumber() && newData.child('a').val() >= 0 && newData.child('a').val() <= 5000 && newData.child('c').val() <= newData.child('a').val() && newData.child('g').isNumber() && newData.child('g').val() >= 1 && newData.child('g').val() <= 500 && newData.child('t').val() == now"
+            ".validate": "newData.hasChildren(['n','s','c','a','g','t']) && newData.child('n').isString() && newData.child('n').val().length <= 12 && newData.child('s').isNumber() && newData.child('s').val() >= 0 && newData.child('s').val() <= 100000 && newData.child('c').isNumber() && newData.child('c').val() >= 0 && newData.child('c').val() <= 5000 && newData.child('a').isNumber() && newData.child('a').val() >= 0 && newData.child('a').val() <= 5000 && newData.child('c').val() <= newData.child('a').val() && (!newData.child('sp').exists() || (newData.child('sp').isNumber() && newData.child('sp').val() >= 0 && newData.child('sp').val() <= 500000)) && newData.child('g').isNumber() && newData.child('g').val() >= 1 && newData.child('g').val() <= 500 && newData.child('t').val() == now"
           }
         }
       }
@@ -646,24 +670,29 @@
     },
     "live": {
       "$cid": {
-        ".read": "auth != null",
+        ".read": "auth != null && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
         ".write": "auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)",
+        "meta": {
+          "state": {
+            ".read": "auth != null"
+          }
+        },
         "p": {
           "$uid": {
-            ".write": "auth != null && auth.uid == $uid",
-            ".validate": "newData.hasChildren(['n']) && newData.child('n').isString() && newData.child('n').val().length <= 12"
+            ".write": "auth != null && auth.uid == $uid && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
+            ".validate": "!newData.exists() || (newData.hasChildren(['n']) && newData.child('n').isString() && newData.child('n').val().length <= 12)"
           }
         },
         "pos": {
           "$uid": {
-            ".write": "auth != null && auth.uid == $uid",
-            ".validate": "newData.isString() && newData.val().length < 40"
+            ".write": "auth != null && auth.uid == $uid && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
+            ".validate": "!newData.exists() || (newData.isString() && newData.val().length < 40)"
           }
         },
         "a": {
           "$qid": {
             "$uid": {
-              ".write": "auth != null && auth.uid == $uid && root.child('live').child($cid).child('meta').child('state').val() == 'open' && root.child('live').child($cid).child('meta').child('q').child('id').val() == $qid && root.child('live').child($cid).child('meta').child('q').child('ph').val() == 'ask' && root.child('live').child($cid).child('meta').child('freeze').val() != true",
+              ".write": "auth != null && auth.uid == $uid && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true))) && root.child('live').child($cid).child('meta').child('state').val() == 'open' && root.child('live').child($cid).child('meta').child('q').child('id').val() == $qid && root.child('live').child($cid).child('meta').child('q').child('ph').val() == 'ask' && root.child('live').child($cid).child('meta').child('freeze').val() != true",
               ".validate": "newData.hasChildren(['v']) && newData.child('v').isString() && newData.child('v').val().length >= 1 && newData.child('v').val().length <= 40",
               "v": {
                 ".validate": true
@@ -716,9 +745,10 @@
     },
     "online": {
       ".read": "auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)",
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)",
       "$cid": {
         "$uid": {
-          ".write": "auth != null && auth.uid == $uid",
+          ".write": "auth != null && auth.uid == $uid && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
           ".validate": "newData.hasChildren(['t'])",
           "n": {
             ".validate": "newData.isString() && newData.val().length <= 12"
@@ -742,10 +772,11 @@
       }
     },
     "pubcard": {
+      ".write": "auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)",
       "$cid": {
-        ".read": "auth != null && (auth.token.email.beginsWith($cid + '-') || (auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
+        ".read": "auth != null && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
         "$num": {
-          ".write": "auth != null && auth.token.email == ($cid + '-' + $num + '-' + root.child('roster').child($cid).child($num).child('code').val() + '@stu.sgame.kr') || (auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true))",
+          ".write": "(auth != null && auth.token.email == ($cid + '-' + $num + '-' + root.child('roster').child($cid).child($num).child('code').val() + '@stu.sgame.kr')) || (auth != null && auth.token.email_verified == true && (auth.token.email.toLowerCase() == 'owner@example.com' || root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true))",
           ".validate": "newData.hasChildren(['n','j','l'])",
           "n": {
             ".validate": "newData.isString() && newData.val().length <= 12"

@@ -5,7 +5,7 @@ const canvas = $('#c');
 const ANISO=4;   // 땅 무늬를 비스듬히 볼 때 또렷하게 하는 정도 (8은 학교 노트북 그래픽에 부담이 커서 4로)
 // 후처리(블룸 · 색보정)를 쓰면 장면은 따로 그린 그림(렌더 타깃)에 그려져서 화면의 계단 현상 줄이기(MSAA)가 장면에 닿지 않아요.
 // 효과는 없고 그래픽 카드 일만 늘어서, 후처리를 쓸 수 있으면 꺼요
-const USE_FX=!!(THREE.EffectComposer && THREE.UnrealBloomPass && THREE.GammaCorrectionShader);
+const USE_FX=!!(THREE.EffectComposer && THREE.UnrealBloomPass && THREE.ShaderPass);
 const renderer = new THREE.WebGLRenderer({canvas, antialias:!USE_FX, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.75));
 renderer.outputEncoding = THREE.sRGBEncoding;
@@ -69,7 +69,7 @@ let SKY=null;
 const HEMI=new THREE.HemisphereLight(0xe6eeff, 0x5d6e40, 0.6); scene.add(HEMI);
 const sun = new THREE.DirectionalLight(0xffe2b4, 1.2);
 sun.position.set(22,38,14); sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);
+sun.shadow.mapSize.set(1024,1024);
 { const c=sun.shadow.camera; c.left=-34; c.right=34; c.top=34; c.bottom=-34; c.near=1; c.far=150; }
 sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.04;
 scene.add(sun); scene.add(sun.target);
@@ -156,7 +156,7 @@ const GRASS_OK={
    bloomK: 빛 번짐 해상도 · vlGrass: 노을 마을 풀잎 비율 · rays: 마을 빛줄기 */
 const QUALITY={high:{label:'고화질',pr:1.5,shadow:2048,points:true,grass:.85,vlGrass:.62,bloom:true,bloomK:1,motes:1,rays:true},
                medium:{label:'보통',pr:1.0,shadow:1024,points:false,grass:.5,vlGrass:.4,bloom:true,bloomK:.5,motes:.6,rays:false},
-               low:{label:'가벼움',pr:.8,shadow:0,points:false,grass:0,vlGrass:.22,bloom:false,bloomK:.5,motes:.35,rays:false}};
+               low:{label:'가벼움',pr:.8,shadow:0,points:false,grass:0,vlGrass:0,bloom:false,bloomK:.5,motes:.35,rays:false}};
 const QORDER=['low','medium','high'];
 let QSET='auto', QCUR='medium', qMon=null;
 try{ QSET=localStorage.getItem('gsd-q')||'auto'; }catch(e){}

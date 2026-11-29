@@ -93,8 +93,9 @@ function endGame(win){
   if (MAPK==='live') lvEndUI();
   if (MAPK==='teamwar') twEndUI();
   if (MAPK==='raid') raidEndUI();
-  W.state='end'; W.paused=true; W.loc=null; W.prep=null; $('#timeCard').hidden=true; $('#prep').hidden=true; $('#locIntro').hidden=true; $('#reviveIntro').hidden=true;
-  $('#locCard').hidden=true; $('#gateCard').hidden=true; $('#bossbar').hidden=true; $('#prompt').hidden=true;
+  W.state='end'; W.paused=true; W.loc=null; W.prep=null; W.review=null;
+  ['#timeCard','#prep','#locIntro','#reviveIntro','#reviewIntro','#quiz','#lvUp','#lvPend','#amCard','#amRes','#locCard','#gateCard','#bossbar','#prompt'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; });
+  try{ if (typeof amClear==='function') amClear(true); }catch(e){}
   const tu=!win&&!!W.timeUp, wc=tu?Math.max(0,W.wave+(W.gate||W.prep?1:0)):0;
   $('#endEyebrow').textContent=win?'승리':tu||MAPK==='raid'?'시간 종료':'게임 오버';
   W.won=!!win;
@@ -107,7 +108,7 @@ function endGame(win){
   else {
     const list=[...W.wrong].sort((a,b)=>a.fixed-b.fixed);
     rv.innerHTML=`<h2>틀린 문제 다시 보기 (${W.wrong.length})</h2><ol>`+list.map(w=>
-      `<li><span class="badge ${w.fixed?'fixed':'todo'}">${w.fixed?'다시 맞힘':'복습 필요'}</span><p class="rq">${esc(questionText(w.item))}</p><p class="ra">정답: <b>${esc(correctText(w.item))}</b></p><p class="re">${esc(w.item.e)}</p></li>`).join('')+'</ol>';
+      `<li><span class="badge ${w.fixed?'fixed':'todo'}">${w.fixed?'다시 맞힘':'복습 필요'}</span><p class="rq">${esc(questionText(w.item))}</p><p class="ra">정답: <b>${esc(correctText(w.item))}</b></p><p class="re">${esc(w.item.e||'')}</p></li>`).join('')+'</ol>';
   }
   const unit=DATA.units.find(u=>u.id===playUnit);
   const fixedN=W.wrong.filter(w=>w.fixed).length;
@@ -201,11 +202,12 @@ const countOf=b=>b.mc.length+b.loc.length+b.ox.length+b.cls.length+(b.sa||[]).le
 
 /* 저장 형식: {version:2, active, units:[{id,name,bank}]} — 예전 형식(문제은행 하나)도 첫 단원으로 읽어요 */
 function normalize(d){
-  if (looksLikeBank(d)) return {version:2,active:'u1',units:[{id:'u1',name:DEFAULT_UNIT_NAME,map:'zones',bank:d}],settings:{submitUrl:''}};
+  const arr=x=>Array.isArray(x)?x.filter(Boolean):(x&&typeof x==='object'?Object.values(x):[]);
+  const normBank=b=>({mc:arr(b.mc).map(x=>({...x,o:arr(x.o),e:x.e||''})),ox:arr(b.ox).map(x=>({...x,e:x.e||''})),cls:arr(b.cls).map(x=>({...x,e:x.e||''})),loc:arr(b.loc).map(x=>({...x,e:x.e||''})),sa:arr(b.sa).map(x=>({...x,e:x.e||''})),ord:arr(b.ord).map(x=>({...x,it:arr(x.it),e:x.e||''})),cmb:arr(b.cmb).map(x=>({...x,s:arr(x.s),e:x.e||''}))});
+  if (looksLikeBank(d)) return {version:2,active:'u1',units:[{id:'u1',name:DEFAULT_UNIT_NAME,map:'zones',sch:'',grade:0,bank:normBank(d)}],settings:{submitUrl:''}};
   if (d && d.units && typeof d.units==='object'){
-    const arr=x=>Array.isArray(x)?x.filter(Boolean):(x&&typeof x==='object'?Object.values(x):[]);
-    const units=arr(d.units).filter(u=>u&&typeof u.id==='string').map(u=>{ const b=u.bank||{}; return {id:u.id,name:String(u.name||'이름 없는 단원'),map:MAPS[u.map]?u.map:(u.id==='u1'?'zones':'general'),sch:String(u.sch||'').slice(0,30),grade:[1,2,3].includes(+u.grade)?+u.grade:0,...(u.zcfg&&typeof u.zcfg==='object'?{zcfg:zcfgOf(u)}:{}),
-      bank:{mc:arr(b.mc).map(x=>({...x,o:arr(x.o)})),ox:arr(b.ox),cls:arr(b.cls),loc:arr(b.loc),sa:arr(b.sa),ord:arr(b.ord).map(x=>({...x,it:arr(x.it)})),cmb:arr(b.cmb).map(x=>({...x,s:arr(x.s)}))}}; });
+    const units=arr(d.units).filter(u=>u&&typeof u.id==='string').map(u=>{ const b=u.bank||{}, gr=+u.grade|0; return {id:u.id,name:String(u.name||'이름 없는 단원'),map:MAPS[u.map]?u.map:(u.id==='u1'?'zones':'general'),sch:String(u.sch||'').slice(0,30),grade:(gr>=1&&gr<=6)?gr:0,...(u.zcfg&&typeof u.zcfg==='object'?{zcfg:zcfgOf(u)}:{}),
+      bank:normBank(b)}; });
     if (units.length){ const active=units.some(u=>u.id===d.active&&isReady(u))?d.active:(units.find(isReady)||units[0]).id; const su=d.settings&&typeof d.settings.submitUrl==='string'&&/^https:\/\//.test(d.settings.submitUrl)?d.settings.submitUrl:''; return {version:2,active,units,settings:{submitUrl:su}}; }
   }
   return null;
@@ -341,7 +343,7 @@ function renderUnitPicker(c){
   c=c||playChoice(); if (!c||!c.u) return;
   let ready=DATA.units.filter(isReady); if (!isAdmin){ const mine=ready.filter(unitFitsMe); if (mine.length) ready=mine; }   // 자유 플레이: 내 학교·학년 단원만
   $('#unitPick').hidden=!c.free||ready.length<2; $('#mapPick').hidden=true;
-  $('#unitSelect').innerHTML=ready.map(u=>`<option value="${esc(u.id)}"${u.id===c.u.id?' selected':''}>${esc(u.name)}${isAdmin&&unitTagText(u)?' · '+unitTagText(u):''}${u.id===DATA.active?' (수업 단원)':''}</option>`).join('');
+  $('#unitSelect').innerHTML=ready.map(u=>`<option value="${esc(u.id)}"${u.id===c.u.id?' selected':''}>${esc(u.name)}${isAdmin&&unitTagText(u)?' · '+esc(unitTagText(u)):''}${u.id===DATA.active?' (수업 단원)':''}</option>`).join('');
   $('#mapSelect').innerHTML=MAP_ORDER.filter(k=>mapOK(c.u,k)).map(k=>`<option value="${k}"${k===c.m?' selected':''}>${MAPS[k].name}</option>`).join('');
   $('#ppLock').hidden=!c.free;
   $('#ppLock').textContent=c.src==='admin'?'⚙️ 선생님 계정이라 단원도 바꿀 수 있어요 · 아래에서 모드를 골라요':c.src==='free'?'🗺️ 자유 플레이: 단원과 모드를 골라 보세요':'🎮 단원은 선생님이 정해요 · 아래에서 하고 싶은 모드를 골라요';
@@ -381,10 +383,10 @@ const curU=()=>ED.units.find(u=>u.id===edUnit);
 const B=()=>curU().bank;
 const blankItem={mc:()=>({z:'any',q:'',o:['','','',''],e:''}),loc:()=>({q:'',a:'hq',e:''}),ox:()=>({q:'',a:true,e:''}),cls:()=>({q:'',a:0,e:''}),sa:()=>({q:'',a:'',e:''}),ord:()=>({q:'',it:['','','','',''],e:''}),cmb:()=>({q:'',s:['','','',''],a:'',e:''})};
 function fieldHTML(t,item,i){
-  const inp=(f,label,val,cls='',sub)=>`<label class="fld ${cls}"><span${sub===0?' class="ans"':''}>${label}</span><input data-i="${i}" data-f="${f}"${sub!==undefined?` data-s="${sub}"`:''} value="${esc(String(val))}"></label>`;
+  const inp=(f,label,val,cls='',sub)=>`<label class="fld ${cls}"><span${sub===0?' class="ans"':''}>${label}</span><input data-i="${i}" data-f="${f}"${sub!==undefined?` data-s="${sub}"`:''} value="${esc(String(val==null?'':val))}"></label>`;
   const area=(label,val)=>`<label class="fld wide"><span>${label}</span><textarea data-i="${i}" data-f="q" rows="2">${esc(val)}</textarea></label>`;
-  const sel=(f,label,val,opts)=>`<label class="fld"><span class="ans">${label}</span><select data-i="${i}" data-f="${f}">${opts.map(([v,l])=>`<option value="${v}"${String(v)===String(val)?' selected':''}>${l}</option>`).join('')}</select></label>`;
-  if (t==='mc') return `<label class="fld"><span>거점</span><select data-i="${i}" data-f="z">${zopts().map(([v,l])=>`<option value="${v}"${v===item.z?' selected':''}>${l}</option>`).join('')}</select></label><div></div>`+
+  const sel=(f,label,val,opts)=>`<label class="fld"><span class="ans">${label}</span><select data-i="${i}" data-f="${f}">${opts.map(([v,l])=>`<option value="${esc(v)}"${String(v)===String(val)?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
+  if (t==='mc') return `<label class="fld"><span>거점</span><select data-i="${i}" data-f="z">${zopts().map(([v,l])=>`<option value="${esc(v)}"${v===item.z?' selected':''}>${esc(l)}</option>`).join('')}</select></label><div></div>`+
     area('문제',item.q)+inp('o','정답',item.o[0]||'','',0)+inp('o','오답 1',item.o[1]||'','',1)+inp('o','오답 2',item.o[2]||'','',2)+inp('o','오답 3',item.o[3]||'','',3)+inp('e','해설 (답한 뒤 보여줘요)',item.e,'wide');
   if (t==='loc') return area('상황',item.q)+sel('a','정답 거점',item.a,zopts().slice(0,3))+'<div></div>'+inp('e','해설',item.e,'wide');
   if (t==='ox') return area('문장',item.q)+sel('a','정답',item.a,[[true,'O (맞다)'],[false,'X (틀리다)']])+'<div></div>'+inp('e','해설',item.e,'wide');
@@ -461,10 +463,10 @@ $('#edZcfg').addEventListener('click',e=>{ const b=e.target.closest('[data-zpre]
 $('#edZcfg').addEventListener('change',e=>{ const el=e.target.closest('[data-zc]'); if (!el) return; const u=curU(), c=zcfgOf(u), f=el.dataset.zc, v=el.value.trim();
   if (f==='q') c.q=v||c.q; else if (v) c[f[0]][+f[1]]=v; u.zcfg=c; renderEditor(); });
 // 학교·학년 칸: 예전 index.html이 캐시에 남아 있어도 보이도록, 없으면 여기서 만들어 넣어요
-const ED_VER='20261126a';   // 문제 관리 화면에 보이는 버전 (업로드가 반영됐는지 확인용)
+const ED_VER='20261129a';   // 문제 관리 화면에 보이는 버전 (업로드가 반영됐는지 확인용)
 function ensureEdTarget(){ if (document.getElementById('edSch')) return; const m=$('#edMap'); if (!m) return; const lab=m.closest('label');
   const d=document.createElement('div'); d.className='ed-target';
-  d.innerHTML='<label class="fld"><span>어느 학교 문제인가요?</span><select id="edSch"></select></label><label class="fld"><span>몇 학년 문제인가요?</span><select id="edGrade"><option value="0">모든 학년</option><option value="1">1학년</option><option value="2">2학년</option><option value="3">3학년</option></select></label>';
+  d.innerHTML='<label class="fld"><span>어느 학교 문제인가요?</span><select id="edSch"></select></label><label class="fld"><span>몇 학년 문제인가요?</span><select id="edGrade"><option value="0">모든 학년</option><option value="1">1학년</option><option value="2">2학년</option><option value="3">3학년</option><option value="4">4학년</option><option value="5">5학년</option><option value="6">6학년</option></select></label>';
   lab.parentNode.insertBefore(d,lab); }
 document.addEventListener('change',e=>{
   if (e.target.id==='edSch'){ curU().sch=e.target.value; renderEditor(); setStatus('#edStatus',"학교를 바꿨어요. '저장하기'를 눌러야 반영돼요.",'ok'); }

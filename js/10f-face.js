@@ -115,8 +115,10 @@ function attachFace(ch,head,face,col){
 function faceTick(){
   const now=performance.now()/1000, dt=FACE_LAST?Math.min(.1,now-FACE_LAST):0; FACE_LAST=now;
   for (let i=FACE_LIST.length-1;i>=0;i--){ const F=FACE_LIST[i];
-    if (!F.mesh.parent){ FACE_LIST.splice(i,1); continue; }
-    if (!F.head.visible){ F.mesh.visible=false; continue; } F.mesh.visible=true;
+    if (!F.mesh.parent||(F.ch&&F.ch.root&&F.ch.root.userData&&F.ch.root.userData.disposed)){ FACE_LIST.splice(i,1); continue; }
+    if (!F.head.visible){ F.mesh.visible=false; continue; }
+    if (typeof inScene==='function'&&!inScene(F.mesh)) continue;
+    F.mesh.visible=true;
     let f=F.face;
     if (FACE_BLINK.includes(f)){ F.blinkT-=dt; if (F.blinkT<0){ f='blink'; if (F.blinkT<-.13) F.blinkT=2.2+Math.random()*3.2; } }
     if (f!==F.cur){ F.cur=f; F.mesh.material=faceMat(f,F.col); }

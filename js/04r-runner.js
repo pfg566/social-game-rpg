@@ -608,7 +608,7 @@ function rnExplainShow(G){ const it=G.item, mc=it.kind==='mc', ci=G.ci, col=mc?R
   r.innerHTML=`<b>${last?'하트를 모두 잃었어요…':'아쉬워요… ❤️ -1'}</b><div class="rr-ans"><span class="rr-k" style="--c:${col}">${esc(lab)}</span><span>정답: ${esc(correctText(it))}</span></div><p>${esc(it.e||'')}</p><div class="rr-foot"><div class="rr-bar"><i id="runResBar"></i></div><small id="runResKey">해설을 읽어요…</small></div>`;
   RUN.explain={t0:W.t,until:W.t+(last?4.2:5.2),skip:W.t+1.4,keyOn:false}; }
 function rnExplainEnd(){ if (!RUN.explain) return; RUN.explain=null; RN.ui.res.hidden=true; if (RUN.bToast){ rnToast(RN_BNAME[RUN.bToast],true); RUN.bToast=null; }
-  if (RUN.hearts<=0){ RUN.nextAt=1e9; setTimeout(()=>{ if (MAPK==='runner'&&W.state==='play') endGame(false); },250); return; }
+  if (RUN.hearts<=0){ RUN.nextAt=1e9; const rid=RUN.runId; setTimeout(()=>{ if (RUN.runId===rid&&MAPK==='runner'&&W.state==='play') endGame(false); },250); return; }
   if (RUN.done<RUN.n) RUN.nextAt=W.t+.6; }
 function rnProgress(){ const G=RUN.gate; let k=0; if (G) k=Math.max(0,Math.min(1,(G.startZ-P.z)/Math.max(1,G.startZ-G.z))); return Math.min(1,(RUN.done+k)/Math.max(1,RUN.n)); }
 
@@ -617,6 +617,8 @@ function rnClearDyn(){ if (RUN.gate){ rnDisposeGate(RUN.gate); RUN.gate=null; } 
   RUN.obs.forEach(o=>RN.dyn.remove(o.g)); RUN.obs=[]; RUN.stars.forEach(s=>RN.dyn.remove(s.g)); RUN.stars=[]; RUN.coins=[];
   RUN.pieces.forEach(p=>rnFree(p.g)); RUN.pieces=[]; RN.fly.forEach(f=>{ f.m.visible=false; f.life=0; }); rnCoinSync(0); }
 function runnerReset(){
+  RUN.runId=(RUN.runId|0)+1; clearTimeout(RUN.helpT);
+  if (typeof pg!=='undefined'&&pg){ pg.rotation.x=0; pg.scale.set(1,1,1); }
   document.body.classList.remove('runner');
   ['#runHud','#runQ','#runRes','#runHelp','#runTrack'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; }); { const t=$('#runToast'); if (t) t.className='run-toast'; }
   if (MAPK!=='runner' || !RN.built) return;
@@ -631,9 +633,10 @@ function runnerReset(){
   W.nextWaveAt=-1; W.nextQuiz=1e9;
   document.body.classList.add('runner');
   ['#runHud','#runTrack','#runHelp'].forEach(s=>{ $(s).hidden=false; }); rnTrackBuild(); RN.ui.hs=RN.ui.cs=RN.ui.co=RN.ui.st=RN.ui.pr=null; RN.ui.sl=null;
-  setTimeout(()=>{ const h=$('#runHelp'); if (h) h.hidden=true; },8000);
+  const rid=RUN.runId;
+  RUN.helpT=setTimeout(()=>{ if (RUN.runId!==rid) return; const h=$('#runHelp'); if (h) h.hidden=true; },8000);
   RN.moodAt=-1; RN.glowOn=undefined; rnMoodApply(true); W.snapCam=true;
-  setTimeout(()=>{ if (MAPK==='runner'&&W.state==='play') showBanner('준비… 출발!'); },300); }
+  setTimeout(()=>{ if (RUN.runId===rid&&MAPK==='runner'&&W.state==='play') showBanner('준비… 출발!'); },300); }
 function rnNextQuestion(){
   const hasMC=MC.length>0, hasOX=OX.length>0;
   const kind=hasMC&&hasOX?(Math.random()<.62?'mc':'ox'):hasMC?'mc':'ox';
@@ -685,8 +688,8 @@ function rnFlyCoins(n){ let k=0; for (const f of RN.fly){ if (k>=n) break; if (f
 function rnStarGet(){ SFX.star(); fx.burst(P.x,1.6,P.z,0xffe27a,24,5); RUN.hint=Math.min(2,RUN.hint+1);
   const G=RUN.gate; if (G && !G.done && G.item.kind==='mc' && G.gone<0){ RUN.hint--; rnCrumble(G); rnToast('⭐ 힌트 별! 오답 문 하나가 무너졌어요'); }
   else rnToast('⭐ 힌트 별을 모았어요 · 다음 4지선다에서 써요'); }
-function rnFinishFx(){ SFX.cheer(); showBanner('🏁 결승선 통과!'); const z=RUN.finZ, cols=[0xff5a5a,0xffd34d,0x5ad1ff,0x7dff9a,0xd27dff];
-  for (let k=0;k<5;k++) setTimeout(()=>{ for (let i=0;i<6;i++) fx.burst(rnd(-6,6),rnd(4,7),z+rnd(-2,2),cols[(i+k)%5],10,7); },k*220);
+function rnFinishFx(){ SFX.cheer(); showBanner('🏁 결승선 통과!'); const z=RUN.finZ, rid=RUN.runId, cols=[0xff5a5a,0xffd34d,0x5ad1ff,0x7dff9a,0xd27dff];
+  for (let k=0;k<5;k++) setTimeout(()=>{ if (RUN.runId!==rid||MAPK!=='runner'||W.state!=='play') return; for (let i=0;i<6;i++) fx.burst(rnd(-6,6),rnd(4,7),z+rnd(-2,2),cols[(i+k)%5],10,7); },k*220);
   if (knight) knight.anim.once('cheer',1,true); }
 function runUpdate(dt){
   const G0=RUN.gate, reading=G0&&W.t<G0.t0+G0.rp;
@@ -804,4 +807,4 @@ addEventListener('keydown',e=>{
 },true);
 addEventListener('keyup',e=>{ if (e.code==='ArrowDown'||e.code==='KeyS') RUN.slow=false; },true);
 addEventListener('blur',()=>{ RUN.slow=false; });
-function runEndUI(){ document.body.classList.remove('runner'); ['#runHud','#runQ','#runRes','#runHelp','#runTrack'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; }); const t=$('#runToast'); if (t) t.className='run-toast'; RUN.slow=false; }
+function runEndUI(){ clearTimeout(RUN.helpT); if (typeof pg!=='undefined'&&pg){ pg.rotation.x=0; pg.scale.set(1,1,1); } document.body.classList.remove('runner'); ['#runHud','#runQ','#runRes','#runHelp','#runTrack'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; }); const t=$('#runToast'); if (t) t.className='run-toast'; RUN.slow=false; }

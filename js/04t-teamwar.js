@@ -13,8 +13,17 @@ const TW_JOB={knight:{cd:.5,scd:5,anim:'slashH',sanim:'stab'},archer:{cd:.85,scd
 const TW_ARROW={spd:26,rng:10,p:2,g:8,miss:.15},   // 밸런스: 게이지 5→8 · MISS 25%→15% (궁수 화살은 7발 중 1발꼴로 빗나가요)
      TW_MISS_FX=(x,z)=>fx.num(x,3.4,z,'MISS','#d6dde8',1.35);
 const TW_ORB={spd:22,rng:10,r:2.6,p:9,g:12,hit:1.15}, TW_KNIGHT_ARMOR=.7;   // 밸런스: 마법 구슬 폭발 범위 3.4→2.6 · 게이지 16→12
-const TWC={cid:'',metaRef:null,meta:null,st:null,on:false,joining:false,team:-1,rp:{},refs:[],vx:0,vz:0,g:0,launch:0,lx:0,lz:0,fall:0,y:0,lastHit:null,cd:0,scd:0,item:'',hammer:false,fastT:0,bubbleT:0,slowT:0,slipT:0,boostT:0,
-  dash:0,dashHit:{},an:0,ak:0,sendT:0,lastSent:'',traps:{},stats:{ko:0,items:0,out:0},endShown:false,joinAt:0,proj:[],reqT:0,ptV:[],baseV:[],itemV:{},trapV:{},pi:{},feedN:0};
+const TWC={cid:'',metaRef:null,meta:null,st:null,on:false,joining:false,team:-1,rp:{},refs:[],connRef:null,vx:0,vz:0,g:0,launch:0,lx:0,lz:0,fall:0,y:0,lastHit:null,cd:0,scd:0,item:'',hammer:false,fastT:0,bubbleT:0,slowT:0,slipT:0,boostT:0,
+  dash:0,dashHit:{},an:0,ak:0,sendT:0,lastSent:'',traps:{},stats:{ko:0,items:0,out:0},endShown:false,joinAt:0,proj:[],reqT:0,ptV:[],baseV:[],itemV:{},trapV:{},pi:{},feedN:0,baseNt:0,hud:{}};
+const _twCam=new THREE.Vector3(), _twColA=new THREE.Color(), _twColW=new THREE.Color(0xffffff);
+const _twIconMats={};
+let _twBoxGeo=null, _twBoxMat=null, _twRingGeo=null, _twBubGeo=null, _twBubMat=null, _twRingMats=null;
+function twRingMat(tm){
+  if (!_twRingMats){ _twRingMats={};
+    for (let i=0;i<TW_COL.length;i++) _twRingMats[i]=new THREE.MeshBasicMaterial({color:TW_COL[i],transparent:true,opacity:.9,depthWrite:false});
+    _twRingMats[-1]=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthWrite:false}); }
+  return _twRingMats[tm>=0&&tm<TW_COL.length?tm:-1];
+}
 const twTeamBase=t=>TW_BASES[(TWC.meta&&TWC.meta.nt===2)?[0,2][t]||0:t]||TW_BASES[0];
 
 /* ---------- 맵: 바다 위 둥근 섬 ---------- */
@@ -80,9 +89,9 @@ function twReset(){
   twEndUI();
   if (MAPK!=='teamwar'){ TWC.on=false; return; }
   TWC.on=true; TWC.endShown=false; TWC.joinAt=Date.now();
-  Object.assign(TWC,{vx:0,vz:0,g:0,launch:0,fall:0,y:0,lastHit:null,cd:0,scd:0,item:'',hammer:false,fastT:0,bubbleT:0,slowT:0,slipT:0,boostT:0,dash:0,an:0,ak:0,sendT:0,lastSent:'',stats:{ko:0,items:0,out:0},reqT:0,feedN:0});
+  Object.assign(TWC,{vx:0,vz:0,g:0,launch:0,fall:0,y:0,lastHit:null,cd:0,scd:0,item:'',hammer:false,fastT:0,bubbleT:0,slowT:0,slipT:0,boostT:0,dash:0,an:0,ak:0,sendT:0,lastSent:'',stats:{ko:0,items:0,out:0},reqT:0,feedN:0,baseNt:0,hud:{}});
   TWC.team=TWC.meta&&TWC.meta.tm&&TWC.meta.tm[twMyNum()]!=null?+TWC.meta.tm[twMyNum()]:-1;
-  twRemoveAll(); while (TWC.dyn&&TWC.dyn.children.length) TWC.dyn.remove(TWC.dyn.children[0]); TWC.itemV={}; TWC.trapV={}; TWC.proj=[];
+  twRemoveAll(); while (TWC.dyn&&TWC.dyn.children.length) TWC.dyn.remove(TWC.dyn.children[0]); TWC.itemV={}; TWC.trapV={}; TWC.traps={}; TWC.proj=[];
   if (!TWC.bub){ const m=new THREE.Mesh(new THREE.SphereGeometry(1.1,20,14),new THREE.MeshBasicMaterial({color:0x9fe6ff,transparent:true,opacity:.28,depthWrite:false})); m.position.y=1; m.visible=false; pg.add(m); TWC.bub=m; }
   twRespawn(true);
   W.nextWaveAt=-1; W.nextQuiz=1e9;
@@ -92,17 +101,28 @@ function twReset(){
 function twRespawn(instant){ const b=TWC.team>=0?twTeamBase(TWC.team):{x:0,z:12}; P.x=b.x+rnd(-1.5,1.5); P.z=b.z+rnd(-1.5,1.5); TWC.vx=TWC.vz=0; TWC.g=0; TWC.y=0; W.snapCam=!!instant; }
 /* ---------- 네트워크 ---------- */
 function twListen(){
-  twOff(); const c=TWC.cid, me=myUid(); const L=(path,ev,cb)=>{ const r=fbDb.ref(path); r.on(ev,cb,()=>{}); TWC.refs.push([r,ev,cb]); };
+  twOff(); const c=TWC.cid, me=myUid(); if (!c||!fbDb) return;
+  const L=(ref,ev,cb)=>{ const r=typeof ref==='string'?fbDb.ref(ref):ref; r.on(ev,cb,()=>{}); TWC.refs.push([r,ev,cb]); };
   L(`tw/${c}/st`,'value',s=>{ TWC.st=s.val(); });
   const onP=s=>{ if (s.key===me) return; twRemoteNet(s.key,s.val()); };
   L(`tw/${c}/pl`,'child_added',onP); L(`tw/${c}/pl`,'child_changed',onP);
   L(`tw/${c}/pl`,'child_removed',s=>twRemoveOne(s.key));
-  L(`tw/${c}/hit/${me}`,'child_added',s=>{ const h=s.val(); fbDb.ref(`tw/${c}/hit/${me}/${s.key}`).remove().catch(()=>{}); if (h) twGotHit(h); });
-  L(`tw/${c}/inv/${me}`,'value',s=>{ const k=s.val(); TWC.item=TW_ITEMS[k]?k:''; });
-  L(`tw/${c}/trap`,'value',s=>{ TWC.traps=s.val()||{}; });
-  L(`tw/${c}/ev`,'child_added',s=>{ const e=s.val(); if (e&&e.t>TWC.joinAt-1500) twFeed(e.m,e.c); });
+  if (me){
+    L(`tw/${c}/hit/${me}`,'child_added',s=>{ const h=s.val(); fbDb.ref(`tw/${c}/hit/${me}/${s.key}`).remove().catch(()=>{}); if (h) twGotHit(h); });
+    L(`tw/${c}/inv/${me}`,'value',s=>{ const k=s.val(); TWC.item=TW_ITEMS[k]?k:''; });
+    const cr=fbDb.ref('.info/connected'), ccb=s=>{ if (s.val()===true&&TWC.on&&TWC.cid===c){ try{ fbDb.ref(`tw/${c}/pl/${me}`).onDisconnect().remove(); }catch(e){} TWC.lastSent=''; } };
+    cr.on('value',ccb,()=>{}); TWC.connRef=[cr,ccb,c,me];
+  }
+  const onTrap=s=>{ const v=s.val(); if (v) TWC.traps[s.key]=v; };
+  L(`tw/${c}/trap`,'child_added',onTrap); L(`tw/${c}/trap`,'child_changed',onTrap);
+  L(`tw/${c}/trap`,'child_removed',s=>{ delete TWC.traps[s.key]; });
+  L(fbDb.ref(`tw/${c}/ev`).limitToLast(60),'child_added',s=>{ const e=s.val(); if (e&&e.t>TWC.joinAt-1500) twFeed(e.m,e.c); });
 }
-function twOff(){ TWC.refs.forEach(([r,ev,cb])=>{ try{ r.off(ev,cb); }catch(e){} }); TWC.refs=[]; }
+function twOff(){
+  TWC.refs.forEach(([r,ev,cb])=>{ try{ r.off(ev,cb); }catch(e){} }); TWC.refs=[];
+  if (TWC.connRef){ const [cr,ccb,c,me]=TWC.connRef; cr.off('value',ccb); TWC.connRef=null;
+    try{ fbDb.ref(`tw/${c}/pl/${me}`).onDisconnect().cancel(); fbDb.ref(`tw/${c}/pl/${me}`).remove().catch(()=>{}); }catch(e){} }
+}
 function twSend(dt){
   TWC.sendT-=dt; if (TWC.sendT>0) return; TWC.sendT=.12;
   const fl=(TWC.launch>0||TWC.fall>0?1:0)|(TWC.bubbleT>0?2:0)|(TWC.fastT>0?4:0);
@@ -116,6 +136,7 @@ async function twRemoteNet(u,v){
   const st=twDecP(v); let R=TWC.rp[u];
   if (!R){ if (TWC.rp[u]===null) return; TWC.rp[u]=null; let info=TWC.pi[u];
     if (!info){ try{ info=(await fbDb.ref(`tw/${TWC.cid}/pi/${u}`).once('value')).val()||{}; }catch(e){ info={}; } TWC.pi[u]=info; }
+    if (!TWC.on||TWC.rp[u]!==null){ if (TWC.rp[u]===null) delete TWC.rp[u]; return; }
     R=twMakeRemote(u,info,st); TWC.rp[u]=R; }
   const now=performance.now();
   if (R.st){ let dts=(st.t-R.st.t)/100; if (dts<0) dts+=600; if (dts>.03&&dts<1.5){ R.vx=(st.x-R.st.x)/dts; R.vz=(st.z-R.st.z)/dts; const sp=Math.hypot(R.vx,R.vz); if (sp>14){ R.vx*=14/sp; R.vz*=14/sp; } } }
@@ -135,11 +156,13 @@ function twMakeRemote(u,info,st){
   const job=JOBS[info.job]?info.job:'knight', ch=makePlayerChar(job), g=new THREE.Group(); g.add(ch.root); TWC.dyn.add(g); remoteLite(ch,g);   // 친구는 동그란 그림자만
   dressP2(ch,{...DEFAULTS[job],...(info.look||{})}).catch(()=>{});
   const R={u,info,job,ch,g,tag:null,ring:null,st:null,x:st.x,z:st.z,f:st.f,vx:0,vz:0,netAt:0,tm:st.tm};
-  R.ring=new THREE.Mesh(new THREE.RingGeometry(.55,.75,32),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthWrite:false})); R.ring.rotation.x=-Math.PI/2; R.ring.position.y=.06; g.add(R.ring);
-  R.bub=new THREE.Mesh(new THREE.SphereGeometry(1.1,20,14),new THREE.MeshBasicMaterial({color:0x9fe6ff,transparent:true,opacity:.28,depthWrite:false})); R.bub.position.y=1; R.bub.visible=false; g.add(R.bub);
+  if (!_twRingGeo) _twRingGeo=new THREE.RingGeometry(.55,.75,32);
+  if (!_twBubGeo){ _twBubGeo=new THREE.SphereGeometry(1.1,20,14); _twBubMat=new THREE.MeshBasicMaterial({color:0x9fe6ff,transparent:true,opacity:.28,depthWrite:false}); }
+  R.ring=new THREE.Mesh(_twRingGeo,twRingMat(st.tm)); R.ring.rotation.x=-Math.PI/2; R.ring.position.y=.06; g.add(R.ring);
+  R.bub=new THREE.Mesh(_twBubGeo,_twBubMat); R.bub.position.y=1; R.bub.visible=false; g.add(R.bub);
   twTagColor(R); ch.anim.setBase('idle'); return R;
 }
-function twTagColor(R){ if (R.tag){ R.g.remove(R.tag); if (R.tag.material.map) R.tag.material.map.dispose(); } R.tag=twTag((R.info.n||'친구'),R.tm>=0?TW_COL[R.tm]:null); R.tag.position.y=3.05; R.g.add(R.tag); R.ring.material.color.set(R.tm>=0?TW_COL[R.tm]:'#ffffff'); }
+function twTagColor(R){ if (R.tag){ R.g.remove(R.tag); if (R.tag.material.map) R.tag.material.map.dispose(); R.tag.material.dispose(); } R.tag=twTag((R.info.n||'친구'),R.tm>=0?TW_COL[R.tm]:null); R.tag.position.y=3.05; R.g.add(R.tag); R.ring.material=twRingMat(R.tm); }
 function twRemoveOne(u){ const R=TWC.rp[u]; if (R){ TWC.dyn.remove(R.g); charDispose(R.ch.root,R.ch.mixer,R.g); } delete TWC.rp[u]; }
 function twRemoveAll(){ for (const u in TWC.rp) twRemoveOne(u); TWC.rp={}; }
 function twRemoteFx(R,k){
@@ -274,7 +297,7 @@ function twProjTick(dt){
     // 지나온 길 전체로 맞았는지 봐요 (화면이 느려 한 번에 많이 움직여도 뚫고 지나가지 않게)
     if (p.mine && !done){ for (const R of twEnemies()){ if (twSegDist(R.x,R.z,ox,oz,p.x,p.z)<(p.boom?TW_ORB.hit:.85)){
         if (!p.boom && p.arrow){ if (p.passed&&p.passed[R.u]) continue;
-          if (Math.random()<TW_ARROW.miss){ (p.passed=p.passed||{})[R.u]=1; TW_MISS_FX(R.x,R.z); fbDb.ref(`tw/${TWC.cid}/hit/${R.u}`).push({x:0,z:0,p:0,g:0,f:myUid(),k:8}).catch(()=>{}); continue; } } if (p.boom){ const c=twSegClosest(R.x,R.z,ox,oz,p.x,p.z); p.x=c[0]; p.z=c[1]; } if (p.boom){ done=true; break; } let kk=p.k|0; if (kk&1){ if (TWC.arT===R.u) TWC.arN=(TWC.arN|0)+1; else { TWC.arT=R.u; TWC.arN=1; } if (TWC.arN<2) kk&=~1; } twHitSend(R,p.vx,p.vz,p.p,p.g,kk); done=true; break; } } }
+          if (Math.random()<TW_ARROW.miss){ (p.passed=p.passed||{})[R.u]=1; TW_MISS_FX(R.x,R.z); continue; } } if (p.boom){ const c=twSegClosest(R.x,R.z,ox,oz,p.x,p.z); p.x=c[0]; p.z=c[1]; } if (p.boom){ done=true; break; } let kk=p.k|0; if (kk&1){ if (TWC.arT===R.u) TWC.arN=(TWC.arN|0)+1; else { TWC.arT=R.u; TWC.arN=1; } if (TWC.arN<2) kk&=~1; } twHitSend(R,p.vx,p.vz,p.p,p.g,kk); done=true; break; } } }
     if (done){ if (p.boom){ if (p.mine) twOrbBoom(p.x,p.z,p.r||3.4,p.p,p.g,p.vx,p.vz); else { fx.shock(p.x,p.z,p.r||3.4); fx.burst(p.x,1,p.z,0xa77bff,18,5); } }
       TWC.dyn.remove(p.mesh); return false; }
     return true; });
@@ -293,7 +316,10 @@ function twRemoteTick(dt){
 function twWorldTick(dt){
   const st=TWC.st; if (TWC.water) TWC.water.uniforms.uTime.value+=dt;
   const nt=(TWC.meta&&TWC.meta.nt)||2;
-  TWC.baseV.forEach((v,i)=>{ const act=nt===2?(i===0||i===2):true, ti=nt===2?(i===0?0:i===2?1:-1):i; v.flag.visible=act; v.pad.material.color.set(act&&ti>=0?new THREE.Color(TW_COL[ti]).lerp(new THREE.Color(0xffffff),.45):0xbfb6a3); if (act) v.flag.material.color.set(TW_COL[ti]); });
+  if (TWC.baseNt!==nt){ TWC.baseNt=nt;
+    TWC.baseV.forEach((v,i)=>{ const act=nt===2?(i===0||i===2):true, ti=nt===2?(i===0?0:i===2?1:-1):i; v.flag.visible=act;
+      if (act&&ti>=0){ _twColA.set(TW_COL[ti]).lerp(_twColW,.45); v.pad.material.color.copy(_twColA); v.flag.material.color.set(TW_COL[ti]); }
+      else v.pad.material.color.setHex(0xbfb6a3); }); }
   TWC.ptV.forEach((v,i)=>{ const p=st&&st.p&&st.p[i]||[-1,-1,0], own=p[0], cap=p[1], prog=p[2]/100;
     v.ringMat.uniforms.uFill.value=prog; v.ringMat.uniforms.uCol.value.set(cap>=0?TW_COL[cap]:'#8a93a5');
     v.fill.material.opacity=own>=0?.22:0; if (own>=0) v.fill.material.color.set(TW_COL[own]);
@@ -302,8 +328,9 @@ function twWorldTick(dt){
   // 아이템
   const it=(st&&st.it)||{};
   for (const id in TWC.itemV) if (!it[id]){ TWC.dyn.remove(TWC.itemV[id]); delete TWC.itemV[id]; }
-  for (const id in it){ if (!TWC.itemV[id]){ const k=it[id][2], sp=twTag(TW_ITEMS[k]?TW_ITEMS[k].e:'?','rgba(255,255,255,.9)'); sp.scale.set(1.6,.4,1);
-      const g=new THREE.Group(); const box=new THREE.Mesh(new THREE.BoxGeometry(.8,.8,.8),new THREE.MeshStandardMaterial({color:0xffc531,emissive:0xb37a00,emissiveIntensity:.5,roughness:.4})); box.position.y=.8; g.add(box);
+  for (const id in it){ if (!TWC.itemV[id]){ const k=it[id][2];
+      if (!_twBoxGeo){ _twBoxGeo=new THREE.BoxGeometry(.8,.8,.8); _twBoxMat=new THREE.MeshStandardMaterial({color:0xffc531,emissive:0xb37a00,emissiveIntensity:.5,roughness:.4}); }
+      const g=new THREE.Group(); const box=new THREE.Mesh(_twBoxGeo,_twBoxMat); box.position.y=.8; g.add(box);
       const icon=twItemIcon(TW_ITEMS[k]?TW_ITEMS[k].e:'?'); icon.position.y=1.9; g.add(icon); g.position.set(it[id][0],0,it[id][1]); TWC.dyn.add(g); TWC.itemV[id]=g; }
     const g=TWC.itemV[id]; g.children[0].rotation.y+=dt*2; g.children[0].position.y=.8+Math.sin(W.t*3)*.12; }
   // 바나나
@@ -311,25 +338,37 @@ function twWorldTick(dt){
   for (const id in TWC.trapV) if (!tr[id]){ TWC.dyn.remove(TWC.trapV[id]); delete TWC.trapV[id]; }
   for (const id in tr){ if (!TWC.trapV[id]){ const t=tr[id]; const g=twItemIcon('🍌'); g.scale.set(.9,.9,1); g.position.set(t.x,.45,t.z); TWC.dyn.add(g); TWC.trapV[id]=g; } }
 }
-function twItemIcon(e){ const cv=document.createElement('canvas'); cv.width=cv.height=128; const g=cv.getContext('2d'); g.font='96px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(e,64,70);
-  const t=new THREE.CanvasTexture(cv); t.encoding=THREE.sRGBEncoding; const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false,toneMapped:false})); sp.scale.set(1.1,1.1,1); sp.renderOrder=7; return sp; }
+function twItemIcon(e){
+  let mat=_twIconMats[e];
+  if (!mat){ const cv=document.createElement('canvas'); cv.width=cv.height=128; const g=cv.getContext('2d'); g.font='96px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(e,64,70);
+    const t=new THREE.CanvasTexture(cv); t.encoding=THREE.sRGBEncoding; mat=new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false,toneMapped:false}); _twIconMats[e]=mat; }
+  const sp=new THREE.Sprite(mat); sp.scale.set(1.1,1.1,1); sp.renderOrder=7; return sp;
+}
 function twFeed(m,c){ const box=$('#twFeed'); if (!box||!m) return; const d=document.createElement('div'); d.className='tw-feed-i'; d.style.borderColor=c>=0?TW_COL[c]:'#8a93a5'; d.textContent=m; box.prepend(d); while (box.children.length>6) box.lastChild.remove(); setTimeout(()=>d.classList.add('old'),6000); }
+function twH(sel,html){ const e=$(sel); if (!e||e._h===html) return; e._h=html; e.innerHTML=html; }
 function twHUD(){
-  const st=TWC.st, nt=(TWC.meta&&TWC.meta.nt)||2, sc=(st&&st.sc)||[0,0,0,0];
-  $('#twScores').innerHTML=[...Array(nt).keys()].map(i=>`<div class="tw-sc${i===TWC.team?' me':''}" style="--c:${TW_COL[i]}"><b>${TW_NAME[i]}</b><span>${sc[i]|0}</span></div>`).join('');
-  const left=st&&st.left!=null?st.left:(TWC.meta&&TWC.meta.dur)||0;
-  $('#twTime').textContent=`${Math.floor(left/60)}:${String(Math.floor(left%60)).padStart(2,'0')}`+(st&&st.fev?' 🔥 피버 ×2':'');
-  $('#twTime').classList.toggle('fever',!!(st&&st.fev));
-  const gold=st&&st.gold>=0?TW_PTS[st.gold]:null; $('#twGold').textContent=gold?`✨ 황금 거점: ${gold.n} (점수 ×3)`:'';
-  $('#twGauge').style.width=TWC.g+'%'; $('#twGauge').className=TWC.g>=100?'max':TWC.g>=60?'hi':''; $('#twGTxt').textContent=TWC.g>=100?'꽉 참! 한 대 더 맞으면 날아가요':`밀림 게이지 ${Math.round(TWC.g)}%`;
-  $('#twItem').innerHTML=TWC.item?`<b>${TW_ITEMS[TWC.item].e}</b><small>Q · ${TW_ITEMS[TWC.item].n}</small>`:(TWC.hammer?'<b>🔨</b><small>다음 공격 강화</small>':'<b>·</b><small>아이템 없음</small>');
-  const J=TW_JOB[JOB]||TW_JOB.knight; $('#twSkill').innerHTML=`<b>${TWC.scd>0?Math.ceil(TWC.scd):'E'}</b><small>${JOB==='knight'?'방패 돌진':JOB==='archer'?'세 갈래 화살':'회오리 밀기'}</small>`; $('#twSkill').classList.toggle('cd',TWC.scd>0);
-  $('#twFx').textContent=[TWC.fastT>0?'👟':'',TWC.bubbleT>0?'🫧':'',TWC.slowT>0?'🐢':'',TWC.boostT>0?'💨 역전 부스트':''].join(' ');
-  const w=$('#twWait'); const m=TWC.meta;
-  if (TWC.team<0){ w.hidden=false; w.innerHTML='<b>조 배정을 기다리는 중…</b><p>선생님이 조를 정하면 본진으로 이동해요</p>'; }
-  else if (m&&m.state==='wait'){ w.hidden=false; w.innerHTML=`<b>${TW_EMO[TWC.team]} ${TW_NAME[TWC.team]}</b><p>선생님이 곧 시작해요 · WASD 이동 · 스페이스/클릭 공격 · E 스킬 · Q 아이템</p><p>${JOB==='knight'?'🛡️ 기사: 잘 안 밀려요. 거점에서 버티고, 방패 돌진(E)으로 파고들어요':JOB==='archer'?'🏹 궁수: 멀리서 견제해요. 같은 상대를 연속으로 맞히면 느려져요':'🔮 마법사: 범위 폭발로 여러 명을 한꺼번에 날려요. 가장자리에서 떨어뜨리기!'}</p>`; }
-  else if (st&&st.intro>0){ w.hidden=false; w.innerHTML=`<b>${Math.ceil(st.intro)}</b><p>거점 원 안에 우리 조만 있으면 점령! 상대를 밀어내세요</p>`; }
-  else w.hidden=true;
+  const st=TWC.st, nt=(TWC.meta&&TWC.meta.nt)||2, sc=(st&&st.sc)||[0,0,0,0], H=TWC.hud;
+  const scKey=nt+'|'+TWC.team+'|'+sc.slice(0,nt).map(v=>v|0).join(',');
+  if (scKey!==H.sc){ H.sc=scKey; $('#twScores').innerHTML=[...Array(nt).keys()].map(i=>`<div class="tw-sc${i===TWC.team?' me':''}" style="--c:${TW_COL[i]}"><b>${TW_NAME[i]}</b><span>${sc[i]|0}</span></div>`).join(''); }
+  const left=st&&st.left!=null?st.left:(TWC.meta&&TWC.meta.dur)||0, fev=!!(st&&st.fev);
+  setTxt($('#twTime'),`${Math.floor(left/60)}:${String(Math.floor(left%60)).padStart(2,'0')}`+(fev?' 🔥 피버 ×2':''));
+  if (fev!==H.fev){ H.fev=fev; $('#twTime').classList.toggle('fever',fev); }
+  const gold=st&&st.gold>=0?TW_PTS[st.gold]:null; setTxt($('#twGold'),gold?`✨ 황금 거점: ${gold.n} (점수 ×3)`:'');
+  const gRnd=Math.round(TWC.g), gCls=TWC.g>=100?'max':TWC.g>=60?'hi':'';
+  if (gRnd!==H.g){ H.g=gRnd; $('#twGauge').style.width=gRnd+'%'; }
+  if (gCls!==H.gCls){ H.gCls=gCls; $('#twGauge').className=gCls; }
+  setTxt($('#twGTxt'),TWC.g>=100?'꽉 참! 한 대 더 맞으면 날아가요':`밀림 게이지 ${gRnd}%`);
+  twH('#twItem',TWC.item?`<b>${TW_ITEMS[TWC.item].e}</b><small>Q · ${TW_ITEMS[TWC.item].n}</small>`:(TWC.hammer?'<b>🔨</b><small>다음 공격 강화</small>':'<b>·</b><small>아이템 없음</small>'));
+  const scd=TWC.scd>0?Math.ceil(TWC.scd):0;
+  twH('#twSkill',`<b>${scd||'E'}</b><small>${JOB==='knight'?'방패 돌진':JOB==='archer'?'세 갈래 화살':'회오리 밀기'}</small>`);
+  if ((scd>0)!==H.scd){ H.scd=scd>0; $('#twSkill').classList.toggle('cd',scd>0); }
+  setTxt($('#twFx'),[TWC.fastT>0?'👟':'',TWC.bubbleT>0?'🫧':'',TWC.slowT>0?'🐢':'',TWC.boostT>0?'💨 역전 부스트':''].join(' '));
+  const w=$('#twWait'), m=TWC.meta;
+  let wh='';
+  if (TWC.team<0) wh='<b>조 배정을 기다리는 중…</b><p>선생님이 조를 정하면 본진으로 이동해요</p>';
+  else if (m&&m.state==='wait') wh=`<b>${TW_EMO[TWC.team]} ${TW_NAME[TWC.team]}</b><p>선생님이 곧 시작해요 · WASD 이동 · 스페이스/클릭 공격 · E 스킬 · Q 아이템</p><p>${JOB==='knight'?'🛡️ 기사: 잘 안 밀려요. 거점에서 버티고, 방패 돌진(E)으로 파고들어요':JOB==='archer'?'🏹 궁수: 멀리서 견제해요. 같은 상대를 연속으로 맞히면 느려져요':'🔮 마법사: 범위 폭발로 여러 명을 한꺼번에 날려요. 가장자리에서 떨어뜨리기!'}</p>`;
+  else if (st&&st.intro>0) wh=`<b>${Math.ceil(st.intro)}</b><p>거점 원 안에 우리 조만 있으면 점령! 상대를 밀어내세요</p>`;
+  setHid(w,!wh); if (wh) twH('#twWait',wh);
 }
 function twFrame(dt,real,now){
   if (knight && (knight.anim.dead||endPose)){ knight.anim.revive(); endPose=false; }   // 지난 판에서 쓰러진(누운) 자세가 남지 않게
@@ -353,7 +392,7 @@ function twFrame(dt,real,now){
   for (const c of clouds){ c.position.x+=c.userData.v*dt; if (c.position.x>130) c.position.x=-130; }
   fx.update(dt); updateCombatFx(dt); updateDreamy(real); qualityTick(now);
   { const o=sun.userData.off||[22,38,14]; sun.position.set(P.x+o[0],o[1],P.z+o[2]); sun.target.position.set(P.x,0,P.z); sun.target.updateMatrixWorld(); }
-  const tgt=new THREE.Vector3(P.x,15+TWC.y*.3,P.z+14); camera.position.lerp(tgt,W.snapCam?1:Math.min(1,dt*6)); W.snapCam=false; camera.lookAt(P.x,TWC.y*.3,P.z);
+  _twCam.set(P.x,15+TWC.y*.3,P.z+14); camera.position.lerp(_twCam,W.snapCam?1:Math.min(1,dt*6)); W.snapCam=false; camera.lookAt(P.x,TWC.y*.3,P.z);
   if (shake>0){ shake=Math.max(0,shake-dt); camera.position.x+=rnd(-1,1)*shake*.6; camera.position.y+=rnd(-1,1)*shake*.6; }
   twHUD(); renderFrame();
 }
@@ -371,6 +410,6 @@ function twShowEnd(){
   $('#twEnd').hidden=false; TWC.win=TWC.team===win;
 }
 function twFinish(){ $('#twEnd').hidden=true; if (W.state!=='play') return; W.kills=TWC.stats.ko|0; W.cardCoins=(W.cardCoins||0)+10+(TWC.win?10:0); endGame(!!TWC.win); }
-function twEndUI(){ document.body.classList.remove('twmode'); ['#twHud','#twMe','#twFeed','#twWait','#twEnd'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; }); if (MAPK!=='teamwar') twOff(); }
+function twEndUI(){ TWC.on=false; document.body.classList.remove('twmode'); ['#twHud','#twMe','#twFeed','#twWait','#twEnd'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; }); twOff(); twRemoveAll(); while (TWC.dyn&&TWC.dyn.children.length) TWC.dyn.remove(TWC.dyn.children[0]); TWC.itemV={}; TWC.trapV={}; TWC.traps={}; TWC.proj=[]; }
 $('#twBtn')&&$('#twBtn').addEventListener('click',twJoin);
 $('#twEndGo')&&$('#twEndGo').addEventListener('click',twFinish);
