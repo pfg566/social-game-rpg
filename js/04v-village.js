@@ -428,7 +428,7 @@ function villageReset(){
   VL.on=true; VL.yaw=.3; VL.pitch=.2; VL.dist=6.5; VL.door=null; VL.run=false; VL.slow=1; VL.camAt=null; VL.camD=null;
   P.x=5.6; P.z=8.2; P.fx=0; P.fz=-1; W.nextWaveAt=-1; W.nextQuiz=1e9; W.snapCam=true;
   // 캐릭터 키를 마을 크기(약 1.75)에 맞춰요
-  pg.scale.setScalar(1); if (knight){ const b=new THREE.Box3().setFromObject(knight.root), h=b.max.y-b.min.y; VL.ks=h>.3?1.75/h:1; } pg.scale.setScalar(VL.ks);
+  pg.scale.setScalar(1); if (knight){ const h=charHeight(knight.root); VL.ks=h>.3?1.75/h:1; } pg.scale.setScalar(VL.ks);
   camera.fov=55; camera.updateProjectionMatrix();
   vlSetSky(false); if (VL.rays) VL.rays.enabled=false;
   const C=QUALITY[QCUR]||QUALITY.medium; if (VL.grass){ bladeLOD(VL.grass,QCUR!=='high'); VL.grass.geometry.instanceCount=Math.floor(VL.grass.geometry.userData.max*C.vlGrass); }
@@ -438,6 +438,12 @@ function villageReset(){
   VL.t0=performance.now();
   setTimeout(()=>{ if (MAPK==='village'&&W.state==='play') showBanner('🏡 노을 마을에 왔어요'); },300);
 }
+/* 캐릭터 키: 펫은 빼고, 모양 키(morph)가 크게 움직이는 모델도 기본 모양으로만 재요
+   (전에는 펫 · 모양 키까지 키에 들어가서 캐릭터가 아주 작아지고, 작아진 캐릭터의 펫은 숨겨졌어요) */
+function charHeight(root){ const bb=new THREE.Box3(), b=new THREE.Box3(); root.updateMatrixWorld(true);
+  const pets=new Set(); root.traverse(o=>{ if (o.userData&&o.userData.petRoot) o.traverse(c=>pets.add(c)); });
+  root.traverse(o=>{ if (!o.isMesh||pets.has(o)) return; const g=o.geometry; if (!g.boundingBox) g.computeBoundingBox(); b.copy(g.boundingBox).applyMatrix4(o.matrixWorld); bb.union(b); });
+  return bb.isEmpty()?0:bb.max.y-bb.min.y; }
 function vlRestore(){ pg.scale.setScalar(1); camera.fov=42; camera.updateProjectionMatrix(); vlSetSky(true); if (VL.rays) VL.rays.enabled=false; }
 function vlSetSky(on){ scene.children.forEach(o=>{ if (o.material===SKY) o.visible=on; }); try{ clouds.forEach(c=>c.visible=on); }catch(e){} }
 function villageEndUI(){ document.body.classList.remove('village'); ['#vlHud','#vlPrompt','#vlCall','#vlMini','#vlClock'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; }); vlRestore(); }
