@@ -7,7 +7,7 @@ const JOBS={
           hint:'WASD 이동 · 클릭 또는 스페이스 3단 베기 · Shift 막기(정면 피해 80% 감소, 반격) · E 돌진 베기 · Q 필살기(퀴즈 3문제)'},
   archer:{name:'궁수',hp:75, spd:1.1, dodgeCd:.7, skillCd:6,ultName:'화살비',dodgeName:'구르기',skillName:'세 갈래',
           hint:'WASD 이동 · 방향키 누르면 그쪽으로 연사 (마우스 클릭도 OK) · Shift 구르기 · E 세 갈래 · Q 필살기'},
-  mage:  {name:'마법사',hp:80,spd:1,  dodgeCd:2.2,skillCd:7,ultName:'',dodgeName:'순간이동',skillName:'원소 마법',
+  mage:  {name:'마법사',hp:80,spd:.75,dodgeCd:2.2,skillCd:7,ultName:'',dodgeName:'순간이동',skillName:'원소 마법',
           hint:'WASD 이동 · 클릭 또는 스페이스 원소 구슬 3개(가까운 적 3마리에게 알아서 휘어 날아가요) · Shift 순간이동 · E 원소 마법 · Q 필살기(퀴즈 3문제)'}
 };
 const ELEM={fire:{name:'불',color:0xff7a2f,css:'#ff7a2f',skill:'화염 폭발',ult:'운석'},
