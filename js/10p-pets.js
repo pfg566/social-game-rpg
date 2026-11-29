@@ -406,11 +406,14 @@ function makeGlbPet(type,T){
     const act=c=>{ if (!c) return null; const a=mx.clipAction(c); if (!petClipLoops(c)){ a.setLoop(THREE.LoopOnce,1); a.clampWhenFinished=true; a.once=true; } return a; };
     const cIdle=find(/idle|stand|breath|대기/i), cMove=T.move==='fly'?find(/fly|날/i):find(/^(?!village|gallop).*(run|trot|달리)/i,/gallop/i,/walk|걷/i), cVil=find(/village/i), cGal=T.move==='fly'?null:find(/gallop/i), cSit=find(/sit|squat|앉/i), cSleep=find(/sleep|lie|rest|잠/i);
     R.aIdle=act(cIdle)||(!cMove&&!cSit&&!cSleep?act(clips[0]):null);   // 가만히 애니메이션이 없으면 뼈대 기본 자세(서 있기)
-    R.aMove=R.aRun=act(cMove)||R.aIdle; R.aVil=act(cVil); R.aGal=cGal&&cGal!==cMove?act(cGal):null; if (R.aGal) R.aMove=R.aVil||R.aRun;   // aGal: 빨리 달릴 때 질주(있으면) — 느릴 때 동작(aMove)과 빠르기에 따라 섞어요 R.aSit=act(cSit); R.aSleep=act(cSleep);   // aVil: 노을 마을 전용 달리기(있으면)
+    R.aMove=R.aRun=act(cMove)||R.aIdle; R.aVil=act(cVil); R.aGal=cGal&&cGal!==cMove?act(cGal):null; if (R.aGal) R.aMove=R.aVil||R.aRun; R.aSit=act(cSit); R.aSleep=act(cSleep);   // aVil: 노을 마을 전용 달리기 · aGal: 빨리 달릴 때 질주(있으면, 느릴 때 동작과 빠르기에 따라 섞어요)
     R.mw=T.move==='fly'?1:0; R.sw=0; R.zw=0;
     [R.aIdle,R.aMove,R.aRun,R.aVil,R.aGal,R.aSit,R.aSleep].forEach(a=>{ if (a&&!a.isRunning()){ a.play(); a.setEffectiveWeight(0); } });
     if (R.aIdle) R.aIdle.setEffectiveWeight(1-R.mw); if (R.aMove&&R.aMove!==R.aIdle) R.aMove.setEffectiveWeight(R.mw);
     R.tailBone=null; for (const k in R.bones) if (/^tail[_ .]?(0?1|base|root)$/i.test(k)){ R.tailBone=R.bones[k]; break; }
+    // 애니메이션이 안 움직이는 뼈(여우 꼬리 · 머리 등)는 매 프레임 기본 자세에서 다시 시작해야 해요: 안 그러면 살랑살랑 · 끄덕임이 계속 쌓여서 빙빙 돌아요
+    const animated=b=>!!b&&clips.some(c=>c.tracks.some(tr=>tr.name.startsWith(b.name+'.')&&/quaternion$/.test(tr.name)));
+    R.restQ=new Map(); [R.tailBone,R.bones.Head].forEach(b=>{ if (b&&!animated(b)) R.restQ.set(b,b.quaternion.clone()); });
     mx.update(Math.random()*2); });
   return R; }
 function petClipLoops(c){ for (const tr of c.tracks){ const v=tr.values, n=tr.getValueSize(), L=v.length-n; if (L<=0) continue;
@@ -547,6 +550,7 @@ function petPoseGlb(p,dt,moving,sit,sleep,hop,sad){
     R.aGal.setEffectiveWeight(R.mw*R.fw); R.aGal.setEffectiveTimeScale(tsc(T.galRef));
     if (R.aRun&&R.aRun!==slow) R.aRun.setEffectiveWeight(0); }
   if (R.aIdle&&R.aIdle!==R.aMove) R.aIdle.setEffectiveTimeScale(sleep&&!R.aSleep?.35:1);
+  if (R.restQ) R.restQ.forEach((q,b)=>b.quaternion.copy(q));
   R.mixer.update(dt);
   for (const m of R.lids) m.visible=m.morphTargetInfluences[0]>.02;   // 눈을 뜨고 있을 때는 아예 숨겨요 (멀리서 눈 위로 비쳐 보이지 않게)
   const hd=R.bones.Head, nod=Math.max(sleep&&!R.aSleep?.55:0,sad*.45); R.nod=damp(R.nod||0,nod,6,dt);
