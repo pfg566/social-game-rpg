@@ -16,7 +16,8 @@ const P2={
   // 새 마법사 루미 (시험 · 선생님만): 몸 · 옷 · 머리 · 신발 · 허리띠 부품을 원래 루미 뼈대에 맞춰 붙인 모델 (Lumi7.glb · 최적화 v4 · 머리 0.786배 · 목 보이게 · 삼각형 약 1만 개 · 눈 깜빡임 · 눕기 때 치마 내림)
   //  own: 꾸미기(옷 갈아입기) 없음 · base: 싸우는 방법은 마법사 · h: 키(머리카락 꼭대기까지) · runRef: 빠르기 1일 때 발이 땅을 미는 빠르기
   //  구르기(dodge) · 만세(cheer) 동작은 없어요 → 순간이동은 원래 동작 없이 · 이기면 가만히 서 있어요
-  lumi:{model:'p_lumi',own:true,base:'mage',h:2.15,runRef:2.4,runMax:2.3,
+  //  spd: 움직이는 빠르기 배율(보폭이 짧은 달리기 동작이라 조금 천천히) · bob: 달릴 때 몸을 살짝 숙이고 통통 튀게
+  lumi:{model:'p_lumi',own:true,base:'mage',h:2.15,runRef:2.26,runMax:2.0,spd:.85,bob:true,
     map:{idle:'Staff_Idle',walk:'Staff_Walk',run:'Staff_Run',cast:'Staff_Cast',castBig:'Staff_Cast',ult:'Staff_Cast',hit:'Staff_Hit',death:'Staff_LieDown'}}
 };
 /* 다른 모델의 동작이 원래 마법사 동작보다 길거나 짧으면, 같은 시간에 끝나도록 빠르기를 맞춰요 (너무 빠르거나 느리지 않게 0.35~2.2배) */
@@ -27,7 +28,7 @@ function ownSpeeds(D,clips){ const M=P2[D.base||'mage'].map, out={};
 function makePlayerChar(job){
   const D=P2[job], src=GL[D.model]; let root=THREE.SkeletonUtils.clone(src.scene);
   if (D.own){ const bb=src.userData.bb||(src.userData.bb=new THREE.Box3().setFromObject(src.scene)), inner=root;   // 키를 맞추는 크기는 안쪽에 (로비 등에서 root 크기를 바꿔도 그대로)
-    inner.scale.setScalar(D.h/Math.max(.01,bb.max.y-bb.min.y)); root=new THREE.Group(); root.add(inner); }
+    inner.scale.setScalar(D.h/Math.max(.01,bb.max.y-bb.min.y)); root=new THREE.Group(); root.add(inner); root.userData.inner=inner; }
   const mats=[], native=[]; let head=null, skel=null;
   root.traverse(o=>{ if (o.isMesh){ o.castShadow=true; o.receiveShadow=true; o.frustumCulled=false;
     o.material=toToon(o.material,.5,0xfff2dc); mats.push(o.material); native.push(o);
@@ -35,7 +36,7 @@ function makePlayerChar(job){
   skShare(root,skel);   // 조각들이 뼈대 하나를 같이 써요 (04-island.js)
   // 상점 차림(옷 · 모자 · 무기)은 10-shop.js의 dressP2가 입혀요. 원래 몸은 숨기고 머리만 남겨요
   const mixer=new THREE.AnimationMixer(root), clips=D.own?src.animations:GL.pclips.animations;
-  return {root,mixer,mats,native,nativeHead:head,skel,host:head?head.parent:root,job:D.base||job,pkey:job,own:!!D.own,clips,wardParts:[],
+  return {root,mixer,mats,native,nativeHead:head,skel,host:head?head.parent:root,job:D.base||job,pkey:job,own:!!D.own,clips,wardParts:[],spdK:D.spd||1,bob:!!D.bob,inner:root.userData.inner||null,
     anim:new Anim(mixer,clips,D.map,D.own?ownSpeeds(D,clips):null)};
 }
 /* 루미 모델은 선생님이 고를 때만 불러와요 (학생들은 내려받지 않아요) */
@@ -47,6 +48,12 @@ function lumiLoad(){ if (GL.p_lumi||LUMI.loading||LUMI.err) return; LUMI.loading
     if (typeof renderJobPick==='function') renderJobPick();
     if (WORLD_READY && W.state!=='play') applyLook(); },
     undefined,()=>{ LUMI.loading=false; LUMI.err=true; if (typeof renderJobPick==='function') renderJobPick(); }); }
+/* 루미처럼 bob이 있는 캐릭터: 달리기 동작 박자에 맞춰 몸을 앞으로 살짝 숙이고 한 걸음마다 통통 (팔이 고정된 동작이라 덜 딱딱해 보이게) */
+function charBob(c,dt,moving){
+  if (!c||!c.bob||!c.inner) return; const a=c.anim.actions.run, on=moving&&a&&a.getEffectiveWeight()>.3;
+  c.bobK=(c.bobK||0)+((on?1:0)-(c.bobK||0))*Math.min(1,dt*10);
+  const ph=a?a.time/a.getClip().duration*Math.PI*4:0;   // 한 번 돌 때 두 걸음
+  c.inner.position.y=Math.abs(Math.sin(ph))*.045*c.bobK; c.inner.rotation.x=.11*c.bobK; c.inner.rotation.z=Math.sin(ph/2)*.035*c.bobK; }
 function pkeyFor(job){ if (job==='mage'&&lumiOn()){ if (GL.p_lumi) return 'lumi'; lumiLoad(); } return job; }
 /* ---------- 여럿이 하는 판의 친구 캐릭터: 진짜 그림자 대신 발밑 동그란 그림자 ----------
    진짜 그림자는 그림자 지도에 캐릭터를 한 번 더 그려요 (친구 20명이면 조각 150개를 더). 동그란 그림자는 판 하나라 거의 공짜예요. */
