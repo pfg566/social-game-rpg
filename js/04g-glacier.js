@@ -70,7 +70,7 @@ function buildGlacier(){
     const pool=new THREE.Mesh(new THREE.CircleGeometry(1,40),new THREE.MeshBasicMaterial({color:0x4fa9d8,transparent:true,opacity:.85,depthWrite:false})); pool.rotation.x=-Math.PI/2; pool.position.y=.28; pool.scale.setScalar(.01); root.add(pool);
     const berg=iceBerg(); berg.position.y=.2; root.add(berg);
     const bear=polarBear(); const ux=-x/R, uz=-z/R; bear.position.set(ux*2.6,.24,uz*2.6); bear.rotation.y=Math.atan2(ux,uz); bear.scale.setScalar(.72); root.add(bear);
-    const bar=makeBar(2.2); bar.fg.material.color.setHex(0x5fc6ff);
+    const bar=makeBar(2.2); bar.fg.material=bar.fg.material.clone(); bar.fg.userData.ownMat=true; bar.fg.material.color.setHex(0x5fc6ff);   // 체력바 재질은 몬스터끼리 같이 써서, 색을 바꿀 땐 따로 복사해요
     const col={x0:x-2.1,x1:x+2.1,z0:z-2.1,z1:z+2.1}; colliders.push(col);
     GL_BLOCKS.push({i,x,z,r:2.6,root,floe,pool,berg,bear,bar,col,ice:100,alive:true,flash:0,sinkT:0});
   }
