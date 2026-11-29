@@ -20,7 +20,7 @@ const PET_TYPES={
   // 모델 파일(GLB) 펫: models/pets/{glb}.glb · h = 펫 크기(키)
   //  애니메이션 이름으로 찾아요: 가만히(Idle) · 걷기/달리기(Walk · Run) · 날기(Fly) · 앉기(Sit) · 잠자기(Sleep). 애니메이션이 없으면 몸 전체를 코드로 움직여요
   lbird:  {move:'fly',   size:1,   spd:1.1, glb:'lavender_bird', h:.7, flyH:1.6},
-  mfox:   {move:'walk',  size:1,   spd:1.1, glb:'maple_fox_v8', h:.8, runRef:.667, vilRef:.945, galRef:2.607}   // 단풍 여우 v4: 꼬리는 모양 키(FoxMotion)로 움직여요 (Tripo · Run · Sit · LieDown_Sleep + 잘 때 덮는 눈꺼풀, 가만히 애니메이션은 없어서 서 있는 기본 자세)
+  mfox:   {move:'walk',  size:1,   spd:1.1, glb:'maple_fox_v9', h:.8, runRef:.667, vilRef:.945, galRef:2.607}   // 단풍 여우 v4: 꼬리는 모양 키(FoxMotion)로 움직여요 (Tripo · Run · Sit · LieDown_Sleep + 잘 때 덮는 눈꺼풀, 가만히 애니메이션은 없어서 서 있는 기본 자세)
 };
 const PET_SIZE=1.25;
 const PETS=[];
