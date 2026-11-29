@@ -1,8 +1,8 @@
 /* 사회 게임 RPG · 정비 시간(웨이브 사이 퀴즈 → 강화 카드) · 보스 기믹(수정에서 힘 끌어오기)
    싸우는 도중에 갑자기 퀴즈가 뜨지 않아요. 평화 모드와 파티 모드는 예전 방식 그대로예요. */
 const NEWQ=()=>!PEACE_RUN && !PARTY.on;
-const PREP_N=2, BG_GAP=5, BG_FIRST=4, BOSS_SHIELD_NEW=1, GROGGY=5, GROGGY_DMG=1.5;
-const BG_TH=[.75,.5,.25];   // 보스 지식 방패: 처음 나올 때 + 체력 75% · 50% · 25%에서 다시 세워요
+const PREP_N=1, BG_GAP=3, BG_FIRST=4, BOSS_SHIELD_NEW=1, GROGGY=5, GROGGY_DMG=1.5;
+const BG_TH=[.5];   // 보스 지식 방패: 처음 나올 때 + 체력 50%에서 다시 세워요
 const bgTime=()=>MODE==='hero'?16:20;
 const timedEvery=()=>NEWQ()?TIMED_NEW:TIMED_EVERY;   // 돌발 퀴즈 간격: 새 방식 50초, 평화 모드 30초
 
@@ -148,7 +148,7 @@ function bgBossSpawned(b){
   b.shield=b.shieldMax=BOSS_SHIELD_NEW;
   W.bg={st:null,next:W.t+BG_FIRST,until:0,last:null,ph:0,kind:0,asking:false};
 }
-/* 방패가 깨진 보스가 체력 구간(75·50·25%)에 닿으면 거기서 멈추고 방패를 다시 세워요: 한 방에 구간을 건너뛰지 않아요 */
+/* 방패가 깨진 보스가 체력 구간(50%)에 닿으면 거기서 멈추고 방패를 다시 세워요: 한 방에 구간을 건너뛰지 않아요 */
 function bgPhaseCap(m,dmg){
   const b=W.bg; if (!b || b.ph==null || b.ph>=BG_TH.length || m.shield>0) return dmg;
   const floor=Math.ceil(m.max*BG_TH[b.ph]);
