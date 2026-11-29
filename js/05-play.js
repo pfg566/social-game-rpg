@@ -5,9 +5,11 @@ const P={x:0,z:4,hp:100,max:100,fx:0,fz:-1,atkCd:0,swingT:0,combo:0,lastAtk:-9,b
 const W={t:0,paused:true,state:'title',wave:-1,nextWaveAt:-1,gate:false,nextQuiz:TIMED_EVERY,timedFlip:0,kills:0,correct:0,asked:0,effects:[],used:new Set(),wrong:[],loc:null};
 let mobs=[];
 
-function atkMult(){ return W.effects.filter(e=>e.k==='atk').reduce((a,e)=>a*e.mult,1)*(W.up?W.up.atk:1); }
+function atkMult(){ return W.effects.filter(e=>e.k==='atk').reduce((a,e)=>a*e.mult,1)*(W.up?W.up.atk:1)*(1+Math.min(5,W.qs||0)*(W.up?W.up.qpow||0:0)); }
 const PLAYER_SPD=6;   // 전투 기본 이동 빠르기 (전에는 7) × 직업 빠르기(기사 1 · 궁수 1.1 · 마법사 .75) × 버프
 function spdMult(){ return W.effects.filter(e=>e.k==='spd').reduce((a,e)=>a*e.mult,1)*(W.up?W.up.spd:1); }
+function critChance(){ return Math.min(.85,CRIT_CHANCE+(W.up?W.up.crit||0:0)); }
+function cdMult(){ return (W.up&&W.up.cd)||1; }
 
 function resolve(p,r){
   for (const b of colliders){
@@ -454,7 +456,7 @@ function doHit(c){
     if (m.dying>=0) continue;
     const d=Math.hypot(m.x-P.x,m.z-P.z);
     if (d<c.r+m.r*.6){
-      const crit=Math.random()<CRIT_CHANCE; big=big||crit||!!c.fin;
+      const crit=Math.random()<critChance(); big=big||crit||!!c.fin;
       const dmg=c.dmg*atkMult()*(crit?CRIT_MULT:1);
       hitMob(m,dmg,P.x,P.z,c.kb,atkMult()>1?'#ffc531':'#ffffff',true,{crit,fin:c.fin,launch:c.fin,stun:c.stun});
       n++;
@@ -467,12 +469,12 @@ function dodge(){
   if (P.down) return;
   if (W.paused || W.state!=='play' || P.dodgeCd>0 || P.dodgeT>0 || P.dashT>0) return;
   if (W.stats) W.stats.dodges++;
-  if (JOB==='knight'){ knightBlock(); P.dodgeMax=P.dodgeCd; return; }
-  if (JOB==='mage'){ mageBlink(); P.dodgeMax=P.dodgeCd; return; }
+  if (JOB==='knight'){ knightBlock(); P.dodgeCd=Math.max(P.blockT,P.dodgeCd*cdMult()); P.dodgeMax=P.dodgeCd; return; }
+  if (JOB==='mage'){ mageBlink(); P.dodgeCd*=cdMult(); P.dodgeMax=P.dodgeCd; return; }
   P.backstep=false;
   const dir=inputDir()||{x:P.fx,z:P.fz};
   P.ddx=dir.x; P.ddz=dir.z; P.fx=dir.x; P.fz=dir.z;
-  P.dodgeT=DODGE_TIME; P.dodgeCd=jobInfo().dodgeCd; P.dodgeMax=P.dodgeCd; P.pendingHit=null; P.atkCd=0; P.buffer=false; P.combo=0;
+  P.dodgeT=DODGE_TIME; P.dodgeCd=jobInfo().dodgeCd*cdMult(); P.dodgeMax=P.dodgeCd; P.pendingHit=null; P.atkCd=0; P.buffer=false; P.combo=0;
   W.invuln=Math.max(W.invuln||0,W.t+DODGE_TIME+.12);
   if (knight) knight.anim.once('dodge',.95,true);
   SFX.dodge(); fx.burst(P.x,.2,P.z,0xd8c9a8,8,2.5);
@@ -482,10 +484,10 @@ function spinSkill(){
   if (W.paused || W.state!=='play' || P.spinCd>0 || P.ultT>0 || P.dashT>0) return;
   if (P.dodgeT>0){ P.spinBuf=true; return; }
   P.blockT=0;
-  if (JOB==='knight'){ knightDash(); P.spinMax=P.spinCd; return; }
-  if (JOB==='archer'){ archerVolley(); P.spinMax=P.spinCd; return; }
-  if (JOB==='mage'){ mageSkill(); P.spinMax=P.spinCd; return; }
-  P.spinCd=SPIN_CD; P.spinT=.62; P.atkCd=.62; P.combo=0; P.buffer=false; P.pendingHit=null;
+  if (JOB==='knight'){ knightDash(); P.spinCd*=cdMult(); P.spinMax=P.spinCd; return; }
+  if (JOB==='archer'){ archerVolley(); P.spinCd*=cdMult(); P.spinMax=P.spinCd; return; }
+  if (JOB==='mage'){ mageSkill(); P.spinCd*=cdMult(); P.spinMax=P.spinCd; return; }
+  P.spinCd=SPIN_CD*cdMult(); P.spinT=.62; P.atkCd=.62; P.combo=0; P.buffer=false; P.pendingHit=null;
   if (knight) knight.anim.once('spin',3.7,true);
   SFX.spin(); slashFx(3); fx.shock(P.x,P.z,SPIN_R);
   P.spinHits=[{t:W.t+.14,kb:1},{t:W.t+.36,kb:1.9,last:true}];
@@ -495,7 +497,7 @@ function spinHit(h){
   for (const m of mobs){
     if (m.dying>=0) continue;
     if (Math.hypot(m.x-P.x,m.z-P.z)<SPIN_R+m.r*.5){
-      const crit=Math.random()<CRIT_CHANCE;
+      const crit=Math.random()<critChance();
       hitMob(m,SPIN_DMG*atkMult()*(crit?CRIT_MULT:1),P.x,P.z,h.kb,'#9fe3ff',n===0,{crit,launch:!!h.last,stun:.35}); n++;
     }
   }

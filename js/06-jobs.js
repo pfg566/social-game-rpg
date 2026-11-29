@@ -144,7 +144,7 @@ function slowRaw(m,sec,k){ m.slowT=Math.max(m.slowT||0,sec); m.slowK=Math.min(m.
 function mobStatus(m,dt){
   if (m.slowT>0){ m.slowT-=dt; if (m.slowT<=0){ m.slowT=0; m.slowK=1; } }
   if (m.burnT>0){ m.burnT-=dt; m.burnTick=(m.burnTick||0)-dt;
-    if (m.burnTick<=0){ m.burnTick=.5; if (Math.random()<.7) fx.burst(m.x,1.2,m.z,0xff8a3d,3,1.6); hitMob(m,m.burnDps*.5,m.x,m.z,0,'#ffb36b',false,{noStun:true,quiet:true}); }
+    if (m.burnTick<=0){ m.burnTick=.5; if (Math.random()<.7) fx.burst(m.x,1.2,m.z,0xff8a3d,3,1.6); hitMob(m,m.burnDps*.5,m.x,m.z,0,'#ffb36b',false,{noStun:true,quiet:true,noStatus:true}); }
     if (m.burnT<=0){ m.burnT=0; m.burnDps=0; } }
 }
 const slowK=m=>m.slowT>0?(m.slowK||1):1;
@@ -175,7 +175,7 @@ function shootArrow(ang,o){
   const mesh=makeArrow(pierce?0xffe08a:(crit?0xffd34d:0)); mesh.rotation.y=ang;
   PROJ.push({kind:'arrow',mesh,x:P.x+dx*.6,z:P.z+dz*.6,y:1.25,vx:dx*30,vz:dz*30,life:ARROW_RANGE/30,dmg:o.dmg,crit,pierce,hit:new Set(),tc:projTrailColor()});
 }
-function archerCrit(){ return Math.min(.6,CRIT_CHANCE+.08*Math.min(6,W.streak||0)); }
+function archerCrit(){ return Math.min(.85,critChance()+.08*Math.min(6,W.streak||0)); }
 /* 마법사 목표 고르기: 마우스를 쓰면 마우스 쪽 80도 안, 키보드면 주변 전체에서 가까운 적부터 최대 3마리 */
 function mageTargets(n){
   const d=mouseAiming()?mouseAimDir():null, out=[];
@@ -192,7 +192,7 @@ function orbBurst(p){
   const E=ELEM[p.el], hit=mobsNear(p.x,p.z,p.r);
   fx.shock(p.x,p.z,p.r); impactFx(p.x,1.2,p.z,E.color,p.big?4.2:3); fx.burst(p.x,1.1,p.z,E.color,p.big?26:14,5);
   let n=0;
-  for (const m of hit){ if (hitMob(m,p.dmg*atkMult(),p.x,p.z,.8,E.css,n===0,{stun:.25})) n++;
+  for (const m of hit){ const crit=!!(W.up&&W.up.crit>0)&&Math.random()<critChance(); if (hitMob(m,p.dmg*atkMult()*(crit?CRIT_MULT:1),p.x,p.z,.8,E.css,n===0,{stun:.25,crit})) n++;
     if (p.el==='fire') burn(m,2.5,6); else if (p.el==='ice') slowMob(m,2,.5); }
   if (p.el==='bolt' && hit.length){ // 옆 적에게 튀는 번개
     const done=new Set(hit); let from=hit[0];
@@ -306,7 +306,7 @@ function dashTick(dt){
   P.x+=P.fx*19*dt; P.z+=P.fz*19*dt; if (Math.random()<.8) fx.burst(P.x,.2,P.z,0xd8c9a8,2,1.6);
   let n=0;
   for (const m of mobs){ if (m.dying>=0||P.dashHit.has(m)) continue; if (Math.hypot(m.x-P.x,m.z-P.z)<1.9+m.r*.5){ P.dashHit.add(m);
-      if (hitMob(m,48*atkMult(),P.x-P.fx,P.z-P.fz,1.5,'#ffffff',true,{stun:.45,crit:Math.random()<CRIT_CHANCE})) n++; } }
+      if (hitMob(m,48*atkMult(),P.x-P.fx,P.z-P.fz,1.5,'#ffffff',true,{stun:.45,crit:Math.random()<critChance()})) n++; } }
   if (n){ hitStop=Math.max(hitStop,.05); SFX.hit(true); }
 }
 function archerVolley(){
@@ -524,8 +524,10 @@ function hitMob(m,dmg,sx,sz,kbk,col,byPlayer,o){
   const k=(m.boss?3:7)*kbk; m.kbx=dx/d*k; m.kbz=dz/d*k;
   if (m.shield>0){ if (byPlayer){ flashPrompt('보호막! 퀴즈를 맞혀야 깰 수 있어요',1.5); SFX.block(); } fx.burst(m.x,2.4,m.z,0x5cc8f0,8,4); fx.num(m.x,5,m.z,'막힘','#9fe3ff'); return false; }
   if (m.boss && m.groggy>W.t) dmg=Math.round(dmg*GROGGY_DMG);
-  if (m.boss && NEWQ()) dmg=bgPhaseCap(m,dmg);   // 체력 75·50·25%에서 방패를 다시 세워요
+  if (m.boss && W.up && W.up.boss>1) dmg=Math.round(dmg*W.up.boss);
+  if (m.boss && NEWQ()) dmg=bgPhaseCap(m,dmg);   // 체력 50%에서 방패를 다시 세워요
   const hpBefore=m.hp; m.hp-=dmg; if (W.stats && o.src!=='turret' && !o.by) W.stats.dealt+=Math.max(0,Math.min(dmg,hpBefore)); m.flash=o.crit?.2:.15; if (!m.boss && !o.noStun) m.stun=Math.max(m.stun||0,o.stun||.2);
+  if (m.hp>0 && !o.by && o.src!=='turret' && !o.noStatus && !m.ans && W.up && W.up.burn>0) burn(m,3,W.up.burn);
   if (!o.quiet){ fx.burst(m.x,hy,m.z,0xfff1a8,o.crit?12:7,o.crit?6:4); fx.burst(m.x,hy,m.z,0xffffff,o.crit?8:4,8); }
   if (!o.quiet) impactFx(m.x-dx/d*.35,hy,m.z-dz/d*.35,o.crit?0xffd34d:0xfff2d6,o.crit?3.4:(o.fin?2.8:2));
   fx.num(m.x,m.boss?5.2:2.5,m.z,o.crit?Math.round(dmg)+'!':String(Math.round(dmg)),o.crit?'#ffcf3a':col,o.crit?1.4:1);
