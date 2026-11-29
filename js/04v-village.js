@@ -432,7 +432,8 @@ function villageReset(){
   pg.scale.setScalar(1); if (knight){ const h=charHeight(knight.root); VL.ks=h>.3?1.75/h:1; } pg.scale.setScalar(VL.ks);
   camera.fov=55; camera.updateProjectionMatrix();
   vlSetSky(false); if (VL.rays) VL.rays.enabled=false;
-  const C=QUALITY[QCUR]||QUALITY.medium; if (VL.grass){ bladeLOD(VL.grass,QCUR!=='high'); VL.grass.geometry.instanceCount=Math.floor(VL.grass.geometry.userData.max*C.vlGrass); }
+  const C=QUALITY[QCUR]||QUALITY.medium; if (VL.grass){ bladeLOD(VL.grass,QCUR!=='high'); VL.grass.geometry.instanceCount=Math.floor(VL.grass.geometry.userData.max*C.vlGrass); VL.grass.visible=C.vlGrass>0; }
+  VL.miniAt=0; VL.miniKey='';
   (VL.lod||[]).forEach(L=>{ const n=Math.floor(L.n*(QCUR==='high'?1:QCUR==='medium'?.6:.2)), r=L.im.userData.natc; if (r) r.lim=n; else L.im.count=n; });
   if (VL.skyU) VL.skyU.uCloud.value=QCUR==='low'?0:1; vlParticlesReset(); vlEnvClockInit(); vlEnvReset();
   document.body.classList.add('village'); $('#vlHud').hidden=false; $('#vlMini').hidden=false; $('#vlClock').hidden=false;
@@ -445,7 +446,7 @@ function charHeight(root){ const bb=new THREE.Box3(), b=new THREE.Box3(); root.u
   const pets=new Set(); root.traverse(o=>{ if (o.userData&&o.userData.petRoot) o.traverse(c=>pets.add(c)); });
   root.traverse(o=>{ if (!o.isMesh||pets.has(o)) return; const g=o.geometry; if (!g.boundingBox) g.computeBoundingBox(); b.copy(g.boundingBox).applyMatrix4(o.matrixWorld); bb.union(b); });
   return bb.isEmpty()?0:bb.max.y-bb.min.y; }
-function vlRestore(){ pg.scale.setScalar(1); camera.fov=42; camera.updateProjectionMatrix(); vlSetSky(true); if (VL.rays) VL.rays.enabled=false; }
+function vlRestore(){ pg.scale.setScalar(1); camera.fov=42; camera.updateProjectionMatrix(); vlSetSky(true); if (VL.rays) VL.rays.enabled=false; if (typeof VL_ENVU!=='undefined'){ VL_ENVU.uSnow.value=0; VL_ENVU.uWet.value=0; VL_ENVU.uPoolK.value=0; } }
 function vlSetSky(on){ scene.children.forEach(o=>{ if (o.material===SKY) o.visible=on; }); try{ clouds.forEach(c=>c.visible=on); }catch(e){} }
 function villageEndUI(){ document.body.classList.remove('village'); ['#vlHud','#vlPrompt','#vlCall','#vlMini','#vlClock'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; }); vlRestore(); }
 function villageLeave(after){
@@ -529,20 +530,28 @@ function villageFrame(dt,real,now){
 }
 /* 미니맵 · 시계 */
 function vlMini(real){
-  const cv=$('#vlMini'); if (!cv||!VL.miniSrc) return; const g=cv.getContext('2d'), R=80, span=46, N=VL.miniSrc.width, px=(P.x/VL_MAP+.5)*N, pz=(P.z/VL_MAP+.5)*N, sw=span/VL_MAP*N, S=160;
-  g.clearRect(0,0,S,S); g.save(); g.beginPath(); g.arc(R,R,R-6,0,7); g.clip(); g.fillStyle='#7d8a3a'; g.fillRect(0,0,S,S);
-  g.drawImage(VL.miniSrc,px-sw/2,pz-sw/2,sw,sw,0,0,S,S);
-  const toM=(x,z)=>[R+(x-P.x)/span*S,R+(z-P.z)/span*S];
-  VL_HOUSES.forEach(H=>{ const [x,y]=toM(H.x,H.z); g.save(); g.translate(x,y); g.rotate(-H.r); g.fillStyle=H.cozy?'#3f6fd8':H.shop?'#d9483a':'#a0624a'; const w=H.w/span*S, d=H.d/span*S; g.fillRect(-w/2,-d/2,w,d); g.restore(); });
-  VL_TREES.forEach(T=>{ const [x,y]=toM(T[0],T[1]); g.fillStyle=T[3]==='gr'?'#4f8a34':'#d8662e'; g.beginPath(); g.arc(x,y,T[2]*4.5,0,7); g.fill(); });
-  VL_DOORS.forEach(d=>{ const [x,y]=toM(d.x,d.z); g.font='14px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(d.sign.split(' ')[0],x,y); });
-  g.restore();
-  g.lineWidth=7; g.strokeStyle='#f6ecd8'; g.beginPath(); g.arc(R,R,R-4.5,0,7); g.stroke(); g.lineWidth=2; g.strokeStyle='#8a6a48'; g.beginPath(); g.arc(R,R,R-1.2,0,7); g.stroke();
-  g.save(); g.translate(R,R); g.rotate(Math.atan2(P.fx,-P.fz)*-1+Math.PI); g.rotate(Math.PI); g.restore();
-  g.save(); g.translate(R,R); g.rotate(Math.atan2(P.fx,P.fz)*-1+Math.PI); g.fillStyle='#ff4d6d'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.moveTo(0,-9); g.lineTo(6.5,7); g.lineTo(0,3.5); g.lineTo(-6.5,7); g.closePath(); g.fill(); g.stroke(); g.restore();
-  vlEnvClockInit(); const dn=new Date(), h=dn.getHours(), mi=dn.getMinutes(), te=$('#vlClockT'), re=$('#vlClockR');
-  const gt=vlEnvClockText(); if (te&&te._t!==gt){ te._t=gt; te.textContent=gt; }
-  const rt=`지금 ${h<12?'오전':'오후'} ${((h+11)%12)+1}:${String(mi).padStart(2,'0')}`; if (re&&re._t!==rt){ re._t=rt; re.textContent=rt; }
+  const cv=$('#vlMini'); if (!cv||!VL.miniSrc) return;
+  const now=performance.now();
+  if (now-(VL.miniAt||0)>=95){
+    const key=Math.round(P.x*10)+','+Math.round(P.z*10)+','+Math.round(Math.atan2(P.fx,P.fz)*20);
+    if (key!==VL.miniKey){ VL.miniKey=key; VL.miniAt=now;
+      const g=cv.getContext('2d'), R=80, span=46, N=VL.miniSrc.width, px=(P.x/VL_MAP+.5)*N, pz=(P.z/VL_MAP+.5)*N, sw=span/VL_MAP*N, S=160;
+      g.clearRect(0,0,S,S); g.save(); g.beginPath(); g.arc(R,R,R-6,0,7); g.clip(); g.fillStyle='#7d8a3a'; g.fillRect(0,0,S,S);
+      g.drawImage(VL.miniSrc,px-sw/2,pz-sw/2,sw,sw,0,0,S,S);
+      const toM=(x,z)=>[R+(x-P.x)/span*S,R+(z-P.z)/span*S];
+      VL_HOUSES.forEach(H=>{ const [x,y]=toM(H.x,H.z); g.save(); g.translate(x,y); g.rotate(-H.r); g.fillStyle=H.cozy?'#3f6fd8':H.shop?'#d9483a':'#a0624a'; const w=H.w/span*S, d=H.d/span*S; g.fillRect(-w/2,-d/2,w,d); g.restore(); });
+      VL_TREES.forEach(T=>{ const [x,y]=toM(T[0],T[1]); g.fillStyle=T[3]==='gr'?'#4f8a34':'#d8662e'; g.beginPath(); g.arc(x,y,T[2]*4.5,0,7); g.fill(); });
+      VL_DOORS.forEach(d=>{ const [x,y]=toM(d.x,d.z); g.font='14px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(d.sign.split(' ')[0],x,y); });
+      g.restore();
+      g.lineWidth=7; g.strokeStyle='#f6ecd8'; g.beginPath(); g.arc(R,R,R-4.5,0,7); g.stroke(); g.lineWidth=2; g.strokeStyle='#8a6a48'; g.beginPath(); g.arc(R,R,R-1.2,0,7); g.stroke();
+      g.save(); g.translate(R,R); g.rotate(Math.atan2(P.fx,P.fz)*-1+Math.PI); g.fillStyle='#ff4d6d'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.moveTo(0,-9); g.lineTo(6.5,7); g.lineTo(0,3.5); g.lineTo(-6.5,7); g.closePath(); g.fill(); g.stroke(); g.restore();
+    }
+  }
+  if (now-(VL.clkAt||0)>=500){ VL.clkAt=now;
+    vlEnvClockInit(); const dn=new Date(), h=dn.getHours(), mi=dn.getMinutes(), te=$('#vlClockT'), re=$('#vlClockR');
+    const gt=vlEnvClockText(); if (te&&te._t!==gt){ te._t=gt; te.textContent=gt; }
+    const rt=`지금 ${h<12?'오전':'오후'} ${((h+11)%12)+1}:${String(mi).padStart(2,'0')}`; if (re&&re._t!==rt){ re._t=rt; re.textContent=rt; }
+  }
 }
 
 /* ---------- 조작: 이동 키는 그대로 · 공격 키는 막고 · Shift 달리기 · E 들어가기 · 마우스 드래그 시점 ---------- */
@@ -573,4 +582,4 @@ $('#vilBtn')&&$('#vilBtn').addEventListener('click',villageJoin);
 $('#vlLeave')&&$('#vlLeave').addEventListener('click',()=>villageLeave());
 $('#vlCall')&&$('#vlCall').addEventListener('click',()=>{ const k=$('#vlCall').dataset.k; villageLeave(()=>{ if (k==='live') liveJoin(); else if (k==='stage') stageJoin(); else if (k==='tw') twJoin(); else if (k==='raid') raidJoin(); }); });
 $('#shopClose')&&$('#shopClose').addEventListener('click',()=>{ if (VL.backShop){ VL.backShop=false; setTimeout(villageJoin,60); } });
-setInterval(()=>{ const b=$('#vilBtn'); if (b) b.disabled=!assetsReady; },1000);
+{ const iv=setInterval(()=>{ const b=$('#vilBtn'); if (b) b.disabled=!assetsReady; if (assetsReady) clearInterval(iv); },1000); }

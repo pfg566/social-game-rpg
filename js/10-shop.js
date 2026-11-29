@@ -225,7 +225,7 @@ function compTex(src,rec,job,hair){
     if (rec==='black') recolorBlack(g);
     if (b){ g.clearRect(0,0,256,256); g.drawImage(b,0,0,256,256,0,0,256,256); if (hair) dyeHair(g,hair); }
     const t=new THREE.CanvasTexture(halfCanvas(c)); t.flipY=false; t.encoding=THREE.sRGBEncoding; t.anisotropy=4; return t;   // 1024로 그린 뒤 512로 줄여 올려요
-  });
+  }).catch(err=>{ delete COMP[key]; throw err; });
 }
 function recolorBlack(g){
   const d=g.getImageData(0,0,1024,1024), p=d.data;
@@ -255,7 +255,7 @@ function bowTex(hex){
     for (let i=0;i<p.length;i+=4){ s+=p[i]*.3+p[i+1]*.59+p[i+2]*.11; n++; } const ref=s/n||1;
     for (let i=0;i<p.length;i+=4){ const k=Math.min(1.5,Math.max(.4,(p[i]*.3+p[i+1]*.59+p[i+2]*.11)/ref)); p[i]=Math.min(255,T.r*255*k); p[i+1]=Math.min(255,T.g*255*k); p[i+2]=Math.min(255,T.b*255*k); }
     g.putImageData(d,832,352);
-    const t=new THREE.CanvasTexture(halfCanvas(c)); t.flipY=false; t.encoding=THREE.sRGBEncoding; t.anisotropy=4; return t; });
+    const t=new THREE.CanvasTexture(halfCanvas(c)); t.flipY=false; t.encoding=THREE.sRGBEncoding; t.anisotropy=4; return t; }).catch(err=>{ delete BOWC[hex]; throw err; });
 }
 /* ---------- 캐릭터 입히기 ---------- */
 function charMat(ch,tex){ ch.matCache=ch.matCache||new Map(); let m=ch.matCache.get(tex); if (!m){ m=toonMat({map:tex,rim:.5,skinning:true}); ch.matCache.set(tex,m); } return m; }
@@ -283,7 +283,7 @@ async function dressP2(ch,L){
   const heldTex={}; for (const it of held){ heldTex[it.id]=it.bow?await bowTex(it.bow):plainTex(it.t); }
   if (tok!==ch.dressTok) return;
   // 지난번에 입힌 것 벗기기
-  (ch.wardParts||[]).forEach(m=>{ if (m.parent) m.parent.remove(m); }); ch.wardParts=[];
+  (ch.wardParts||[]).forEach(m=>{ if (m.parent) m.parent.remove(m); m.traverse(x=>{ if (x.userData&&x.userData.ownMat&&x.material){ (Array.isArray(x.material)?x.material:[x.material]).forEach(mt=>mt&&mt.dispose()); } }); }); ch.wardParts=[];
   const root=ch.root, skel=ch.skel, host=ch.host;
   ch.native.forEach(m=>{ m.visible=false; });
   const addSkin=(src,tex)=>{ if (!src) return; src.traverse(x=>{ if (!x.isSkinnedMesh) return;
@@ -311,7 +311,7 @@ async function dressP2(ch,L){
   // 손에 드는 것: 원래 텍스처 그대로 (머리색 · 옷 색과 상관없어요)
   for (const it of held){ const bone=root.getObjectByName(it.hand==='l'?'handslotl':'handslotr'); if (!bone) continue;
     const w=GL['w2_'+it.w].scene.clone(true); if (it.ry) w.rotation.y=it.ry;
-    w.traverse(x=>{ if (x.isMesh){ x.material=toonMat({map:heldTex[it.id],color:it.tint||0xffffff,rim:.4}); x.castShadow=true; } });
+    w.traverse(x=>{ if (x.isMesh){ x.material=toonMat({map:heldTex[it.id],color:it.tint||0xffffff,rim:.4}); x.userData.ownMat=true; x.castShadow=true; } });
     bone.add(w); ch.wardParts.push(w); }
   if (ch.noShadow) root.traverse(x=>{ if (x.isMesh) x.castShadow=false; });   // 여럿이 하는 판의 친구 캐릭터 (06p-player.js remoteLite)
   if (typeof skShare==='function') skShare(root,ch.skel);   // 입힌 옷도 몸과 같은 뼈대 하나를 같이 써요 (04-island.js)
@@ -323,7 +323,7 @@ async function dressP2(ch,L){
 /* 옷 · 머리 · 지팡이가 한 모델에 다 붙은 캐릭터(루미 등): 꾸미기는 안 바꾸고 펫만 붙여요 */
 function dressOwn(ch,L){
   const tok=ch.dressTok=(ch.dressTok||0)+1;
-  (ch.wardParts||[]).forEach(m=>{ if (m.parent) m.parent.remove(m); }); ch.wardParts=[];
+  (ch.wardParts||[]).forEach(m=>{ if (m.parent) m.parent.remove(m); m.traverse(x=>{ if (x.userData&&x.userData.ownMat&&x.material){ (Array.isArray(x.material)?x.material:[x.material]).forEach(mt=>mt&&mt.dispose()); } }); }); ch.wardParts=[];
   const petIt=CAT[L&&L.pet]; if (petIt && petIt.pet && typeof attachPet==='function'){ const pg2=attachPet(ch,petIt.pet); if (pg2) ch.wardParts.push(pg2); }
   if (ch.noShadow) ch.root.traverse(x=>{ if (x.isMesh) x.castShadow=false; });
   const mats=new Set(); ch.root.traverse(x=>{ if (x.isMesh && x.visible!==false && !x.userData.noFlash){ (Array.isArray(x.material)?x.material:[x.material]).forEach(m=>mats.add(m)); } });
@@ -420,7 +420,7 @@ async function shopAction(){
     }catch(e){ shopMsg(/permission|PERMISSION/i.test(String(e&&(e.code||e.message)))?'저장하지 못했어요. 선생님께 보안 규칙이 최신인지 알려 주세요.':'저장하지 못했어요. 잠시 뒤 다시 해 주세요.','err'); }
     SHOP.busy=false; renderShop(); return;
   }
-  if (it.ach||!STUDENT||!PROFILE||availCoins()<pr) return;
+  if (it.ach||it.egg||!STUDENT||!PROFILE||availCoins()<pr) return;
   if (!SHOP.armed){ SHOP.armed=true; renderShop(); return; }
   SHOP.armed=false; SHOP.busy=true; renderShop();
   const sp=((WARDROBE&&WARDROBE.spent)|0)+pr;

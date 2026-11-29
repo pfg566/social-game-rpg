@@ -65,7 +65,7 @@ $('#saveRetry').addEventListener('click',async()=>{ if (!lastResult) return; set
 addEventListener('online',()=>{ flushPending(); });
 
 async function checkAdmin(user){
-  if (!user || user.isAnonymous || !user.email) return false;
+  if (!user || user.isAnonymous || !user.email || !user.emailVerified) return false;
   if (user.email.toLowerCase()===String(window.OWNER_EMAIL).toLowerCase()) return true;
   try{ const snap=await fbDb.ref('admins/'+emailKey(user.email)).once('value'); return snap.val()===true; }catch(e){ return false; }
 }
@@ -81,7 +81,7 @@ function initFirebase(){
   fbReady=new Promise((resolve,reject)=>{
     let first=true;
     fbAuth.onAuthStateChanged(async u=>{
-      if (u){ if (first){ first=false; resolve(u); } if (isStudentUser(u)) enterStudentFromSession(u); return; }
+      if (u){ if (first){ first=false; resolve(u); } if (isStudentUser(u) && !loggingIn) enterStudentFromSession(u); return; }
       try{ await fbAuth.signInAnonymously(); }catch(err){
         if (!first) return; first=false; $('#netWarn').hidden=false;
         const c=String(err&&err.code||err&&err.message||'unknown');
@@ -209,20 +209,26 @@ $('#nick').addEventListener('keydown',e=>{ if (e.key==='Enter'){ e.preventDefaul
 $('#gcBack').addEventListener('click',()=>{ GUEST_IN=false; AUTHMODE='guest'; showAuthUI(); $('#nick').focus(); });
 $('#lgCode').addEventListener('keydown',e=>{ if (e.key==='Enter'){ e.preventDefault(); studentLogin(); } });
 $('#lgBtn').addEventListener('click',()=>studentLogin());
-$('#pcLogout').addEventListener('click',async()=>{ STUDENT=null; PROFILE=null; WARDROBE=null; applyLook(guestLook()); AUTHMODE='login'; PENDING_PW=''; showAuthUI(); $('#lgCode').value=''; $('#lgNum').value=''; lgModeKey=''; lgModeCheck(); try{ await fbAuth.signOut(); }catch(e){} });
+$('#pcLogout').addEventListener('click',async()=>{
+  try{ if (typeof onlineOff==='function') onlineOff(); }catch(e){}
+  try{ if (typeof boardClose==='function') boardClose(); }catch(e){}
+  try{ if (typeof ppClosePanel==='function') ppClosePanel(); else if (typeof PP!=='undefined'&&PP.listRef){ PP.listRef.off(); PP.listRef=null; } }catch(e){}
+  STUDENT=null; PROFILE=null; WARDROBE=null; applyLook(guestLook()); AUTHMODE='login'; PENDING_PW=''; showAuthUI(); $('#lgCode').value=''; $('#lgNum').value=''; lgModeKey=''; lgModeCheck();
+  try{ await fbAuth.signOut(); }catch(e){}
+});
 
 let loggingIn=false;
-/* 🔑 선생님이 허락할 때만 로그인: 로그인 허용 · 게임 열기 · 수업 모드 · 발판 서바이벌 · 조별 점령전 중 하나라도 열려 있으면 들어올 수 있어요 */
+/* 🔑 선생님이 허락할 때만 로그인: 로그인 허용 · 게임 열기 · 수업 모드 · 발판 서바이벌 · 조별 점령전 · 보스 레이드 중 하나라도 열려 있으면 들어올 수 있어요 */
 async function loginAllowed(c){
   try{
-    const now=Date.now()+((typeof STG!=='undefined'&&STG.off)||0), NO={};
+    const now=Date.now()+(typeof SOFF==='number'&&SOFF?SOFF:(typeof STG!=='undefined'&&STG.off)||0), NO={};
     const get=p=>withTimeout(fbDb.ref(p).once('value'),6000).then(s=>s.val()).catch(()=>NO);
-    const [free,lg,pg,lv,st,tw]=await Promise.all([get('settings/loginFree'),get('logingate'),get('playgate'),get(`live/${c}/meta`),get(`stage/${c}/meta`),get(`tw/${c}/meta`)]);
+    const [free,lg,pg,lv,st,tw,rd]=await Promise.all([get('settings/loginFree'),get('logingate'),get('playgate'),get(`live/${c}/meta/state`),get(`stage/${c}/meta/state`),get(`tw/${c}/meta/state`),get(`raid/${c}/meta/state`)]);
     if (free===true||lg===NO) return true;   // 항상 허용 · 아직 새 보안 규칙을 안 올렸거나 못 읽으면 막지 않아요
-    const open=g=>!!g&&(+g.until||0)>now, room=m=>!!m&&m!==NO&&(m.state==='wait'||m.state==='run'||m.state==='open');
+    const open=g=>!!g&&(+g.until||0)>now, room=v=>v!==NO&&(v==='wait'||v==='run'||v==='open');
     if (lg&&(open(lg.all)||open(lg[c]))) return true;
     if (pg&&pg!==NO&&(open(pg.all)||open(pg[c]))) return true;
-    return room(lv)||room(st)||room(tw);
+    return room(lv)||room(st)||room(tw)||room(rd);
   }catch(e){ return true; }
 }
 async function studentLogin(){
@@ -311,15 +317,20 @@ async function savePw(){
   $('#pwSave').disabled=true; err('');
   const ref=fbDb.ref(`loginIdx/${STUDENT.cid}/${STUDENT.num}`);
   try{
-    await withTimeout(ref.set(PENDING_PW),8000);
+    // 먼저 비밀번호를 실제로 변경한 뒤 loginIdx를 기록해요 (중간에 실패해도 기본 비밀번호 상태로 코드가 노출되지 않게)
     try{ await withTimeout(u.updatePassword(a),10000); }
     catch(e){
-      // 오래전에 로그인한 상태면 코드로 한 번 더 확인한 뒤 바꿔요
       let ok=false;
       if (/requires-recent-login/.test(String(e&&(e.code||e.message)))){
         try{ const cr=await fbAuth.signInWithEmailAndPassword(u.email,pwOf(PENDING_PW)); const nu=(cr&&cr.user)||fbAuth.currentUser; await withTimeout(nu.updatePassword(a),10000); ok=true; }catch(_){}
       }
-      if (!ok){ try{ await ref.remove(); }catch(_){} throw e; }
+      if (!ok) throw e;
+    }
+    try{ await withTimeout(ref.set(PENDING_PW),8000); }
+    catch(e){
+      // loginIdx 저장이 실패하면 비밀번호를 원래 코드 비밀번호로 되돌려 다시 로그인할 수 있게 유지해요
+      try{ const nu=fbAuth.currentUser||u; await withTimeout(nu.updatePassword(pwOf(PENDING_PW)),8000); }catch(_){}
+      throw e;
     }
     PENDING_PW=''; $('#pw1').value=''; $('#pw2').value='';
     AUTHMODE='student'; showAuthUI(); flashLoginNote('비밀번호를 만들었어요! 다음부터는 학급·번호·비밀번호로 들어와요.');

@@ -8,7 +8,7 @@ const MODEL_FILES={
   blade:'models/Skeleton_Blade.gltf', axe:'models/Skeleton_Axe.gltf'
 };
 const ENV_FILES=['building_castle_blue','building_tower_A_blue','building_market_blue','building_home_A_blue','building_tower_B_green','building_church_green','building_well_green','building_home_B_green',
-  'building_blacksmith_red','building_lumbermill_red','building_mine_red','building_windmill_red','wall_straight','fence_wood_straight',
+  'building_blacksmith_red','building_lumbermill_red','building_mine_red','building_windmill_red',
   'trees_A_large','trees_B_medium','tree_single_A','tree_single_B','rock_single_A','rock_single_C','rock_single_E','mountain_A_grass_trees','mountain_B_grass_trees','hills_A_trees','hills_B_trees','cloud_big',
   'barrel','crate_A_big','crate_long_A','resource_lumber','resource_stone','wheelbarrow','flag_blue','flag_green','flag_red','tent','sack','weaponrack','target'];
 /* ---------- 그림(텍스처) 아끼기 ----------
@@ -170,6 +170,7 @@ function buildWorld(){
     place(i%2?'trees_A_large':'trees_B_medium',Math.cos(a)*r,Math.sin(a)*r,rnd(4.5,6),rnd(0,6),false); }
   for (let i=0;i<14;i++){ const a=i/14*Math.PI*2+.2, r=rnd(52,60); place(i%2?'hills_A_trees':'hills_B_trees',Math.cos(a)*r,Math.sin(a)*r,rnd(8,11),rnd(0,6),false); }
   for (let i=0;i<10;i++){ const a=i/10*Math.PI*2+rnd(-.1,.1), r=rnd(72,85); place(i%2?'mountain_A_grass_trees':'mountain_B_grass_trees',Math.cos(a)*r,Math.sin(a)*r,rnd(13,18),rnd(0,6),false); }
+  bgGroup.traverse(o=>{ if (o.isMesh) o.castShadow=false; });
   delete scene.add;
   for (let i=0;i<8;i++){ const c=GL.cloud_big.scene.clone(true); c.traverse(o=>{ if (o.isMesh){ o.material=o.material.clone(); o.material.emissive=new THREE.Color(0xffffff); o.material.emissiveIntensity=.35; o.material.fog=false; } });
     c.scale.setScalar(rnd(5,8)); c.position.set(rnd(-120,120),rnd(36,48),rnd(-110,30)); c.userData.v=rnd(.6,1.4); scene.add(c); clouds.push(c); }

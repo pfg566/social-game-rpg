@@ -178,6 +178,7 @@ function animMob(m,real,dt){
   } else m.anim.setBase(m.atDoor||m.stun>0||(m.ranged&&!m.moving)?'idle':'run',Math.max(.6,m.spd*(W.loc?.5:1)/RUN_SPEED.minion));
 }
 function removeMob(m){
+  if (m.ram&&m.ram.g){ m.ram.g.traverse(o=>{ if (o.isMesh){ if (o.geometry) o.geometry.dispose(); const ms=Array.isArray(o.material)?o.material:[o.material]; ms.forEach(mt=>{ if (mt&&mt.userData&&mt.userData.ownRamMat){ if (mt.map) mt.map.dispose(); mt.dispose(); } }); } }); }
   if (m.leapRing){ scene.remove(m.leapRing); if (m.leapRing.material) m.leapRing.material.dispose(); }
   if (m.aimLine){ scene.remove(m.aimLine); if (m.aimLine.material) m.aimLine.material.dispose(); }
   if (m.slamMesh){ scene.remove(m.slamMesh); if (m.slamMesh.geometry) m.slamMesh.geometry.dispose(); if (m.slamMesh.material) m.slamMesh.material.dispose(); }

@@ -7,14 +7,19 @@ const GL_MELT=.09, GL_MELT_WAVE=.025, GL_WARM_K=1.6, GL_WARM_T=5, GL_FREEZE=10, 
 const GL_BLOCKS=[];      // 빙하 6개 (모양 · 곰 · 물웅덩이 · 체력바)
 let glWater=null, glSea=null;
 
-/* 눈밭 바닥 · 얼음 무늬 */
-const snowTex=canvasTex(1024,1024,(g,w,h)=>{
-  g.fillStyle='#dde8f1'; g.fillRect(0,0,w,h);
-  for (let i=0;i<14000;i++){ const b=Math.random(); g.fillStyle=b<.5?`rgba(140,175,205,${rnd(.08,.2)})`:`rgba(250,253,255,${rnd(.25,.5)})`; g.fillRect(Math.random()*w,Math.random()*h,rnd(1,4),rnd(1,3)); }
-  g.strokeStyle='rgba(110,160,205,.45)'; g.lineWidth=2.5;
-  for (let i=0;i<26;i++){ let x=Math.random()*w, y=Math.random()*h; g.beginPath(); g.moveTo(x,y); for (let k=0;k<5;k++){ x+=rnd(-70,70); y+=rnd(-70,70); g.lineTo(x,y); } g.stroke(); }
-});
-snowTex.wrapS=snowTex.wrapT=THREE.ClampToEdgeWrapping;
+/* 눈밭 바닥 · 얼음 무늬 (빙하 맵을 처음 열 때만 만들어요) */
+let snowTex=null;
+function getSnowTex(){
+  if (snowTex) return snowTex;
+  snowTex=canvasTex(1024,1024,(g,w,h)=>{
+    g.fillStyle='#dde8f1'; g.fillRect(0,0,w,h);
+    for (let i=0;i<14000;i++){ const b=Math.random(); g.fillStyle=b<.5?`rgba(140,175,205,${rnd(.08,.2)})`:`rgba(250,253,255,${rnd(.25,.5)})`; g.fillRect(Math.random()*w,Math.random()*h,rnd(1,4),rnd(1,3)); }
+    g.strokeStyle='rgba(110,160,205,.45)'; g.lineWidth=2.5;
+    for (let i=0;i<26;i++){ let x=Math.random()*w, y=Math.random()*h; g.beginPath(); g.moveTo(x,y); for (let k=0;k<5;k++){ x+=rnd(-70,70); y+=rnd(-70,70); g.lineTo(x,y); } g.stroke(); }
+  });
+  snowTex.wrapS=snowTex.wrapT=THREE.ClampToEdgeWrapping;
+  return snowTex;
+}
 
 function polarBear(){
   const g=new THREE.Group(), fur=toonMat({color:0xf3efe4,rim:.3}), dark=new THREE.MeshBasicMaterial({color:0x1a1a22});
@@ -53,7 +58,7 @@ function buildGlacier(){
   const cliff=new THREE.Mesh(new THREE.CylinderGeometry(GL_R+.9,GL_R+1.6,1.4,96,1,true),std(0xb9e3f7,{flatShading:true,side:THREE.DoubleSide}));
   { const pa=cliff.geometry.attributes.position; for (let i=0;i<pa.count;i++){ const x=pa.getX(i), z=pa.getZ(i), a=Math.atan2(z,x), k=1+Math.sin(a*17)*.012+Math.sin(a*5)*.01; pa.setX(i,x*k); pa.setZ(i,z*k); } cliff.geometry.computeVertexNormals(); }
   cliff.position.y=-.68; cliff.receiveShadow=true; scene.add(cliff);
-  const sheet=new THREE.Mesh(new THREE.CircleGeometry(GL_R+.95,128),toonMat({map:snowTex})); sheet.rotation.x=-Math.PI/2; sheet.position.y=.01; sheet.receiveShadow=true; scene.add(sheet);
+  const sheet=new THREE.Mesh(new THREE.CircleGeometry(GL_R+.95,128),toonMat({map:getSnowTex()})); sheet.rotation.x=-Math.PI/2; sheet.position.y=.01; sheet.receiveShadow=true; scene.add(sheet);
   /* 가운데 북극 기지 */
   const pad=new THREE.Mesh(new THREE.CircleGeometry(GL_BASE.r,48),toonMat({map:stoneTex('#c9dbe8','#9fb6c8','#dfeaf2')})); pad.rotation.x=-Math.PI/2; pad.position.set(GL_BASE.x,.025,GL_BASE.z); pad.receiveShadow=true; scene.add(pad);
   const curb=new THREE.Mesh(new THREE.TorusGeometry(GL_BASE.r,.2,8,64),std(0xa9c3d6,{roughness:.9})); curb.rotation.x=Math.PI/2; curb.scale.z=.6; curb.position.set(GL_BASE.x,.05,GL_BASE.z); scene.add(curb);
@@ -173,8 +178,8 @@ function glScore(){ if (MAPK!=='glacier'||!W.gl) return {alive:0,pts:0,avg:0}; c
 function glHUD(){
   if (MAPK!=='glacier' || !W.gl) return;
   const alive=glAlive().length, avg=glAvg();
-  $('#iceTxt').textContent=`${alive}/6 · ${Math.round(avg)}%`+(W.t<W.gl.warmUntil?' 🔥':'');
-  $('#iceBar').style.width=avg+'%';
+  setTxt($('#iceTxt'),`${alive}/6 · ${Math.round(avg)}%`+(W.t<W.gl.warmUntil?' 🔥':''));
+  setWid($('#iceBar'),avg);
 }
 /* 매연 해골: 회색빛으로 칠해요 */
 function glTintMob(c){ if (MAPK==='glacier') c.mats.forEach(m=>{ if (m.color) m.color.multiply(new THREE.Color(0x9a9aa6)); }); }

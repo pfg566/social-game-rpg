@@ -709,7 +709,7 @@ function dfRamModel(){
   const M=vlMats(), X=gfMats(), g=new THREE.Group(), put=vlPutter(g), B=vlBox, fr=new THREE.Group(); g.add(fr); const pf=vlPutter(fr);
   for (const s of [-1,1]){ pf(B(.2,.2,4,1),M.wood,s*.95,.62,2.3); pf(B(.16,1.9,.16,.8),M.wood,s*.95,1.5,.6); pf(B(.16,1.9,.16,.8),M.wood,s*.95,1.5,4.0); pf(B(.14,.14,3.6,.8),M.wood,s*.95,2.4,2.3); }
   for (const z of [.6,4.0]) pf(B(2.1,.16,.16,.8),M.wood,0,2.4,z); for (const z of [.6,2.3,4.0]) pf(B(2.0,.16,.16,.8),M.wood,0,.64,z);
-  const hide=new THREE.MeshStandardMaterial({map:dfTentTex(),roughness:.95,side:THREE.DoubleSide});
+  const hide=new THREE.MeshStandardMaterial({map:dfTentTex(),roughness:.95,side:THREE.DoubleSide}); hide.userData={ownRamMat:true};
   for (const s of [-1,1]) pf(B(1.35,.07,4.2,1.6),hide,s*.58,2.78,2.3,0,0,-s*.62);
   vlMerge(fr);
   const wheels=[]; for (const s of [-1,1]) for (const z of [.9,3.7]){ const w=new THREE.Group(); w.position.set(s*1.12,.5,z); g.add(w); const pw=vlPutter(w);
@@ -750,7 +750,7 @@ function dfReset(){
   DF.beams.forEach(z=>{ scene.remove(z.mesh); z.mesh.geometry.dispose(); z.mesh.material.dispose(); }); DF.beams=[]; }
 
 /* ---------- 매 프레임 (그림) ---------- */
-const DF_FR=new THREE.Frustum(), DF_PM=new THREE.Matrix4(), DF_DB=new THREE.Vector2();
+const DF_FR=new THREE.Frustum(), DF_PM=new THREE.Matrix4(), DF_DB=new THREE.Vector2(), _dfSunD=new THREE.Vector3();
 function updateDefenseLook(real,dt){
   if (MAPK!=='defense' || !DF.built) return;
   const play=W.state==='play';
@@ -759,7 +759,7 @@ function updateDefenseLook(real,dt){
   camera.updateMatrixWorld(); DF_FR.setFromProjectionMatrix(DF_PM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   for (const k in DF.secs){ const S=DF.secs[k], v=DF_FR.intersectsBox(S.box); S.ims.forEach(m=>{ if (!m.userData.natc) m.visible=v; }); }
   NAT_U.uTime.value=real; NAT_U.uCam.value.copy(camera.position); NAT_U.uPlr.value.set(P.x,1.1,P.z);
-  const fc=scene.fog.color, sunD=new THREE.Vector3().copy(sun.position).sub(sun.target.position).normalize();
+  const fc=scene.fog.color, sunD=_dfSunD.copy(sun.position).sub(sun.target.position).normalize();
   if (DF.skyU){ DF.skyU.uTime.value=real; DF.skyU.uFog.value.copy(fc); DF.sky.position.copy(camera.position); DF.skyU.uSun.value.copy(sunD); }
   if (DF.WU){ const U=DF.WU; U.uTime.value=real*.45; U.uFog.value.copy(fc); U.uFogN.value=scene.fog.near; U.uFogF.value=scene.fog.far; U.uTop.value.copy(DF.skyU.uTop.value); U.uHor.value.copy(DF.skyU.uHor.value); U.uSun.value.copy(sunD); }
   if (DF.U){ const U=DF.U; U.uPlayer.value.set(P.x,0,P.z); U.uCenter.value.set(P.x,P.z-4); U.uFog.value.copy(fc); U.uFogN.value=scene.fog.near; U.uFogF.value=scene.fog.far; U.uSun.value.copy(sunD); }

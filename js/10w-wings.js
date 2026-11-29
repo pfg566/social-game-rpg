@@ -135,7 +135,7 @@ function makeWings(type){
     const pv=new THREE.Group(); holder.add(pv); pivots.push(pv);
     const mesh=new THREE.Mesh(A.geo,A.mat); mesh.userData.noFlash=true; mesh.castShadow=true; mesh.frustumCulled=false; pv.add(mesh);
     if (T.flame||T.sparkle){ const sp=[]; for (let i=0;i<(T.flame?9:6);i++){ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:wingGlowTex(),color:T.flame?(i%2?0xffb03a:0xff5a1f):0xbff4ff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
-      s.userData.ph=Math.random(); s.userData.t=.5+Math.random()*.5; pv.add(s); sp.push(s); } pv.userData.sp=sp; }
+      s.userData.ph=Math.random(); s.userData.t=.5+Math.random()*.5; s.userData.ownMat=true; pv.add(s); sp.push(s); } pv.userData.sp=sp; }
   });
   root.scale.setScalar(T.scale);
   const st={t0:performance.now()/1000+Math.random()*3,last:0,lp:new THREE.Vector3(),v:0,ph:0};
@@ -146,13 +146,13 @@ function makeWings(type){
     const run=Math.min(1,st.v/3), hz=T.hz+(T.runHz-T.hz)*run, amp=T.amp+(T.runAmp-T.amp)*run;
     st.ph+=dt*hz*Math.PI*2; const f=Math.sin(st.ph);
     pivots.forEach(pv=>{ pv.rotation.set(.12+.06*f, .42-.22*run+.06*f, .1+amp*f);
-      (pv.userData.sp||[]).forEach((s,i)=>{ const d=s.userData; d.ph=(d.ph+dt*(T.flame?1.1:.5)*d.t)%1; const k=(i+.5)/pv.userData.sp.length, p=arm.getPoint(.35+.6*k);
+      (pv.userData.sp||[]).forEach((s,i)=>{ const d=s.userData; d.ph=(d.ph+dt*(T.flame?1.1:.5)*d.t)%1; const k=(i+.5)/pv.userData.sp.length, p=arm.getPoint(.35+.6*k,_wingPt);
         if (T.flame){ s.position.set(p.x+.25*k,p.y-.5-.2*k+d.ph*.5,p.z-.05); const a=Math.sin(d.ph*Math.PI); s.material.opacity=.85*a; s.scale.setScalar(.12+.12*a); }
         else { s.position.set(p.x+.1*k,p.y-.35*k-.1,p.z-.06); const a=Math.max(0,Math.sin(d.ph*Math.PI*2)); s.material.opacity=a; s.scale.setScalar(.06+.08*a); } }); });
   };
   return root;
 }
-const WV=new THREE.Vector3();
+const WV=new THREE.Vector3(), _wingPt=new THREE.Vector3();
 /* 캐릭터 등(가슴 뼈)에 붙이기: 잠깐 기본 자세로 맞춘 뒤 붙여서 어느 캐릭터든 같은 자리에 와요 */
 function attachWings(ch,type){
   const root=ch.root, chest=root.getObjectByName('chest')||root.getObjectByName('spine'); if (!chest||!WING_TYPES[type]) return null;

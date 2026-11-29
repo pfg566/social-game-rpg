@@ -10,8 +10,9 @@ const LV_COIN=5, LV_COIN_MAX=50, LV_SPD=6;   // LV_SPD: 이동 빠르기 (전에
 const LV_PAL=['#e5484d','#3b82f6','#22a35a','#e8a400','#8b5cf6','#ec4899'];
 const LV_KIND={mc:'4지선다',ox:'O/X',sa:'단답형',light:'신호등',debate:'찬반',line:'수직선',group:'모둠 나누기'};
 const LIVE={cid:'',metaRef:null,meta:null,joining:false,on:false,root:null,zoneG:null,zones:[],q:null,qid:'',ph:'',
-  av:{},live:{},liveRef:null,names:{},posT:0,posLast:'',nameT:0,hbT:0,
+  av:{},live:{},liveRef:null,pRef:null,connRef:null,names:{},posT:0,posLast:'',hbT:0,
   holdZ:-2,holdT:0,sent:null,sentQ:'',paid:{},earn:0,lc:0,lk:0,flushT:0,flushing:false,mark:null,pickT:0,spot:null,toastT:0,lineV:-1};
+const _lvCam=new THREE.Vector3();
 
 function buildLive(){
   const root=new THREE.Group(); LIVE.root=root; scene.add(root);
@@ -76,8 +77,8 @@ function liveJoin(){
 }
 function liveReset(){
   document.body.classList.remove('livemode'); ['#lvHud','#lvQ','#lvFreeze','#lvPick'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; });
-  if (MAPK!=='live'){ LIVE.on=false; return; }
-  LIVE.on=true; Object.assign(LIVE,{q:null,qid:'',ph:'',holdZ:-2,holdT:0,sent:null,sentQ:'',posLast:'',nameT:0,hbAt:performance.now()+25000,pickT:0,lineV:-1});
+  if (MAPK!=='live'){ lvEndUI(); LIVE.on=false; return; }
+  LIVE.on=true; Object.assign(LIVE,{q:null,qid:'',ph:'',holdZ:-2,holdT:0,sent:null,sentQ:'',posLast:'',hbAt:performance.now()+25000,pickT:0,lineV:-1});
   const k=LIVE.meta&&+LIVE.meta.t0||0;
   if (LIVE.lk!==k){ LIVE.lk=k; LIVE.paid={}; LIVE.earn=0; LIVE.lc=PROFILE&&+PROFILE.lk===k?Math.min(LV_COIN_MAX,PROFILE.lc|0):0; }
   lvRemoveAvatars(); lvClearZones(); lvListenLive();
@@ -87,13 +88,15 @@ function liveReset(){
 }
 function lvWriteMe(){ const u=myUid(); if (!u||!LIVE.cid) return;
   fbDb.ref(`live/${LIVE.cid}/p/${u}`).set({n:myName().slice(0,12),num:STUDENT?+STUDENT.num:0,job:JOB,look:equippedLook(JOB),t:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{}); }
+function lvBeat(){ const u=myUid(); if (!u||!LIVE.cid) return;
+  if (!LIVE.names[u]){ lvWriteMe(); return; }
+  fbDb.ref(`live/${LIVE.cid}/p/${u}/t`).set(firebase.database.ServerValue.TIMESTAMP).catch(()=>{}); }
 function liveLeave(){   // 나가기: 결과 화면 없이 로비로
-  lvFlush(true); const u=myUid();
-  if (u&&LIVE.cid){ fbDb.ref(`live/${LIVE.cid}/pos/${u}`).remove().catch(()=>{}); fbDb.ref(`live/${LIVE.cid}/p/${u}`).remove().catch(()=>{}); }
+  lvFlush(true);
   lvEndUI(); LIVE.on=false; W.state='end'; W.paused=true;
   try{ $('#homeBtn').click(); }catch(e){}
 }
-function lvEndUI(){ lvUnlisten(); lvRemoveAvatars(); lvClearZones(); if (LIVE.mark) LIVE.mark.visible=false; if (LIVE.spot) LIVE.spot.visible=false;
+function lvEndUI(){ LIVE.on=false; lvUnlisten(); lvRemoveAvatars(); lvClearZones(); if (LIVE.mark) LIVE.mark.visible=false; if (LIVE.spot) LIVE.spot.visible=false;
   document.body.classList.remove('livemode'); ['#lvHud','#lvQ','#lvFreeze','#lvPick'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; }); }
 
 /* ---------- 질문 · 답 구역 ---------- */
@@ -277,12 +280,33 @@ function lvAvatar(u){
 }
 function lvRemoveAvatars(){ for (const u in LIVE.av){ const A=LIVE.av[u]; scene.remove(A.g); charDispose(A.ch.root,A.ch.mixer,A.g); } LIVE.av={}; }
 function lvListenLive(){
-  lvUnlisten(); const c=LIVE.cid, me=myUid(); const r=fbDb.ref(`live/${c}/pos`);
+  lvUnlisten(); const c=LIVE.cid, me=myUid(); if (!c||!fbDb) return;
+  const r=fbDb.ref(`live/${c}/pos`);
   const cb=s=>{ if (s.key===me) return; const a=String(s.val()||'').split(','); if (a.length<3) return; LIVE.live[s.key]=netPush(LIVE.live[s.key],+a[0]/10,+a[1]/10,{f:+a[2]/100}); };
-  const rm=s=>{ delete LIVE.live[s.key]; const A=LIVE.av[s.key]; if (A){ scene.remove(A.g); A.ch.mixer.stopAllAction(); delete LIVE.av[s.key]; } };
+  const rm=s=>{ delete LIVE.live[s.key]; const A=LIVE.av[s.key]; if (A){ scene.remove(A.g); charDispose(A.ch.root,A.ch.mixer,A.g); delete LIVE.av[s.key]; } };
   r.on('child_added',cb,()=>{}); r.on('child_changed',cb,()=>{}); r.on('child_removed',rm,()=>{}); LIVE.liveRef=[r,cb,rm];
+  const pr=fbDb.ref(`live/${c}/p`);
+  const updN=()=>setTxt($('#lvCount'),`👥 ${Object.keys(LIVE.names).length}명`);
+  const pAdd=s=>{ const v=s.val(); if (v){ LIVE.names[s.key]=v; updN(); } };
+  const pRm=s=>{ delete LIVE.names[s.key]; updN(); };
+  pr.on('child_added',pAdd,()=>{}); pr.on('child_removed',pRm,()=>{}); LIVE.pRef=[pr,pAdd,pRm];
+  if (me){
+    const cr=fbDb.ref('.info/connected'), ccb=s=>{
+      if (s.val()===true&&LIVE.on&&LIVE.cid===c){
+        try{ fbDb.ref(`live/${c}/p/${me}`).onDisconnect().remove(); fbDb.ref(`live/${c}/pos/${me}`).onDisconnect().remove(); }catch(e){}
+        lvWriteMe(); LIVE.posLast='';
+      } };
+    cr.on('value',ccb,()=>{}); LIVE.connRef=[cr,ccb,c,me];
+  }
 }
-function lvUnlisten(){ if (LIVE.liveRef){ const [r,cb,rm]=LIVE.liveRef; r.off('child_added',cb); r.off('child_changed',cb); r.off('child_removed',rm); LIVE.liveRef=null; } LIVE.live={}; }
+function lvUnlisten(){
+  if (LIVE.liveRef){ const [r,cb,rm]=LIVE.liveRef; r.off('child_added',cb); r.off('child_changed',cb); r.off('child_removed',rm); LIVE.liveRef=null; }
+  if (LIVE.pRef){ const [pr,pAdd,pRm]=LIVE.pRef; pr.off('child_added',pAdd); pr.off('child_removed',pRm); LIVE.pRef=null; }
+  if (LIVE.connRef){ const [cr,ccb,c,me]=LIVE.connRef; cr.off('value',ccb); LIVE.connRef=null;
+    try{ fbDb.ref(`live/${c}/p/${me}`).onDisconnect().cancel(); fbDb.ref(`live/${c}/pos/${me}`).onDisconnect().cancel();
+      fbDb.ref(`live/${c}/pos/${me}`).remove().catch(()=>{}); fbDb.ref(`live/${c}/p/${me}`).remove().catch(()=>{}); }catch(e){} }
+  LIVE.live={}; LIVE.names={};
+}
 function lvSendPos(dt){
   LIVE.posT-=dt; if (LIVE.posT>0) return; LIVE.posT=.2;
   const s=[Math.round(P.x*10),Math.round(P.z*10),Math.round(Math.atan2(P.fx,P.fz)*100)].join(','); if (s===LIVE.posLast) return; LIVE.posLast=s;
@@ -311,8 +335,7 @@ function liveFrame(dt,real,now){
     P.x=Math.max(-LV_HX,Math.min(LV_HX,P.x)); P.z=Math.max(-LV_HZ,Math.min(LV_HZ,P.z));
   }
   lvZoneTick(dt);
-  LIVE.nameT-=dt; if (LIVE.nameT<=0){ LIVE.nameT=4; fbDb.ref(`live/${LIVE.cid}/p`).once('value').then(s=>{ LIVE.names=s.val()||{}; const n=Object.keys(LIVE.names).length; $('#lvCount').textContent=`👥 ${n}명`; }).catch(()=>{}); }
-  if (performance.now()>(LIVE.hbAt||0)){ LIVE.hbAt=performance.now()+25000; lvWriteMe(); }   // 접속 표시 (실제 시계 기준 25초마다)
+  if (performance.now()>(LIVE.hbAt||0)){ LIVE.hbAt=performance.now()+25000; lvBeat(); }   // 접속 표시 (실제 시계 기준 25초마다 시각만 갱신)
   lvSendPos(dt); lvAvatarTick(dt); lvSpotTick();
   pg.position.set(P.x,0,P.z); stgMarkTickFor(LIVE,dt);
   { let dy=Math.atan2(P.fx,P.fz)-pg.rotation.y; dy=Math.atan2(Math.sin(dy),Math.cos(dy)); pg.rotation.y+=dy*Math.min(1,dt*14); }
@@ -320,7 +343,7 @@ function liveFrame(dt,real,now){
   for (const c of clouds){ c.position.x+=c.userData.v*dt; if (c.position.x>130) c.position.x=-130; }
   fx.update(dt); updateCombatFx(dt); updateDreamy(real); qualityTick(now);
   { const o=sun.userData.off||[22,38,14]; sun.position.set(P.x+o[0],o[1],P.z+o[2]); sun.target.position.set(P.x,0,P.z); sun.target.updateMatrixWorld(); }
-  const tgt=new THREE.Vector3(P.x*.35,21,P.z*.3+15.5); camera.position.lerp(tgt,W.snapCam?1:Math.min(1,dt*6)); W.snapCam=false; camera.lookAt(P.x*.35,0,P.z*.3-2.6);
+  _lvCam.set(P.x*.35,21,P.z*.3+15.5); camera.position.lerp(_lvCam,W.snapCam?1:Math.min(1,dt*6)); W.snapCam=false; camera.lookAt(P.x*.35,0,P.z*.3-2.6);
   renderFrame();
 }
 /* 내 머리 위 화살표 · 발밑 고리 (발판 서바이벌 것을 같이 써요) */
