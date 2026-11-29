@@ -83,6 +83,45 @@ function renderHistory(){
   box.innerHTML='<h2>이 기기의 최근 기록</h2><ol>'+h.slice(0,5).map(x=>`<li><span>${esc(x.when)} · ${esc(x.nick)} · ${x.win?'승리':'게임 오버'}</span><b>${x.score}점 · ${x.correct}/${x.asked}</b></li>`).join('')+'</ol>';
 }
 renderHistory();
+const PB_KEY='gsd-pb-v1', RANK_SOLO=['zones','general','island','glacier','defense','runner','cafe'];
+function fmtSec(sec){ sec=Math.max(0,Math.floor(sec||0)); return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`; }
+function calcRank(win,rateP,timeSec,asked){
+  const fourW=(MODE==='hero'||LEVEL==='hard') && !['runner','cafe'].includes(MAPK) && !PEACE_RUN;
+  const sLimit=fourW?270:210, aLimit=fourW?300:240;
+  if (win){
+    if (asked>0 && rateP>=85 && timeSec<=sLimit) return {g:'S',title:'S 랭크 · 완벽한 클리어!',hint:`정답률 ${rateP}% · ${fmtSec(timeSec)} 클리어`};
+    if (asked>0 && (rateP>=70 || (rateP>=60 && timeSec<=aLimit))) return {g:'A',title:'A 랭크 · 아주 잘했어요!',hint:`S 랭크 목표: 정답률 85% 이상 + ${fmtSec(sLimit)} 이내`};
+    return {g:'B',title:'B 랭크 · 클리어 성공!',hint:`A 랭크 목표: 정답률 70% 이상`};
+  }
+  if (asked>=5 && rateP>=75) return {g:'B',title:'B 랭크 · 실력은 충분해요!',hint:'조금만 더 버티면 클리어할 수 있어요'};
+  return {g:'C',title:'C 랭크 · 다시 도전!',hint:'틀린 문제를 복습하고 다음 판에 도전해 보세요'};
+}
+function renderRankPB({win,rateP,timeSec,asked,score,gm,unitId}){
+  const box=$('#sRank'); if (!box) return;
+  if (PARTY.on || !RANK_SOLO.includes(MAPK)){ box.hidden=true; return; }
+  const rk=calcRank(win,rateP,timeSec,asked);
+  const streak=MAPK==='runner'?(RUN.maxCombo||0):MAPK==='cafe'?(CAFE.maxCombo||0):Math.max(W.qsMax||0,W.streak||0);
+  const who=(AUTHMODE==='student'&&STUDENT)?`${STUDENT.cid}:${STUDENT.num}`:'local';
+  const key=`${who}|${unitId||'def'}|${gm}`;
+  let all={}; try{ all=JSON.parse(localStorage.getItem(PB_KEY)||'{}')||{}; }catch(e){}
+  const prev=all[key]||{};
+  const newScore=score>0 && score>(prev.score||0);
+  const newTime=!!win && timeSec>0 && (!prev.time || timeSec<prev.time);
+  const newStreak=streak>0 && streak>(prev.streak||0);
+  const best={
+    score:Math.max(prev.score||0,score||0),
+    time:win&&timeSec>0?(prev.time?Math.min(prev.time,timeSec):timeSec):(prev.time||0),
+    streak:Math.max(prev.streak||0,streak||0)
+  };
+  all[key]=best;
+  try{ localStorage.setItem(PB_KEY,JSON.stringify(all)); }catch(e){}
+  const chips=[];
+  if (best.score>0) chips.push(`<span class="rk-chip${newScore?' new':''}">🏆 최고 점수 ${best.score.toLocaleString('ko-KR')}${newScore?' <em>NEW!</em>':''}</span>`);
+  if (best.time>0) chips.push(`<span class="rk-chip${newTime?' new':''}">⚡ 최단 클리어 ${fmtSec(best.time)}${newTime?' <em>NEW!</em>':''}</span>`);
+  if (best.streak>0) chips.push(`<span class="rk-chip${newStreak?' new':''}">🔥 최대 ${best.streak}연속${newStreak?' <em>NEW!</em>':''}</span>`);
+  box.innerHTML=`<div class="rk-badge r${rk.g}">${rk.g}</div><div class="rk-body"><div class="rk-top"><b>${esc(rk.title)}</b><small>${esc(rk.hint)}</small></div>${chips.length?`<div class="rk-pb">${chips.join('')}</div>`:''}</div>`;
+  box.hidden=false;
+}
 function endGame(win){
   if (MAPK==='village'){ villageLeave(); return; }   // 마을에는 결과 화면 · 기록이 없어요
   if (typeof reviewChance==='function' && reviewChance(win)) return;   // 복습 찬스(틀린 문제 다시 풀기)가 끝나면 다시 여기로 와요
@@ -124,6 +163,7 @@ function endGame(win){
   const cfp=MAPK==='cafe'?CAFE.tips:0;
   const modePts=Math.round((spd+W.kills*2+dlv*30+itips+stars*30+gls.pts+(rnb?rnb.pts:0)+cfp+(win?300:0)+wc*50+(PARTY.on?PARTY.bonus:0))*lvMul);
   const gm=gameModeId(), prevBest=PROFILE&&PROFILE.mb&&+PROFILE.mb[gm]||0;
+  renderRankPB({win,rateP,timeSec:s,asked:W.asked,score,gm,unitId:playUnit});
   $('#sScoreNote').textContent=`서로 다른 문제 ${uniqN}개 맞힘 ×100 · 다시 맞힘 ${fixedN}개 ×50 · 정답률 ${rateP}% 보너스 +${Math.round(accK*100)}%(${offAcc}점) · 같은 문제는 한 번만 세요`;
   const mparts=[]; if (spd) mparts.push(`빠른 정답 +${spd}`); if (W.kills) mparts.push(`처치 ${W.kills}×2`);
   if (MAPK==='island'){ mparts.push(`배달 ${dlv}×30`); if (W.isl&&W.isl.expN) mparts.push(`⚡ 빠른 배송 ${W.isl.expN}×20`); if (W.isl&&W.isl.tourN) mparts.push(`🧳 관광객 안내 ${W.isl.tourN}×40`); } if (MAPK==='cafe') mparts.push(`팁 ${cfp}`); if (stars) mparts.push(`별 ${stars}×30`); if (rnb) mparts.push(`최고 ${rnb.m}연속×20 + 코인 ${rnb.c}×2`);
