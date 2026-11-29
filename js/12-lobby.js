@@ -82,10 +82,8 @@ function lobbyTick(real,dt){
   });
   // 캐릭터가 직업 고르기 막대 바로 위 가운데(휴대폰은 위쪽 빈칸)에 오도록 카메라를 옮겨요
   const W0=innerWidth, H0=innerHeight, tn=Math.tan(camera.fov*Math.PI/360);
-  let cx, cy, h;
-  if (W0<760){ const r=$('#lobbyStage').getBoundingClientRect(); cx=r.left+r.width/2; cy=r.top+r.height/2; h=Math.max(120,r.height); }
-  else { const jb=document.querySelector('.jobbar').getBoundingClientRect(); const top=60, bot=jb.top-6; cx=jb.left+jb.width/2; cy=(top+bot)/2; h=Math.max(160,bot-top); }
-  const dd=Math.max(5,Math.min(18,2.5*H0/(h*tn))), k=2*dd*tn/H0, ox=(cx-W0/2)*k, oy=(H0/2-cy)*k;
+  const rc=lobbyRect('lobby',W0,H0);
+  const dd=Math.max(5,Math.min(18,2.5*H0/(rc.h*tn))), k=2*dd*tn/H0, ox=(rc.cx-W0/2)*k, oy=(H0/2-rc.cy)*k;
   camera.position.set(LX-ox,1.75-oy+.9,LZ+dd); camera.lookAt(LX-ox,1.75-oy,LZ);
   return true;
 }
@@ -98,8 +96,8 @@ function loginTick(real,dt){
   if (LOBBY.chars.lumi) LOBBY.chars.lumi.root.visible=false;   // 로그인 화면은 원래 세 직업만
   LOBBY.last=null;
   const W0=innerWidth, H0=innerHeight, tn=Math.tan(camera.fov*Math.PI/360), wide=W0>=900;
-  const panel=document.querySelector('#title .panel'), pr=panel?panel.getBoundingClientRect():null;
-  const free=wide&&pr?pr.left:W0, cx=free/2, cy=H0*(wide?.6:.42);
+  const rc=lobbyRect('login',W0,H0);
+  const cx=rc.cx, cy=rc.cy;
   if (LOBBY.light) LOBBY.light.intensity=.2;
   const dd=wide?11.5:13, a=reduceMotion()?0:Math.sin(real*.11)*.32;
   const rx=Math.cos(a), rz=-Math.sin(a), k=2*dd*tn/H0, ox=(cx-W0/2)*k, oy=(H0/2-cy)*k;
@@ -107,8 +105,26 @@ function loginTick(real,dt){
   camera.position.set(lx+Math.sin(a)*dd, ly+2.6, lz+Math.cos(a)*dd); camera.lookAt(lx,ly,lz);
   return true;
 }
+const LOBBY_RC={key:'',cx:0,cy:0,h:200,dirty:true};
+function lobbyRect(mode,W0,H0){
+  const key=mode+'|'+W0+'x'+H0;
+  if (!LOBBY_RC.dirty&&LOBBY_RC.key===key) return LOBBY_RC;
+  LOBBY_RC.key=key; LOBBY_RC.dirty=false;
+  if (mode==='lobby'){
+    if (W0<760){ const el=$('#lobbyStage'), r=el?el.getBoundingClientRect():{left:0,top:0,width:W0,height:H0*.5}; LOBBY_RC.cx=r.left+r.width/2; LOBBY_RC.cy=r.top+r.height/2; LOBBY_RC.h=Math.max(120,r.height); }
+    else { const jb=document.querySelector('.jobbar'), r=jb?jb.getBoundingClientRect():{left:0,top:H0-120,width:W0}; const top=60, bot=r.top-6; LOBBY_RC.cx=r.left+r.width/2; LOBBY_RC.cy=(top+bot)/2; LOBBY_RC.h=Math.max(160,bot-top); }
+  } else {
+    const wide=W0>=900, panel=document.querySelector('#title .panel'), pr=panel?panel.getBoundingClientRect():null;
+    const free=wide&&pr&&pr.width>0?pr.left:W0; LOBBY_RC.cx=free/2; LOBBY_RC.cy=H0*(wide?.6:.42);
+  }
+  return LOBBY_RC;
+}
+addEventListener('resize',()=>{ LOBBY_RC.dirty=true; });
 /* 화면을 좌우로 끌면 캐릭터를 돌려 볼 수 있어요 */
-const reduceMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const _rmMql=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
+let _rmVal=_rmMql?_rmMql.matches:false;
+if (_rmMql&&_rmMql.addEventListener) _rmMql.addEventListener('change',e=>{ _rmVal=e.matches; });
+const reduceMotion=()=>_rmVal;
 LOBBY.rot=0; LOBBY.drag=null;
 $('#title').addEventListener('pointerdown',e=>{ if (e.target!==$('#title') || !LOBBY.g || !LOBBY.g.visible) return; LOBBY.drag={x:e.clientX,r:LOBBY.rot}; });
 addEventListener('pointermove',e=>{ if (LOBBY.drag) LOBBY.rot=LOBBY.drag.r+(e.clientX-LOBBY.drag.x)*.01; });

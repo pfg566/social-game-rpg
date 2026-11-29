@@ -7,7 +7,7 @@ function kickWatch(){
   const cid=fbDb&&AUTHMODE==='student'&&STUDENT?String(STUDENT.cid):'';
   if (cid===KICK.cid) return;
   KICK.refs.forEach(r=>r.off()); KICK.refs=[]; KICK.cid=cid; if (!cid) return;
-  KICK.since=stgNow();   // 이 시각 뒤에 누른 '내보내기'만 따라요 (예전에 누른 것 때문에 다시 쫓겨나지 않게)
+  KICK.since=Date.now()+(typeof SOFF==='number'&&SOFF?SOFF:(typeof STG!=='undefined'&&STG.off)||0);   // 서버 시각 기준으로 잡아 기기 시계 오차로 로그인 직후 강퇴되지 않게 해요
   ['all',cid].forEach(k=>{ const r=fbDb.ref(`kick/${k}`); r.on('value',s=>kickCheck(s.val()),()=>{}); KICK.refs.push(r); });
 }
 function kickCheck(v){
@@ -18,7 +18,14 @@ function kickCheck(v){
 }
 async function kickOut(){
   KICK.busy=true;
-  try{ const u=myUid(); if (typeof LIVE!=='undefined'&&LIVE.on&&LIVE.cid&&u){ fbDb.ref(`live/${LIVE.cid}/pos/${u}`).remove().catch(()=>{}); fbDb.ref(`live/${LIVE.cid}/p/${u}`).remove().catch(()=>{}); } }catch(e){}
+  try{ if (typeof onlineOff==='function') onlineOff(); }catch(e){}
+  try{ const u=myUid(); if (u&&fbDb){
+    if (typeof LIVE!=='undefined'&&LIVE.on&&LIVE.cid){ fbDb.ref(`live/${LIVE.cid}/pos/${u}`).remove().catch(()=>{}); fbDb.ref(`live/${LIVE.cid}/p/${u}`).remove().catch(()=>{}); }
+    if (typeof TWC!=='undefined'&&TWC.on&&TWC.cid){ fbDb.ref(`tw/${TWC.cid}/pl/${u}`).remove().catch(()=>{}); }
+    if (typeof RAID!=='undefined'&&RAID.on&&RAID.cid){ fbDb.ref(`raid/${RAID.cid}/pl/${u}`).remove().catch(()=>{}); }
+    if (typeof STG!=='undefined'&&STG.on&&STG.cid){ fbDb.ref(`stage/${STG.cid}/pos/${u}`).remove().catch(()=>{}); }
+  } }catch(e){}
+  try{ if (typeof partyCleanup==='function') partyCleanup(); }catch(e){}
   try{ sessionStorage.setItem('gsd-kicked','1'); }catch(e){}
   try{ await withTimeout(fbAuth.signOut(),4000); }catch(e){}
   location.reload();

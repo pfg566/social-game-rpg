@@ -284,19 +284,27 @@ function cfCarryPose(dt,moving){
 }
 
 /* ---------- 판 진행 ---------- */
+function cfDisposeCust(C){
+  if (!C) return;
+  if (C.c){ CAFE.dyn.remove(C.c.root); if (typeof charDispose==='function') charDispose(C.c.root,C.c.mixer); else if (C.c.mixer) C.c.mixer.stopAllAction(); }
+  if (C.c2){ CAFE.dyn.remove(C.c2.root); if (typeof charDispose==='function') charDispose(C.c2.root,C.c2.mixer); else if (C.c2.mixer) C.c2.mixer.stopAllAction(); }
+  if (C.el) C.el.remove();
+}
 function cafeReset(){
+  CAFE.runId=(CAFE.runId|0)+1;
   Object.values(PCH).forEach(c=>cfHands(c,false));
-  document.body.classList.remove('cafe'); ['#cfHud','#cfQ','#cfRes','#cfHelp'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; });
+  document.body.classList.remove('cafe'); ['#cfHud','#cfQ','#cfRes','#cfHelp','#cfOven'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; });
   if (MAPK!=='cafe' || !CAFE.dyn){ return; }
-  cfClearPanels(); for (const C of CAFE.cust){ CAFE.dyn.remove(C.c.root); if (C.c2) CAFE.dyn.remove(C.c2.root); C.el&&C.el.remove(); } CAFE.cust=[]; $('#cfBubs').innerHTML='';
+  cfClearPanels(); for (const C of CAFE.cust) cfDisposeCust(C); CAFE.cust=[]; $('#cfBubs').innerHTML='';
   const lv=CF_LV[MODE==='hero'?'hero':LEVEL]||CF_LV.normal;
   Object.assign(CAFE,{lv,n:lv.n,spawned:0,nextSpawn:1.2,step:'',pick:{mc:null,ox:null},stand:null,standT:0,bake:0,tips:0,served:0,perfect:0,lost:0,combo:0,maxCombo:0,scores:[],res:null,help:W.t+12,
     bakeQ:null,tasteT:0,happy:0,happyDone:false,confT:0,vipN:0,lastVip:-9,pairN:0,bakePerf:0,confident:0,fixedBack:0,wrongBy:new Map()});
   cfCarry(null); cfLoadClass();
   { const ob=$('#cfOven'); if (ob&&!ob._bound){ ob._bound=1; ob.addEventListener('click',()=>cfBakeHit()); } }   // 게이지를 눌러도 꺼내져요
   P.x=-1; P.z=-1.8; P.fx=0; P.fz=-1; W.nextWaveAt=-1; W.nextQuiz=1e9; W.snapCam=true; CAFE.doorA=0; if (CAFE.door) CAFE.door.rotation.y=0;
-  document.body.classList.add('cafe'); $('#cfHud').hidden=false;
-  setTimeout(()=>{ if (MAPK==='cafe'&&W.state==='play') showBanner('달콤 카페 영업 시작!'); },300);
+  document.body.classList.add('cafe'); $('#cfHud').hidden=false; $('#cfHelp').hidden=false;
+  const rid=CAFE.runId;
+  setTimeout(()=>{ if (CAFE.runId===rid&&MAPK==='cafe'&&W.state==='play') showBanner('달콤 카페 영업 시작!'); },300);
 }
 function cfStars(){ if (!CAFE.scores.length) return 3; return Math.round(CAFE.scores.reduce((a,b)=>a+b,0)/CAFE.scores.length*2)/2; }
 function cfAt(x,z,r){ return Math.hypot(P.x-x,P.z-z)<(r||1.15); }
@@ -437,7 +445,7 @@ function cfUpdate(dt){
       C.c2.root.position.set(C.x2,Math.abs(Math.sin(W.t*9+1.3))*(walk2?.12:0),C.z2); C.c2.root.rotation.y=C.ry2;
       C.c2.anim.setBase(walk2?'crun':'cidle',walk2?.8:1); C.c2.mixer.update(dt); }
   }
-  CAFE.cust=CAFE.cust.filter(C=>{ if (C.leaving&&C.path.length===1&&Math.hypot(C.x-C.path[0][0],C.z-C.path[0][1])<.3){ CAFE.dyn.remove(C.c.root); C.c.mixer.stopAllAction(); if (C.c2){ CAFE.dyn.remove(C.c2.root); C.c2.mixer.stopAllAction(); } return false; } return true; });
+  CAFE.cust=CAFE.cust.filter(C=>{ if (C.leaving&&C.path.length===1&&Math.hypot(C.x-C.path[0][0],C.z-C.path[0][1])<.3){ cfDisposeCust(C); return false; } return true; });
   // 🎉 해피 아워: 손님의 40%쯤 지나면 한 번, 40초 동안 팁 1.5배 (손님 오는 속도는 그대로)
   if (!CAFE.happyDone&&CAFE.n>=6&&CAFE.served+CAFE.lost>=Math.round(CAFE.n*.4)){ CAFE.happyDone=true; CAFE.happy=W.t+40; showBanner('🎉 해피 아워! 40초 동안 팁 1.5배'); try{ SFX.wave(); }catch(e){} }
   if (cfHappy()&&(CAFE.confT=(CAFE.confT||0)-dt)<=0){ CAFE.confT=.7; const pt=[[-3,-3],[1,-2],[5,-6],[-6,-1],[9.6,-2.4],[-1,-6.5]][(Math.random()*6)|0];
@@ -451,31 +459,37 @@ function cfUpdate(dt){
     CAFE.ovenGlow.material.emissiveIntensity=CAFE.bake>0?1.55+.45*Math.sin(W.t*12):.8+.3*f;
     if (CAFE.ovenHalo){ CAFE.ovenHalo.material.opacity=CAFE.bake>0?.85:.34+.12*f; CAFE.ovenHalo.scale.setScalar(CAFE.bake>0?3.4:2.6); } }
   // 끝
-  if (CAFE.spawned>=CAFE.n && !CAFE.cust.length && W.state==='play'){ CAFE.done=true; setTimeout(()=>{ if (MAPK==='cafe'&&W.state==='play') endGame(true); },700); CAFE.spawned=1e9; }
+  if (CAFE.spawned>=CAFE.n && !CAFE.cust.length && W.state==='play'){ CAFE.done=true; const rid=CAFE.runId; setTimeout(()=>{ if (CAFE.runId===rid&&MAPK==='cafe'&&W.state==='play') endGame(true); },700); CAFE.spawned=1e9; }
 }
 function flashCf(t,kind){ const e=$('#cfToast'); e.textContent=t; e.className='cf-toast'+(kind?' '+kind:''); void e.offsetWidth; e.classList.add('show'); }
-const _cfV=new THREE.Vector3();
+const _cfV=new THREE.Vector3(), _cfCam=new THREE.Vector3();
 function cfBubbles(){
-  const r=renderer.domElement.getBoundingClientRect(), front=cfFront();
+  const r=typeof getCanvasRect==='function'?getCanvasRect():renderer.domElement.getBoundingClientRect(), front=cfFront();
   for (const C of CAFE.cust){ if (!C.el) continue;
     // 말풍선은 머리 오른쪽 옆에 (줄이 화면 위쪽으로 이어져서, 머리 위에 두면 뒷사람을 가려요)
     _cfV.set(C.x,1.75,C.z).project(camera); const x=r.left+(_cfV.x+1)/2*r.width, y=r.top+(1-_cfV.y)/2*r.height;
-    C.el.style.transform=`translate(${Math.round(Math.min(x+18,r.right-136))}px,${Math.round(y-12)}px)`;
+    const tx=Math.round(Math.min(x+18,r.right-136)), ty=Math.round(y-12);
+    if (C.el._tx!==tx||C.el._ty!==ty){ C.el._tx=tx; C.el._ty=ty; C.el.style.transform=`translate(${tx}px,${ty}px)`; }
     const k=Math.max(0,C.left/C.pat), col=k>.5?'#3fb26b':k>.25?'#f2a516':'#e5484d';
-    const what=CF_KIND[C.o.k].what||(C.o.mc&&C.o.ox?'케이크 + 토핑':C.o.mc?'케이크':'파르페');
     const html=C.leaving?`<b class="nm">${esc(C.name)}</b> `+(C.mood==='happy'?'<b class="hp">💖 맛있어요!</b>':C.mood==='ok'?'<b>🙂 고마워요</b>':'<b class="sd">😢</b>')
       :`<div class="t"><b class="nm">${C.back?'🔁 ':''}${C.vip?'👑 ':''}${esc(C.name)}${C.name2?' &amp; '+esc(C.name2):''}</b><em>${C===front?(C.orders.length>1?`🍰 ${C.oi+1}/${C.orders.length}`:'만드는 중'):'#'+C.no}</em></div><div class="bar"><i style="width:${Math.round(k*100)}%;background:${col}"></i></div>`;
     if (C.el._h!==html){ C.el._h=html; C.el.innerHTML=html; } C.el.classList.toggle('front',C===front&&!C.leaving); }
 }
+const _cfDom={};
 function cfHUD(){
+  if (!_cfDom.st){ _cfDom.st=$('#cfStars'); _cfDom.tp=$('#cfTips'); _cfDom.ct=$('#cfCount'); _cfDom.cb=$('#cfCombo'); _cfDom.ob=$('#cfOven');
+    _cfDom.gz=_cfDom.ob.querySelector('.cfo-g'); _cfDom.bz=_cfDom.ob.querySelector('.cfo-b'); _cfDom.nd=_cfDom.ob.querySelector('.cfo-n'); }
   const st=cfStars();
-  $('#cfStars').textContent=`★ ${st.toFixed(1)}`;
-  $('#cfTips').textContent=`팁 ${CAFE.tips.toLocaleString('ko-KR')}`;
-  $('#cfCount').textContent=`손님 ${Math.min(CAFE.served+CAFE.lost,CAFE.n)}/${CAFE.n}`;
-  $('#cfCombo').textContent=[cfHappy()?`🎉 해피 아워 ${Math.ceil(CAFE.happy-W.t)}초`:'',CAFE.combo>=2?`🔥 ${CAFE.combo}콤보`:''].filter(Boolean).join(' · ');
-  const ob=$('#cfOven'), baking=cfBaking(); if (ob.hidden===baking) ob.hidden=!baking;
-  if (baking){ const g=cfGold(), v=Math.min(1,CAFE.bake/CF_BAKE_T), mild=cfMild(), gz=ob.querySelector('.cfo-g'), bz=ob.querySelector('.cfo-b'), nd=ob.querySelector('.cfo-n');
-    if (gz){ gz.style.left=g[0]*100+'%'; gz.style.width=(g[1]-g[0])*100+'%'; bz.style.display=mild?'none':''; bz.style.left=g[1]*100+'%'; nd.style.left=v*100+'%'; }
+  setTxt(_cfDom.st,`★ ${st.toFixed(1)}`);
+  setTxt(_cfDom.tp,`팁 ${CAFE.tips.toLocaleString('ko-KR')}`);
+  setTxt(_cfDom.ct,`손님 ${Math.min(CAFE.served+CAFE.lost,CAFE.n)}/${CAFE.n}`);
+  setTxt(_cfDom.cb,[cfHappy()?`🎉 해피 아워 ${Math.ceil(CAFE.happy-W.t)}초`:'',CAFE.combo>=2?`🔥 ${CAFE.combo}콤보`:''].filter(Boolean).join(' · '));
+  const ob=_cfDom.ob, baking=cfBaking(); setHid(ob,!baking);
+  if (baking){ const g=cfGold(), v=Math.min(1,CAFE.bake/CF_BAKE_T), mild=cfMild(), gz=_cfDom.gz, bz=_cfDom.bz, nd=_cfDom.nd;
+    if (gz){ const gl=g[0]*100+'%', gw=(g[1]-g[0])*100+'%', bl=g[1]*100+'%', bd=mild?'none':'';
+      if (gz.style.left!==gl) gz.style.left=gl; if (gz.style.width!==gw) gz.style.width=gw;
+      if (bz.style.display!==bd) bz.style.display=bd; if (bz.style.left!==bl) bz.style.left=bl;
+      nd.style.left=(v*100).toFixed(1)+'%'; }
     ob.classList.toggle('hot',v>=g[0]&&v<=g[1]); }
 }
 function cafeFrame(dt,real,now){
@@ -496,7 +510,7 @@ function cafeFrame(dt,real,now){
   { const o=sun.userData.off||[22,38,14]; sun.position.set(P.x+o[0],o[1],P.z+o[2]); sun.target.position.set(P.x,0,P.z); sun.target.updateMatrixWorld(); }
   // 카메라: 화면이 16:9보다 좁으면(16:10 · 4:3) 조금 뒤로 물러나서 가게 양쪽 끝(오븐 · 손님 줄)이 잘리지 않게 해요
   const ak=Math.max(1,Math.min(1.45,1.72/(camera.aspect||1.78)));
-  const cx=.1+P.x*.06, cz=P.z*.06, tgt=new THREE.Vector3(cx,16*ak,-3+15.6*ak+cz); camera.position.lerp(tgt,W.snapCam?1:Math.min(1,dt*5)); W.snapCam=false; camera.lookAt(cx,0,-3.0+cz);
+  const cx=.1+P.x*.06, cz=P.z*.06; _cfCam.set(cx,16*ak,-3+15.6*ak+cz); camera.position.lerp(_cfCam,W.snapCam?1:Math.min(1,dt*5)); W.snapCam=false; camera.lookAt(cx,0,-3.0+cz);
   limitTick(); if (W.state!=='play'){ renderFrame(); return; }
   cfHUD(); cfArrowTick(); renderFrame(); cfBubbles();
 }

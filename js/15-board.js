@@ -2,7 +2,15 @@
    판이 끝날 때마다 내 기록을 board/{반}/{열기}/{번호}에 모아요. 점수는 가장 좋은 판, 나머지는 더해요.
    순위: 맞힌 문제가 많은 순서 → 같으면 빠른 정답 점수가 높은 순서(빨리 푼 학생) → 같으면 정답률 (선생님 시상식과 같아요) */
 function boardSort(a,b){ return ((b.c|0)-(a.c|0))||((b.sp|0)-(a.sp|0))||((b.rate|0)-(a.rate|0))||((b.s|0)-(a.s|0)); }
-function boardSid(){ try{ const g=activeGate(); return g&&g.sid?g.sid:''; }catch(e){ return ''; } }
+function boardSid(){
+  try{
+    const g=activeGate(); if (g&&g.sid) return g.sid;
+    // 보안 규칙(board)과 같게 게임 시간 종료 후 15분 유예 동안도 결과 기록 · 순위 확인 허용
+    const now=Date.now()+(typeof SOFF==='number'?SOFF:0), k=gateKey();
+    for (const key of [k,'all']){ if (!key) continue; const x=GATE&&GATE[key]; if (x&&x.sid&&+x.until+900000>now) return x.sid; }
+    return '';
+  }catch(e){ return ''; }
+}
 function boardRef(){ const sid=boardSid(); return (AUTHMODE==='student'&&STUDENT&&fbDb&&sid)?fbDb.ref(`board/${STUDENT.cid}/${sid}`):null; }
 async function boardWrite(r){
   const ref=boardRef(); if (!ref||!PROFILE) return;
@@ -25,7 +33,7 @@ async function boardWrite(r){
 /* ---------- 학생 화면: 🏆 이번 시간 순위 (로비 · 상점 · 결과 화면에서) ---------- */
 const BOARD={open:false,ref:null,cb:null,data:{},sid:''};
 function boardShowable(){ return AUTHMODE==='student' && !!STUDENT && !!boardSid() && W.state!=='play'; }
-function boardBtnUpdate(){ const b=$('#boardBtn'); if (!b) return; b.hidden=!boardShowable(); if (BOARD.open && !boardShowable() && W.state==='play') boardClose(); }
+function boardBtnUpdate(){ const b=$('#boardBtn'); if (!b) return; b.hidden=!boardShowable(); if (BOARD.open && !boardShowable()) boardClose(); }
 function boardOpen(){
   if (!boardShowable()) return;
   BOARD.open=true; $('#boardPop').hidden=false;

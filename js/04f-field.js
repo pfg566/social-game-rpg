@@ -690,10 +690,12 @@ function gfBrkHit(x,z,r){
     if (b.hp<=0){ b.alive=false; b.g.visible=false; const i=colliders.indexOf(b.col); if (i>=0) colliders.splice(i,1); b.back=W.t+45;
       fx.burst(b.x,.5,b.z,b.k==='hay'?0xf0d68a:0x7a5638,26,5); fx.burst(b.x,.4,b.z,0xffffff,8,4); SFX.hit(true); gfApple(b.x+rnd(-.4,.4),b.z+rnd(-.4,.4)); } }
   return hit; }
+let _gfAppG=null;
 function gfApple(x,z){ const X=gfMats(), g=new THREE.Group(); g.position.set(x,.3,z);
-  const a=new THREE.Mesh(new THREE.SphereGeometry(.2,12,10),X.apple); a.scale.y=.9; a.castShadow=true; g.add(a);
-  const st=new THREE.Mesh(new THREE.CylinderGeometry(.015,.02,.12,5),vlMats().wood); st.position.y=.2; g.add(st);
-  const lf=new THREE.Mesh(new THREE.SphereGeometry(.07,6,4),vlMats().leaf); lf.scale.set(1.4,.3,.7); lf.position.set(.07,.22,0); g.add(lf);
+  if (!_gfAppG) _gfAppG=[new THREE.SphereGeometry(.2,12,10),new THREE.CylinderGeometry(.015,.02,.12,5),new THREE.SphereGeometry(.07,6,4)];
+  const a=new THREE.Mesh(_gfAppG[0],X.apple); a.scale.y=.9; a.castShadow=true; g.add(a);
+  const st=new THREE.Mesh(_gfAppG[1],vlMats().wood); st.position.y=.2; g.add(st);
+  const lf=new THREE.Mesh(_gfAppG[2],vlMats().leaf); lf.scale.set(1.4,.3,.7); lf.position.set(.07,.22,0); g.add(lf);
   mapGroups.general.add(g); GF.apples.push({g,x,z,t:W.t}); }
 
 /* ---------- 보스: 오래된 묘지의 열린 무덤에서 깨어나요 ---------- */
@@ -747,14 +749,15 @@ function gfSmoke(R,T){
 /* 집 · 성당 · 풍차가 캐릭터를 가리면 그 부분만 점점이 비춰 보여요 (전투 카메라는 위에서 비스듬히 내려다봐서) */
 const GF_SEE={value:0};
 function gfSeeThrough(R){
-  const base=THREE.Material.prototype.onBeforeCompile;
   R.traverse(o=>{ if (!o.isMesh||o.isInstancedMesh) return; (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{
-    if (!m||!m.isMeshStandardMaterial||m.userData.gfSee||m.onBeforeCompile!==base) return; m.userData.gfSee=true;
-    m.onBeforeCompile=sh=>{ sh.uniforms.uPlr=NAT_U.uPlr; sh.uniforms.uSee=GF_SEE;
+    if (!m||!m.isMeshStandardMaterial||m.userData.gfSee) return; m.userData.gfSee=true;
+    const prev=m.onBeforeCompile, key0=m.customProgramCacheKey();
+    m.onBeforeCompile=function(sh,r){ if (prev) prev.call(this,sh,r);
+      sh.uniforms.uPlr=NAT_U.uPlr; sh.uniforms.uSee=GF_SEE;
       sh.fragmentShader='uniform vec3 uPlr; uniform float uSee;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>',
         '{ if (uSee>.5){ vec3 pv=-vViewPosition; vec3 pl=(viewMatrix*vec4(uPlr,1.)).xyz; float tt=clamp(dot(pv,pl)/max(dot(pl,pl),1e-4),0.,1.); float dd=length(pv-pl*tt);'+
         ' if (tt<.985){ float rr=.8+tt*1.9; float k=smoothstep(rr*.5,rr,dd); float di=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if (k<di) discard; } } }\n#include <clipping_planes_fragment>'); };
-    m.customProgramCacheKey=()=>'gfsee'; m.needsUpdate=true; }); }); }
+    m.customProgramCacheKey=()=>'gfsee|'+key0; m.needsUpdate=true; }); }); }
 
 /* ---------- 들판 마을 짓기 ---------- */
 function buildField(){

@@ -6,6 +6,7 @@
 <title>사회 게임 RPG</title>
 <style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="style.css?v=20261128f">
 </head>
@@ -432,9 +433,9 @@
       </div>
       <div class="ed-target">
         <label class="fld"><span>어느 학교 문제인가요?</span><select id="edSch"></select></label>
-        <label class="fld"><span>몇 학년 문제인가요?</span><select id="edGrade"><option value="0">모든 학년</option><option value="1">1학년</option><option value="2">2학년</option><option value="3">3학년</option></select></label>
+        <label class="fld"><span>몇 학년 문제인가요?</span><select id="edGrade"><option value="0">모든 학년</option><option value="1">1학년</option><option value="2">2학년</option><option value="3">3학년</option><option value="4">4학년</option><option value="5">5학년</option><option value="6">6학년</option></select></label>
       </div>
-      <label class="fld"><span>맵</span><select id="edMap"><option value="zones">세 거점 맵 · 거점 이름을 단원에 맞게 바꿔요 (4가지 유형 모두 필요) · 이 맵을 고른 단원에서만 학생에게 보여요</option><option value="general">들판 마을 맵 · 어느 단원이든 (4지선다 + O/X만 있으면 돼요)</option><option value="defense">성벽 디펜스 맵 · 어느 단원이든 (4지선다 + O/X만 있으면 돼요)</option><option value="island">서비스업 섬 맵 · 택배를 배달하며 싸워요 (4지선다 + O/X만 있으면 돼요)</option><option value="glacier">녹는 빙하 맵 · 북극곰의 빙하를 지켜요 (4지선다 + O/X만 있으면 돼요) · 이 맵을 고른 단원에서만 학생에게 보여요</option><option value="runner">정답 러너 · 달리면서 정답 문으로 통과해요 (4지선다 + O/X만 있으면 돼요)</option></select></label>
+      <label class="fld"><span>맵</span><select id="edMap"><option value="zones">세 거점 맵 · 거점 이름을 단원에 맞게 바꿔요 (4가지 유형 모두 필요) · 이 맵을 고른 단원에서만 학생에게 보여요</option><option value="general">들판 마을 맵 · 어느 단원이든 (4지선다 + O/X만 있으면 돼요)</option><option value="defense">성벽 디펜스 맵 · 어느 단원이든 (4지선다 + O/X만 있으면 돼요)</option><option value="island">서비스업 섬 맵 · 택배를 배달하며 싸워요 (4지선다 + O/X만 있으면 돼요)</option><option value="glacier">녹는 빙하 맵 · 북극곰의 빙하를 지켜요 (4지선다 + O/X만 있으면 돼요) · 이 맵을 고른 단원에서만 학생에게 보여요</option><option value="runner">정답 러너 · 달리면서 정답 문으로 통과해요 (4지선다 + O/X만 있으면 돼요)</option><option value="cafe">달콤 카페 · 퀴즈로 주문받아 디저트를 만들어요 (4지선다 + O/X만 있으면 돼요)</option></select></label>
       <div class="zcfgbox" id="edZcfg" hidden>
         <div class="zc-head"><b>세 거점 이름</b><span>빠른 설정:</span><span id="edZPresets"></span></div>
         <div class="zc-grid">
@@ -495,7 +496,6 @@
 <script src="lib/SkeletonUtils.js"></script>
 <script src="lib/CopyShader.js"></script>
 <script src="lib/LuminosityHighPassShader.js"></script>
-<script src="lib/GammaCorrectionShader.js"></script>
 <script src="lib/EffectComposer.js"></script>
 <script src="lib/RenderPass.js"></script>
 <script src="lib/ShaderPass.js"></script>
@@ -505,45 +505,45 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script src="js/01-data.js?v=20261123c"></script>
-<script src="js/02-graphics.js?v=20261129opt1"></script>
+<script src="js/02-graphics.js?v=20261129f1"></script>
 <script src="js/02m-mood.js?v=20261123c"></script>
-<script src="js/03-world.js?v=20261128a"></script>
-<script src="js/04-island.js?v=20261129opt1"></script>
-<script src="js/04g-glacier.js?v=20261129opt2"></script>
-<script src="js/04r-runner.js?v=20261123p"></script>
-<script src="js/04s-stage.js?v=20261129opt2"></script>
-<script src="js/04t-teamwar.js?v=20261129opt2"></script>
-<script src="js/04b-raid.js?v=20261129opt2"></script>
-<script src="js/04L-live.js?v=20261129opt2"></script>
-<script src="js/04c-cafe.js?v=20261129opt2"></script>
-<script src="js/04v-village.js?v=20261129lumi8"></script>
+<script src="js/03-world.js?v=20261129f1"></script>
+<script src="js/04-island.js?v=20261129f1"></script>
+<script src="js/04g-glacier.js?v=20261129f1"></script>
+<script src="js/04r-runner.js?v=20261129f1"></script>
+<script src="js/04s-stage.js?v=20261129f1"></script>
+<script src="js/04t-teamwar.js?v=20261129f1"></script>
+<script src="js/04b-raid.js?v=20261129f1"></script>
+<script src="js/04L-live.js?v=20261129f1"></script>
+<script src="js/04c-cafe.js?v=20261129f1"></script>
+<script src="js/04v-village.js?v=20261129walk"></script>
 <script src="js/04w-village-art.js?v=20261123p"></script>
 <script src="js/04x-village-env.js?v=20261122a"></script>
-<script src="js/04f-field.js?v=20261128a"></script>
-<script src="js/04e-defense.js?v=20261123p"></script>
-<script src="js/04i-island.js?v=20261124a"></script>
+<script src="js/04f-field.js?v=20261129f1"></script>
+<script src="js/04e-defense.js?v=20261129f1"></script>
+<script src="js/04i-island.js?v=20261129f1"></script>
 <script src="js/04d-cafe-art.js?v=20261123p"></script>
-<script src="js/05-play.js?v=20261129lumi8"></script>
+<script src="js/05-play.js?v=20261129walk"></script>
 <script src="js/06-jobs.js?v=20261129opt1"></script>
-<script src="js/06p-player.js?v=20261129lumi9"></script>
-<script src="js/07-quiz.js?v=20261128f"></script>
-<script src="js/07b-prep.js?v=20261122r"></script>
-<script src="js/07c-fun.js?v=20261129opt1"></script>
-<script src="js/08-hud.js?v=20261129opt1"></script>
-<script src="js/09-server.js?v=20261122s"></script>
-<script src="js/09k-kick.js?v=20261121a"></script>
-<script src="js/09o-online.js?v=20261121a"></script>
-<script src="js/10-shop.js?v=20261129opt1"></script>
-<script src="js/10w-wings.js?v=20261121a"></script>
-<script src="js/10p-pets.js?v=20261129e"></script>
+<script src="js/06p-player.js?v=20261129walk"></script>
+<script src="js/07-quiz.js?v=20261129f1"></script>
+<script src="js/07b-prep.js?v=20261129f1"></script>
+<script src="js/07c-fun.js?v=20261129f1"></script>
+<script src="js/08-hud.js?v=20261129f1"></script>
+<script src="js/09-server.js?v=20261129f1"></script>
+<script src="js/09k-kick.js?v=20261129f1"></script>
+<script src="js/09o-online.js?v=20261129f1"></script>
+<script src="js/10-shop.js?v=20261129f1"></script>
+<script src="js/10w-wings.js?v=20261129f1"></script>
+<script src="js/10p-pets.js?v=20261129f1"></script>
 <script src="js/10e-eggs.js?v=20261121a"></script>
-<script src="js/10f-face.js?v=20261121a"></script>
+<script src="js/10f-face.js?v=20261129f1"></script>
 <script src="js/10a-ach.js?v=20261121a"></script>
-<script src="js/11-gate-editor.js?v=20261129opt1"></script>
-<script src="js/12-lobby.js?v=20261128f"></script>
-<script src="js/13-loop.js?v=20261129opt2"></script>
-<script src="js/14-party.js?v=20261129opt1"></script>
-<script src="js/15-board.js?v=20261126b"></script>
+<script src="js/11-gate-editor.js?v=20261129f1"></script>
+<script src="js/12-lobby.js?v=20261129f1"></script>
+<script src="js/13-loop.js?v=20261129f1"></script>
+<script src="js/14-party.js?v=20261129f1"></script>
+<script src="js/15-board.js?v=20261129f1"></script>
 <script src="js/16-notes.js?v=20261121a"></script>
 </body>
 </html>

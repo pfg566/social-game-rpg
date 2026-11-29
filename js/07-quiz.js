@@ -46,7 +46,7 @@ function openQuiz(item,source){
   $('#qtimer').hidden=false; $('#qtime').hidden=false;
   $('#qres').hidden=true; $('#quiz').hidden=false; $('#prompt').hidden=true;
   // 처음 0.8초는 답을 고를 수 없어요(문제를 읽을 시간 + 실수로 누르기 방지)
-  blurAll(); Q.lockUntil=performance.now()+QUIZ_LOCK_MS; box.classList.add('locked'); setTimeout(()=>box.classList.remove('locked'),QUIZ_LOCK_MS);
+  blurAll(); Q.lockUntil=performance.now()+QUIZ_LOCK_MS; box.classList.add('locked'); clearTimeout(Q.lockT); Q.lockT=setTimeout(()=>box.classList.remove('locked'),QUIZ_LOCK_MS);
 }
 function answer(i){
   if (Q.answered) return; if (i>=0 && performance.now()<(Q.lockUntil||0)) return;
@@ -176,8 +176,8 @@ function showResult(ok,timeout,item){
   const v=$('#qverdict'); v.className='verdict '+(ok?'good':'bad');
   v.textContent=(ok?'정답! ':(timeout?'시간 초과… ':'아쉬워요… '))+fx.label+(fx.dur?` (${fx.dur}초)`:'');
   const ex=$('#qextra'); ex.hidden=!extras.length; ex.textContent=extras.join(' ');
-  $('#qexp').textContent=(ok?'':`정답: ${correctText(item)}. `)+item.e;
-  $('#qres').hidden=false; blurAll(); Q.closeAt=performance.now()+800; const qn=$('#qnext'); qn.disabled=true; setTimeout(()=>{ qn.disabled=false; },800);
+  $('#qexp').textContent=(ok?'':`정답: ${correctText(item)}. `)+(item.e||'');
+  $('#qres').hidden=false; blurAll(); Q.closeAt=performance.now()+800; const qn=$('#qnext'); qn.disabled=true; clearTimeout(Q.nextT); Q.nextT=setTimeout(()=>{ qn.disabled=false; },800);
 }
 function applyEffect(fx){
   if (fx.k==='heal') P.hp=Math.min(P.max,P.hp+fx.amount);
