@@ -13,6 +13,7 @@ const CF_OUT=[[8.6,1.6],[8.6,12]], CF_BACK=[[10.8,-8.5],[10.8,-11.6]];
 const CF_BOX=[[-8.8,8.8,-9.8,-8.45],[-12.4,-11.2,-6.0,-4.3],[-12.4,-10.66,-4.25,2.6],[-12.4,7.2,2.6,3.8],[5.4,7.2,-4.3,2.6],[7.2,8.9,-4.3,-2.5],[8.84,9.2,-9.8,-4.3]];
 const CF_ROUND=[{x:-10.8,z:-8.3,r:1.86}];
 const CF_LV={easy:{n:8,pat:95,gap:11},normal:{n:10,pat:80,gap:10},hard:{n:12,pat:66,gap:9},hero:{n:14,pat:54,gap:8}};
+const CF_SPD=6.4;             // 이동 빠르기 (전에는 7.5)
 const CF_WAITK=1/3;            // 줄 서 있는 손님은 메뉴판을 보며 1/3 속도로만 기다려요 (맨 앞 손님만 제 속도)
 const CF_BAKE_T=3.0;           // 오븐 바늘이 끝까지 가는 시간(초)
 function cfMild(){ return MODE!=='hero'&&((EASEF&&EASEF.quiz>1)||LEVEL==='easy'); }   // 쉬운 반 · 쉬움 단계: 탄 케이크 벌칙 없음
@@ -485,12 +486,12 @@ function cafeFrame(dt,real,now){
   if (!W.paused&&!(CAFE.tasteT>W.t)){
     const am=arrowsMove();
     let ix=(keys.KeyD||am&&keys.ArrowRight?1:0)-(keys.KeyA||am&&keys.ArrowLeft?1:0)+joy.x, iz=(keys.KeyS||am&&keys.ArrowDown?1:0)-(keys.KeyW||am&&keys.ArrowUp?1:0)+joy.y;
-    const L=Math.hypot(ix,iz); if (L>.12){ if (L>1){ ix/=L; iz/=L; } P.x+=ix*7.5*dt; P.z+=iz*7.5*dt; P.fx=ix; P.fz=iz; moving=true; }
+    const L=Math.hypot(ix,iz); if (L>.12){ if (L>1){ ix/=L; iz/=L; } P.x+=ix*CF_SPD*dt; P.z+=iz*CF_SPD*dt; P.fx=ix; P.fz=iz; moving=true; }
     cfCollide();
   }
   pg.position.set(P.x,0,P.z);
   { let dy=Math.atan2(P.fx,P.fz)-pg.rotation.y; dy=Math.atan2(Math.sin(dy),Math.cos(dy)); pg.rotation.y+=dy*Math.min(1,dt*14); }
-  if (knight){ cfAnimKeys(knight); cfHands(knight,true); setBaseSynced(knight.anim,moving?'crun':'cidle',moving?1.15:1); knight.mixer.update(W.paused?0:dt); cfCarryPose(W.paused?0:dt,moving); }
+  if (knight){ cfAnimKeys(knight); cfHands(knight,true); setBaseSynced(knight.anim,moving?'crun':'cidle',moving?modeRunTs(knight,CF_SPD):1); knight.mixer.update(W.paused?0:dt); charBob(knight,W.paused?0:dt,false); cfCarryPose(W.paused?0:dt,moving); }
   fx.update(dt); updateCombatFx(dt); updateDreamy(real); qualityTick(now);
   { const o=sun.userData.off||[22,38,14]; sun.position.set(P.x+o[0],o[1],P.z+o[2]); sun.target.position.set(P.x,0,P.z); sun.target.updateMatrixWorld(); }
   // 카메라: 화면이 16:9보다 좁으면(16:10 · 4:3) 조금 뒤로 물러나서 가게 양쪽 끝(오븐 · 손님 줄)이 잘리지 않게 해요
