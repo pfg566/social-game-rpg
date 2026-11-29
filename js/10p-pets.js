@@ -450,7 +450,7 @@ function petReact(ok){
     if (p.st.pos && typeof fx!=='undefined' && fx.burst){ try{ fx.burst(p.st.pos.x,p.st.pos.y+(p.T.flyH||.5),p.st.pos.z,ok?0xffd34d:0x9aa4b2,ok?14:6,ok?2.6:1); }catch(e){} } } });
 }
 
-const PV=new THREE.Vector3(), PQ=new THREE.Quaternion(), PS=new THREE.Vector3(), PF=new THREE.Vector3(), PT=new THREE.Vector3(), PQ2=new THREE.Quaternion(), PUP=new THREE.Vector3(0,1,0);
+const PV=new THREE.Vector3(), PQ=new THREE.Quaternion(), PS=new THREE.Vector3(), PF=new THREE.Vector3(), PT=new THREE.Vector3(), PQ2=new THREE.Quaternion(), PUP=new THREE.Vector3(0,1,0), PFW=new THREE.Vector3();
 const angLerp=(a,b,t)=>{ let d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI; return a+d*t; };
 const damp=(a,b,k,dt)=>a+(b-a)*Math.min(1,k*dt);
 function petsTick(){
@@ -474,6 +474,8 @@ function petUpdate(p,dt,now){
   const ml=Math.hypot(st.mx||0,st.mz||0)||1, fx=(st.mx||0)/ml, fz=(st.mz===undefined?1:st.mz)/ml;
   // 화면(카메라) 쪽 방향: 서 있을 때는 주인의 화면 오른쪽에 앉아서 화면을 봐요
   let cx=camera.position.x-PV.x, cz=camera.position.z-PV.z; const cl=Math.hypot(cx,cz)||1; cx/=cl; cz/=cl;
+  // 주인이 바라보는 쪽: 서 있을 때 자리 · 방향은 화면(시선)과 상관없이 주인 기준이에요 (상점 미리보기만 화면 쪽)
+  PFW.set(0,0,1).applyQuaternion(PQ); let ox=PFW.x, oz=PFW.z; const ol=Math.hypot(ox,oz); if (ol<1e-3){ ox=0; oz=1; } else { ox/=ol; oz/=ol; }
   const shop=typeof SHOP!=='undefined'&&SHOP.open&&typeof knight!=='undefined'&&p.ch===knight;
   const fly=T.move==='fly';
   st.k=damp(st.k,Math.min(1,st.ov/2.2),3,dt);
@@ -481,12 +483,12 @@ function petUpdate(p,dt,now){
   const wf=(typeof VL!=='undefined'&&VL.on&&MAPK==='village'&&VL.ks)?VL.ks:1;
   if (p.R){ p.R.inVil=typeof VL!=='undefined'&&VL.on&&MAPK==='village'; p.R.wf=wf; }
   const side=(fly?.95:1.3)*wf, back=(fly?.8:1.25)*wf, k=st.k;
-  const ix=PV.x+cz*side+cx*.35*wf, iz=PV.z-cx*side+cz*.35*wf;               // 서 있을 때 자리
+  const ix=PV.x-oz*side+ox*.35*wf, iz=PV.z+ox*side+oz*.35*wf;               // 서 있을 때 자리: 주인 오른쪽 조금 앞
   const mx=PV.x-fx*back+fz*.55*wf, mz=PV.z-fz*back-fx*.55*wf;                // 달릴 때 자리(뒤쪽 옆)
   PT.set(ix*(1-k)+mx*k, PV.y, iz*(1-k)+mz*k);
   if (shop) PT.set(PV.x+1.6,PV.y,PV.z+.35);   // 상점 미리보기: 캐릭터 오른쪽에 넉넉히
-  const camYaw=Math.atan2(cx,cz);
-  if (!st.pos||jump>6||st.pos.distanceTo(PT)>12){ st.pos=PT.clone(); st.yaw=camYaw; st.v=0; }
+  const camYaw=Math.atan2(cx,cz), ownYaw=Math.atan2(ox,oz);
+  if (!st.pos||jump>6||st.pos.distanceTo(PT)>12){ st.pos=PT.clone(); st.yaw=shop?camYaw:ownYaw; st.v=0; }
   const dx=PT.x-st.pos.x, dz=PT.z-st.pos.z, dist=Math.hypot(dx,dz);
   // 도착하면 조금 흔들려도 가만히: 멀어지면(0.6 넘게) 다시 출발
   if (st.arr && dist>.6) st.arr=false; if (!st.arr && dist<.08) st.arr=true;
@@ -500,8 +502,8 @@ function petUpdate(p,dt,now){
   const lift=fly?(sleep?0:(T.flyH||1.4)):0;
   st.fy=damp(st.fy,lift,sleep?1.5:3,dt);
   st.pos.y=damp(st.pos.y,PV.y,10,dt);
-  // 방향: 움직이면 가는 쪽, 멈추면 화면 쪽(주인 쪽으로 살짝 고개)
-  const tyaw=moving?Math.atan2(dx,dz):camYaw-.45;
+  // 방향: 움직이면 가는 쪽, 멈추면 주인과 같은 쪽(주인 쪽으로 살짝 고개) · 상점에서는 화면 쪽
+  const tyaw=moving?Math.atan2(dx,dz):shop?camYaw-.45:ownYaw+.3;
   st.yaw=angLerp(st.yaw,tyaw,Math.min(1,dt*(moving?8:3)));
   st.t+=dt;
   // 반응(맞힘: 폴짝 + 한 바퀴 / 틀림: 시무룩)
