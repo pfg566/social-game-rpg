@@ -39,11 +39,17 @@ function updateGateUI(){
   b.disabled=false; b.textContent=left===Infinity?'게임 시작':`게임 시작 · 남은 판 ${left}`; note.className='gatenote open';
   note.textContent=left===Infinity?`🔓 게임 시간이에요 · ${m}분 남았어요`:`🔓 게임 시간이에요 · ${m}분 남음 · 이번 시간에 ${g.plays}판 중 ${g.plays-left}판 했어요`;
 }
+let gateWatched=false, gateRef=null, gateCb=null, gateTimer=0;
 function watchGate(){
-  if (!fbDb) return;
+  if (!fbDb || gateWatched) return; gateWatched=true;
   try{ fbDb.ref('.info/serverTimeOffset').on('value',s=>{ SOFF=+s.val()||0; }); }catch(e){}
   // 읽기가 끊기면(로그인이 바뀌는 순간 등) 예전엔 '열림'으로 처리돼 로그인하자마자 시작할 수 있었어요 → 이제는 잠근 채로 다시 연결해요
-  const sub=()=>fbDb.ref('playgate').on('value',s=>{ GATE=s.val()||{}; GATE_OK=true; updateGateUI(); applyPlay(); },()=>{ GATE_OK=null; updateGateUI(); setTimeout(sub,2000); });
+  const sub=()=>{
+    if (gateRef && gateCb){ try{ gateRef.off('value',gateCb); }catch(e){} }
+    gateRef=fbDb.ref('playgate');
+    gateCb=s=>{ GATE=s.val()||{}; GATE_OK=true; updateGateUI(); applyPlay(); };
+    gateRef.on('value',gateCb,()=>{ GATE_OK=null; updateGateUI(); clearTimeout(gateTimer); gateTimer=setTimeout(sub,2000); });
+  };
   sub();
 }
 /* 판 하나를 쓰고 시작 */

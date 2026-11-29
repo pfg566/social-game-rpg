@@ -23,7 +23,7 @@ function skShare(root,prefer){
 function charDispose(root,mixer,g){
   if (!root) return; const S=new Set(); root.traverse(o=>{ if (o.isSkinnedMesh&&o.skeleton) S.add(o.skeleton); }); S.forEach(s=>s.dispose());
   if (mixer){ try{ mixer.stopAllAction(); mixer.uncacheRoot(mixer.getRoot()); }catch(e){} }
-  if (g) g.traverse(o=>{ if (o.isSprite&&o.userData.ownTex&&o.material.map) o.material.map.dispose(); });   // 친구 이름표 그림도
+  if (g) g.traverse(o=>{ if (o.isSprite&&o.userData.ownTex){ if (o.material&&o.material.map) o.material.map.dispose(); if (o.material) o.material.dispose(); } });   // 친구 이름표·정답 깃발 그림과 재질도
 }
 /* 애니메이션 캐릭터 */
 function makeChar(key,scale,map){
