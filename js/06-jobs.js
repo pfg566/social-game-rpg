@@ -40,15 +40,17 @@ function jobLookFor(j){ return equippedLook(j); }
 function jobLook(){ return jobLookFor(JOB); }
 
 /* 마우스 조준 (PC): 커서가 가리키는 땅 쪽으로 쏴요. 커서 방향 앞 20도 안의 적에게는 살짝 휘어서 맞아요 */
-const MOUSE={x:0,y:0,on:false,held:false}, aimRay=new THREE.Raycaster(), aimPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0), aimHit=new THREE.Vector3();
+const MOUSE={x:0,y:0,on:false,held:false}, aimRay=new THREE.Raycaster(), aimPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0), aimHit=new THREE.Vector3(), _aimNDC=new THREE.Vector2();
 const ARROW_MISS=.15;   // 밸런스: 25% → 15%
 const MAGE_MOUSE_ASSIST=Math.cos(80*Math.PI/180);   // 마법사: 마우스 쪽 80도(거의 앞쪽 반원) 안의 적을 알아서 맞혀요
 const MAGE_SHOTS=3, MAGE_DMG=13, MAGE_DMG_BIG=22, MAGE_SEEK=10;   // 한 번에 구슬 3개 · 대신 한 발 피해는 크게 줄였어요(예전 32)   // 궁수 화살은 7발 중 1발꼴로 빗나가요 (모든 모드 같음)
 const AIM_ASSIST=Math.cos(10*Math.PI/180), ARROW_RANGE=11, ORB_RANGE=9, MAGE_AIM=8;
 function mouseAimDir(){
   if (!MOUSE.on) return null;
-  const r=canvas.getBoundingClientRect(), v=new THREE.Vector2((MOUSE.x-r.left)/r.width*2-1,-(MOUSE.y-r.top)/r.height*2+1);
-  aimRay.setFromCamera(v,camera); if (!aimRay.ray.intersectPlane(aimPlane,aimHit)) return null;
+  const r=typeof getCanvasRect==='function'?getCanvasRect():canvas.getBoundingClientRect();
+  if (!r.width||!r.height) return null;
+  _aimNDC.set((MOUSE.x-r.left)/r.width*2-1,-(MOUSE.y-r.top)/r.height*2+1);
+  aimRay.setFromCamera(_aimNDC,camera); if (!aimRay.ray.intersectPlane(aimPlane,aimHit)) return null;
   const dx=aimHit.x-P.x, dz=aimHit.z-P.z, d=Math.hypot(dx,dz); if (d<.4) return null;
   return {x:dx/d,z:dz/d,px:aimHit.x,pz:aimHit.z};
 }
@@ -153,16 +155,18 @@ const arrowGeo=(()=>{ const g=new THREE.Group(); return g; })();
 const ARROW_SHAFT=new THREE.CylinderGeometry(.035,.035,1.0,6).rotateX(Math.PI/2), ARROW_HEAD=new THREE.ConeGeometry(.09,.26,6).rotateX(Math.PI/2).translate(0,0,.6);
 const ARROW_FLETCH=new THREE.BoxGeometry(.2,.02,.2).translate(0,0,-.45);
 const arrowMat=toonMat({color:0x8a5a33}), arrowHeadMat=toonMat({color:0xdfe6f2}), fletchMat=toonMat({color:0xf3efe2});
+const ORB_CORE_MAT=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}), PROJ_GLOW_MAT={};
+function projGlowMat(c){ const k=String(c); let m=PROJ_GLOW_MAT[k]; if (!m){ m=new THREE.SpriteMaterial({map:glowTex,color:c,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}); PROJ_GLOW_MAT[k]=m; } return m; }
 function makeArrow(glow){
   const g=new THREE.Group(); g.add(new THREE.Mesh(ARROW_SHAFT,arrowMat),new THREE.Mesh(ARROW_HEAD,arrowHeadMat),new THREE.Mesh(ARROW_FLETCH,fletchMat));
-  if (glow){ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:glow,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false})); s.scale.setScalar(.9); s.position.z=.5; g.add(s); }
+  if (glow){ const s=new THREE.Sprite(projGlowMat(glow)); s.scale.setScalar(.9); s.position.z=.5; g.add(s); }
   scene.add(g); return g;
 }
 const ORB_GEO=new THREE.IcosahedronGeometry(.26,1);
 function makeOrb(color,big){
   const g=new THREE.Group();
-  g.add(new THREE.Mesh(ORB_GEO,new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false})));
-  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false})); s.scale.setScalar(big?2.2:1.5); g.add(s);
+  g.add(new THREE.Mesh(ORB_GEO,ORB_CORE_MAT));
+  const s=new THREE.Sprite(projGlowMat(color)); s.scale.setScalar(big?2.2:1.5); g.add(s);
   g.scale.setScalar(big?1.5:1); scene.add(g); return g;
 }
 function shootArrow(ang,o){
@@ -237,7 +241,7 @@ function updateProj(dt){
     if (z.kind==='fade'){ z.mesh.material.opacity=Math.max(0,1-z.t/z.life); if (z.t>=z.life){ scene.remove(z.mesh); z.mesh.geometry.dispose(); z.mesh.material.dispose(); ZONEFX.splice(i,1); } continue; }
     if (z.kind==='meteor'){ const k=Math.min(1,z.t/z.delay); z.ring.material.opacity=.25+.5*k; z.rock.position.y=18*(1-k)+.5; z.rock.position.x=z.x-6*(1-k); z.rock.rotation.x+=dt*5;
       if (Math.random()<.8) fx.burst(z.rock.position.x,z.rock.position.y,z.rock.position.z,0xff8a3d,2,1.5);
-      if (z.t>=z.delay){ scene.remove(z.ring); scene.remove(z.rock); ZONEFX.splice(i,1);
+      if (z.t>=z.delay){ scene.remove(z.ring); scene.remove(z.rock); if (z.ring.geometry) z.ring.geometry.dispose(); if (z.ring.material) z.ring.material.dispose(); if (z.rock.geometry) z.rock.geometry.dispose(); if (z.rock.material) z.rock.material.dispose(); ZONEFX.splice(i,1);
         fx.shock(z.x,z.z,6.5); fx.shock(z.x,z.z,4); impactFx(z.x,1.4,z.z,0xff7a2f,7); fx.burst(z.x,.6,z.z,0xff7a2f,40,9); shake=Math.max(shake,.45); SFX.hit(true);
         let n=0; for (const m of mobsNear(z.x,z.z,6)){ if (hitMob(m,130*atkMult(),z.x,z.z,2.2,'#ff9a4d',n===0,{launch:true,stun:.6})) n++; burn(m,4,8); }
         hitStop=Math.max(hitStop,.1); }
@@ -245,7 +249,7 @@ function updateProj(dt){
     if (z.kind==='blizzard'){ z.ring.position.set(P.x,.1,P.z); z.ring.rotation.z+=dt*.8; z.ring.material.opacity=.35+Math.sin(z.t*6)*.1;
       for (let k=0;k<4;k++) fx.burst(P.x+rnd(-6,6),rnd(2,5),P.z+rnd(-6,6),0xe8f8ff,1,.4);
       z.tick-=dt; if (z.tick<=0){ z.tick=.5; let n=0; for (const m of mobsNear(P.x,P.z,6.2)){ slowMob(m,1,.35); if (hitMob(m,12*atkMult(),P.x,P.z,.2,'#bfefff',n===0,{noStun:true,quiet:n>0})) n++; } }
-      if (z.t>=z.life){ scene.remove(z.ring); ZONEFX.splice(i,1); }
+      if (z.t>=z.life){ scene.remove(z.ring); if (z.ring.geometry) z.ring.geometry.dispose(); if (z.ring.material) z.ring.material.dispose(); ZONEFX.splice(i,1); }
       continue; }
     if (z.kind==='thunder'){ z.tick-=dt; if (z.tick<=0 && z.left>0){ z.tick=.25; z.left--;
         const pool=mobs.filter(m=>m.dying<0&&!(m.spawnT>0)&&Math.hypot(m.x-P.x,m.z-P.z)<18); const m=pool[Math.floor(Math.random()*pool.length)];
@@ -255,7 +259,7 @@ function updateProj(dt){
       continue; }
   }
 }
-function clearProj(){ PROJ.forEach(p=>scene.remove(p.mesh)); PROJ=[]; ZONEFX.forEach(z=>{ ['mesh','ring','rock'].forEach(k=>{ if (z[k]) scene.remove(z[k]); }); }); ZONEFX=[]; }
+function clearProj(){ PROJ.forEach(p=>scene.remove(p.mesh)); PROJ=[]; ZONEFX.forEach(z=>{ ['mesh','ring','rock'].forEach(k=>{ const o=z[k]; if (o){ scene.remove(o); if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); } }); }); ZONEFX=[]; }
 
 /* 직업별 공격 */
 function jobAttack(){
@@ -443,9 +447,9 @@ function armXbow(c){
   loadParts('rogue').then(g=>{ const src=g.scene.getObjectByName('1H_Crossbow'); if (!src) return; const w=src.clone(true);
     w.traverse(x=>{ if (x.isMesh){ x.material=partMat(x.material,.3); x.castShadow=true; } }); w.position.set(0,0,0); w.rotation.set(0,0,0); hand.add(w); }).catch(()=>{});
 }
+const AIM_LINE_GEO=new THREE.PlaneGeometry(.16,1).translate(0,.5,0).rotateX(Math.PI/2);
 function makeAimLine(){
-  const geo=new THREE.PlaneGeometry(.16,1).translate(0,.5,0).rotateX(Math.PI/2);
-  const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xff3b3b,transparent:true,opacity:.6,side:THREE.DoubleSide,depthWrite:false,toneMapped:false}));
+  const m=new THREE.Mesh(AIM_LINE_GEO,new THREE.MeshBasicMaterial({color:0xff3b3b,transparent:true,opacity:.6,side:THREE.DoubleSide,depthWrite:false,toneMapped:false}));
   m.visible=false; m.renderOrder=2; scene.add(m); return m;
 }
 function rangedAI(m,dt){
