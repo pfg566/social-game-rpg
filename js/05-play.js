@@ -289,7 +289,7 @@ const ATK_KEYS=['slashH','slashD','chop','shoot','cast'];
 function partClip(clip,upper,name){ return new THREE.AnimationClip(name,clip.duration,clip.tracks.filter(t=>UPPER_BONES.has(t.name.split('.')[0])===upper)); }
 function setupKnightLayers(k){
   const D=P2[k.pkey||k.job||'knight'], clips=k.clips||GL.pclips.animations, A=k.anim, by=n=>clips.find(c=>c.name===n), M=D.map;
-  k.runRef=D.runRef||RUN_SPEED.knight; k.runMax=D.runMax||2.6;   // 달리기 동작마다 발 빠르기가 달라요
+  k.runRef=D.runRef||RUN_SPEED.knight; k.runMax=D.runMax||2.6; k.walkRef=D.walkRef||0;   // 달리기 동작마다 발 빠르기가 달라요
   if (by(M.run)) A.actions.runLow=k.mixer.clipAction(partClip(by(M.run),false,'runLow'));
   if (by(M.idle)) A.actions.idleLow=k.mixer.clipAction(partClip(by(M.idle),false,'idleLow'));
   const src={}; ATK_KEYS.forEach(key=>{ if (M[key]) src[key]=M[key]; });

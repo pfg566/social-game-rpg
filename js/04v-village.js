@@ -492,9 +492,9 @@ function villageFrame(dt,real,now){
   }
   pg.position.set(P.x,0,P.z);
   { let dy=Math.atan2(P.fx,P.fz)-pg.rotation.y; dy=Math.atan2(Math.sin(dy),Math.cos(dy)); pg.rotation.y+=dy*Math.min(1,dt*12); }
-  if (knight){ const own=knight.runRef&&knight.own;   // 루미: 실제 움직이는 빠르기에 맞춰 발을 굴러요 (마을은 캐릭터를 줄여서 보여 줘요)
-    const ts=own?Math.min(knight.runMax||2,Math.max(.8,(VL.run?VL_RUNS:VL_WALKS)*VL.slow*(knight.spdK||1)/(knight.runRef*(VL.ks||1)))):(VL.run?1.25:.9)*(.45+.55*VL.slow);
-    setBaseSynced(knight.anim,moving?'run':'idle',moving?ts:1); knight.mixer.update(W.paused?0:dt); charBob(knight,W.paused?0:dt,moving); }
+  if (knight){ const own=knight.runRef&&knight.own, jog=own&&!VL.run&&knight.walkRef&&knight.anim.actions.walk;   // 루미: 걸을 땐 가볍게 뛰기 · 달릴 땐 달리기, 실제 움직이는 빠르기에 맞춰 발을 굴러요 (마을은 캐릭터를 줄여서 보여 줘요)
+    const ts=own?Math.min(knight.runMax||2,Math.max(.8,(VL.run?VL_RUNS:VL_WALKS)*VL.slow*(knight.spdK||1)/((jog?knight.walkRef:knight.runRef)*(VL.ks||1)))):(VL.run?1.25:.9)*(.45+.55*VL.slow);
+    setBaseSynced(knight.anim,moving?(jog?'walk':'run'):'idle',moving?ts:1); knight.mixer.update(W.paused?0:dt); charBob(knight,W.paused?0:dt,moving); }
   vlEnvTick(dt,real);
   const U=VL.U; U.uTime.value=real; U.uPlayer.value.set(P.x,0,P.z); U.uCenter.value.set(P.x-Math.sin(VL.yaw)*5,P.z-Math.cos(VL.yaw)*5);   // 풀잎은 카메라가 보는 앞쪽에 모아 심어요 (등 뒤 안 보이는 곳 대신)
   U.uFog.value.copy(scene.fog.color); U.uFogN.value=scene.fog.near; U.uFogF.value=scene.fog.far; VL.skyU.uFog.value.copy(scene.fog.color);
