@@ -682,7 +682,7 @@ function subscribe(){
   query=db.ref('results').orderByChild('ts').startAt(rangeStart());
   $('#live').hidden=false;
   query.on('value',snap=>{
-    ALL=[]; snap.forEach(c=>{ const r=c.val(); if (r&&typeof r==='object'){ r.id=c.key; labelOf(r); r.wrongList=r.wrong?String(r.wrong).split('\n').filter(Boolean):[]; ALL.push(r); } });
+    ALL=[]; snap.forEach(c=>{ const r=c.val(); if (r&&typeof r==='object'){ r.id=c.key; labelOf(r); r.wrongList=r.wrong?String(r.wrong).split('\n').map(s=>s.trim()).filter(s=>s&&!/^[ㄱㄴㄷㄹㅁ]\.\s/.test(s)):[]; ALL.push(r); } });
     fillFilters(); render();
   },err=>{ $('#live').hidden=true; $('#tblStudents').innerHTML=`<tr><td class="empty">결과를 불러오지 못했어요. 보안 규칙이 올라가 있는지 확인해 주세요. (${esc(err&&err.code||'')})</td></tr>`; });
 }
@@ -855,7 +855,7 @@ $('#rsetGo').addEventListener('click',async()=>{
 let QLOOK=new Map(), MISSED=[];
 function buildQLook(v){
   QLOOK=new Map(); const units=v&&v.units?arrOf(v.units):(v&&v.mc?[{name:'기본 단원',bank:v}]:[]);
-  const LET=['ㄱ','ㄴ','ㄷ','ㄹ'];
+  const LET=['ㄱ','ㄴ','ㄷ','ㄹ','ㅁ'];
   for (const u of units){ if (!u) continue; const b=u.bank||{}, z=u.zcfg||{};
     const zn=arrOf(z.n).length===3?arrOf(z.n):['본사','연구소','생산 공장'], zc=arrOf(z.c).length===2?arrOf(z.c):['공장이 들어선 지역','공장이 빠져나간 지역'];
     const zq=typeof z.q==='string'&&z.q.trim()?z.q:(z.n?'어느 쪽에 해당할까?':'이런 변화는 어느 지역에서 나타날까?'), nm=String(u.name||'');
@@ -865,7 +865,7 @@ function buildQLook(v){
     arrOf(b.loc).forEach(x=>{ if (x&&x.q) QLOOK.set(x.q,{kind:'위치 퀴즈',q:x.q,opts:zn,ans:zn[['hq','lab','fac'].indexOf(x.a)]||'',e:x.e||'',unit:nm}); });
     arrOf(b.sa).forEach(x=>{ if (x&&x.q){ const ans=String(x.a||'').split('|').map(s=>s.trim()).filter(Boolean).join(' 또는 '); QLOOK.set(x.q,{kind:'단답형',q:x.q,opts:[],ans,e:x.e||'',unit:nm}); } });
     arrOf(b.ord).forEach(x=>{ if (x&&x.q){ const its=arrOf(x.it).map(s=>String(s||'').trim()).filter(Boolean), ans=its.join(' → '); const obj={kind:'순서 맞히기',q:x.q,opts:its,ans,e:x.e||'',unit:nm}; QLOOK.set(x.q,obj); QLOOK.set('[순서] '+x.q,obj); } });
-    arrOf(b.cmb).forEach(x=>{ if (x&&x.q){ const ss=arrOf(x.s).map(s=>String(s||'').trim()).filter(Boolean); const opts=ss.map((s,i)=>`${LET[i]}. ${s}`); const ans=String(x.a||'').replace(/\s/g,'').split('').filter(ch=>LET.includes(ch)).join(', ')||String(x.a||''); const qFull=x.q+'\n'+opts.join('\n'); const obj={kind:'보기 조합',q:x.q,opts,ans,e:x.e||'',unit:nm}; QLOOK.set(x.q,obj); QLOOK.set(qFull,obj); } });
+    arrOf(b.cmb).forEach(x=>{ if (x&&x.q){ const ss=arrOf(x.s).map(s=>String(s||'').trim()).filter(Boolean); const ansLetters=String(x.a||'').replace(/\s/g,'').split('').filter(ch=>LET.includes(ch)); const ans=ansLetters.join(', ')||String(x.a||''); const qFull=x.q+'\n'+ss.map((s,i)=>`${LET[i]}. ${s}`).join('\n'); const obj={kind:'보기 조합',q:x.q,opts:ss,letters:LET.slice(0,ss.length),ansSet:new Set(ansLetters),ans,e:x.e||'',unit:nm}; QLOOK.set(x.q,obj); QLOOK.set(qFull,obj); } });
   }
 }
 const RV={list:[],i:0,open:false,shown:false};
@@ -879,7 +879,7 @@ function rvRender(){
   if (it&&it.kind==='4지선다'){ const seed=x.q.length; let h=7; for (const ch of x.q) h=(h*31+ch.charCodeAt(0))|0; opts=opts.map((o,j)=>({o,r:((Math.sin((h%1000)*12.9898+j*78.233)*43758.5453)%1+1)%1})).sort((a,b)=>a.r-b.r).map(a=>a.o); }
   $('#rvHead').innerHTML=`<span>복습 ${RV.i+1} / ${RV.list.length}</span><span>${it?esc(it.kind)+' · '+esc(it.unit):''}</span><span class="rv-miss">학생 ${x.s}명(${x.p}%)이 틀렸어요</span>`;
   $('#rvQ').textContent=it?it.q:x.q;
-  $('#rvOpts').innerHTML=opts.map((o,j)=>`<li class="${RV.shown&&it&&o===it.ans?'ok':''}"><b>${j+1}</b>${esc(o)}</li>`).join('');
+  $('#rvOpts').innerHTML=opts.map((o,j)=>{ const isCmb=it&&it.kind==='보기 조합'; const lab=isCmb?(it.letters[j]||j+1):(j+1); const ok=RV.shown&&it&&(isCmb?(it.ansSet&&it.ansSet.has(lab)):o===it.ans); return `<li class="${ok?'ok':''}"><b>${esc(lab)}</b>${esc(o)}</li>`; }).join('');
   $('#rvAns').hidden=!RV.shown;
   $('#rvAns').innerHTML=it?`<b>정답: ${esc(it.ans)}</b>${it.e?`<p>${esc(it.e)}</p>`:''}`:'<b>문제은행에서 이 문제를 찾지 못했어요 (문제가 고쳐졌을 수 있어요).</b>';
   $('#rvShow').textContent=RV.shown?(RV.i<RV.list.length-1?'다음 문제 ▶':'복습 끝'):'정답 보기';

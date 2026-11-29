@@ -207,6 +207,20 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .scorebox span{font-family:var(--display);font-size:18px}
 .scorebox b{font-family:var(--display);font-weight:400;font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
 .scorebox small{font-size:12px;font-weight:600}
+.rankbox{display:flex;align-items:center;gap:14px;margin:10px 0 0;padding:11px 14px;border:3px solid var(--ink);border-radius:14px;background:#fffdf6;box-shadow:3px 3px 0 var(--ink)}
+.rk-badge{flex:0 0 58px;height:58px;display:flex;align-items:center;justify-content:center;border:3px solid var(--ink);border-radius:14px;font-family:var(--display);font-size:38px;line-height:1;color:#fff;text-shadow:2px 2px 0 rgba(24,33,58,.45);box-shadow:2px 2px 0 var(--ink)}
+.rk-badge.rS{background:linear-gradient(135deg,#ffcf33,#f59e0b)}
+.rk-badge.rA{background:linear-gradient(135deg,#3b82f6,#1d4ed8)}
+.rk-badge.rB{background:linear-gradient(135deg,#22c55e,#15803d)}
+.rk-badge.rC{background:linear-gradient(135deg,#94a3b8,#475569)}
+.rk-body{flex:1;min-width:0}
+.rk-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.rk-top b{font-family:var(--display);font-weight:400;font-size:21px}
+.rk-top small{font-size:12px;font-weight:700;color:var(--muted)}
+.rk-pb{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.rk-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border:2px solid var(--ink);border-radius:999px;background:#f4f7ff;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+.rk-chip.new{background:#fff3c4;border-color:#d97706}
+.rk-chip em{font-style:normal;color:#c2410c;font-size:11px;font-weight:900}
 .submit{display:grid;gap:8px;margin:0 0 12px}
 .submit a.btn{text-align:center;text-decoration:none;box-sizing:border-box}
 .submit textarea{font:inherit;font-size:13px;border:2px solid #c9cfdc;border-radius:8px;padding:8px;width:100%;box-sizing:border-box}
