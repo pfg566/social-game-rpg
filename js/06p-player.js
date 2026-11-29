@@ -16,8 +16,8 @@ const P2={
   // 새 마법사 루미 (시험 · 선생님만): 몸 · 옷 · 머리 · 신발 · 허리띠 부품을 원래 루미 뼈대에 맞춰 붙인 모델 (Lumi7.glb · 최적화 v4 · 머리 0.786배 · 목 보이게 · 삼각형 약 1만 개 · 눈 깜빡임 · 눕기 때 치마 내림)
   //  own: 꾸미기(옷 갈아입기) 없음 · base: 싸우는 방법은 마법사 · h: 키(머리카락 꼭대기까지) · runRef: 빠르기 1일 때 발이 땅을 미는 빠르기
   //  구르기(dodge) · 만세(cheer) 동작은 없어요 → 순간이동은 원래 동작 없이 · 이기면 가만히 서 있어요
-  //  spd: 움직이는 빠르기 배율(보폭이 짧은 달리기 동작이라 조금 천천히) · bob: 달릴 때 몸을 살짝 숙이고 통통 튀게
-  lumi:{model:'p_lumi',own:true,base:'mage',h:2.15,runRef:2.26,runMax:2.0,spd:.85,bob:true,
+  //  spd: 노을 마을에서 움직이는 빠르기 배율 (전투는 직업 빠르기를 따라요) · bob: 달릴 때 몸을 살짝 숙이고 통통 튀게
+  lumi:{model:'p_lumi',own:true,base:'mage',h:2.15,runRef:2.26,runMax:2.0,spd:.75,bob:true,
     map:{idle:'Staff_Idle',walk:'Staff_Walk',run:'Staff_Run',cast:'Staff_Cast',castBig:'Staff_Cast',ult:'Staff_Cast',hit:'Staff_Hit',death:'Staff_LieDown'}}
 };
 /* 다른 모델의 동작이 원래 마법사 동작보다 길거나 짧으면, 같은 시간에 끝나도록 빠르기를 맞춰요 (너무 빠르거나 느리지 않게 0.35~2.2배) */
