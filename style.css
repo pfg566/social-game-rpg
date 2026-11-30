@@ -1115,3 +1115,30 @@ body.village #hud, body.village #skillbar, body.village #hint, body.village #tou
 .jobpick .jobs.four{grid-template-columns:repeat(4,1fr)}
 .jobpick .jobs.four button small{font-size:10.5px}
 .jdiff.dt{background:#efe4ff;color:#6b3fb5}
+
+/* 들판 마을: 수정 고르기 안내 */
+#gfGuide{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:40;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;font-family:Jua,"Malgun Gothic",sans-serif}
+#gfGuide[hidden]{display:none}
+#gfGuide .gg-title{background:rgba(24,28,40,.82);color:#fff6dc;padding:5px 14px;border-radius:999px;font-size:15px}
+#gfGuide .gg-title small{opacity:.75;font-size:12px}
+#gfGuide.picked .gg-title{display:none}
+#gfGuide .gg-row{display:flex;gap:10px}
+.gg-card{pointer-events:auto;position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:168px;padding:9px 12px 8px;border:3px solid var(--gc);border-radius:14px;background:rgba(255,250,238,.96);box-shadow:3px 3px 0 rgba(0,0,0,.35);cursor:pointer;font:inherit;color:#2a2a35;text-align:left;transition:transform .12s,opacity .15s}
+.gg-card:hover{transform:translateY(-3px)}
+.gg-card b{font-size:17px;color:var(--gc)}
+.gg-card .gg-q{font-size:14px}
+.gg-card .gg-rw{font-size:13px;color:#555}
+.gg-card .gg-dir{display:flex;align-items:center;gap:5px;margin-top:3px;font-size:13px;color:#333}
+.gg-card .gg-arr{display:inline-block;font-style:normal;color:var(--gc);font-size:15px}
+.gg-card em{font-style:normal}
+.gg-card .gg-key{position:absolute;top:-9px;right:-9px;width:22px;height:22px;border-radius:50%;background:var(--gc);color:#fff;font-size:13px;line-height:22px;text-align:center}
+.gg-card.sel{transform:translateY(-4px) scale(1.04);box-shadow:0 0 0 3px #fff,0 0 16px var(--gc)}
+.gg-card.dim{opacity:.55}
+.gg-card.wait{filter:grayscale(.8);opacity:.6}
+.gg-edge{position:fixed;left:0;top:0;z-index:39;margin:-21px 0 0 -21px;width:42px;height:42px;border-radius:50%;background:rgba(24,28,40,.85);border:3px solid var(--gc);display:flex;align-items:center;justify-content:center;pointer-events:none;font-family:Jua,"Malgun Gothic",sans-serif}
+.gg-edge[hidden]{display:none}
+.gg-edge b{font-size:19px}
+.gg-edge .gg-arr{position:absolute;left:50%;top:50%;margin:-9px 0 0 -7px;width:14px;height:18px;line-height:18px;text-align:center;font-style:normal;color:var(--gc);font-size:16px}
+.gg-edge em{position:absolute;top:42px;left:50%;transform:translateX(-50%);white-space:nowrap;font-style:normal;font-size:12px;color:#fff;background:rgba(24,28,40,.8);padding:1px 6px;border-radius:8px}
+.gg-edge.wait{filter:grayscale(.8);opacity:.7}
+body.runner .gg-edge,body.stagemode .gg-edge,body.twmode .gg-edge{display:none!important}

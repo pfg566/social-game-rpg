@@ -839,5 +839,86 @@ function gfTick(dt,real){
     else if (play && W.t-a.t>35){ a.g.parent&&a.g.parent.remove(a.g); GF.apples.splice(i,1); } }
 }
 
+/* ---------- 수정 고르기 안내 (웨이브를 여는 동안만) ----------
+   카드 3장(위치 방향 · 문제 종류 · 보상) → 하나 고르면(클릭 · 1/2/3) 그 수정까지 바닥에 빛 발자국
+   화면 밖에 있는 수정은 화면 가장자리에 색 아이콘 · 거리 (고른 뒤에는 고른 수정만) · 화면 안에 들어오면 수정 위 안내판이 대신 */
+const GF_GUIDE_INFO=[{ic:'🔔',nm:'종탑 수정',q:'4지선다',rw:'❤️ 체력 35% 회복'},{ic:'🌾',nm:'풍차 수정',q:'O/X 퀴즈',rw:'⚡ 가장 간단한 문제'},{ic:'🌉',nm:'다리 수정',q:'도전 문제',rw:'🃏 강화 카드 1장 더'}];
+const GG={el:null,cards:[],edges:[],pick:-1,on:false,dots:null,path:[],pathT:0,lastGate:false};
+const _ggV=new THREE.Vector3();
+function ggBuild(){
+  if (GG.el) return;
+  const el=document.createElement('div'); el.id='gfGuide'; el.hidden=true;
+  el.innerHTML='<div class="gg-title">수정 하나를 골라 퀴즈를 맞히면 다음 웨이브가 열려요 <small>(클릭 또는 숫자 1 · 2 · 3)</small></div><div class="gg-row"></div>';
+  const row=el.querySelector('.gg-row');
+  GF_ST.forEach((o,i)=>{ const I=GF_GUIDE_INFO[i], c=document.createElement('button'); c.type='button'; c.className='gg-card'; c.style.setProperty('--gc',o.hex);
+    c.innerHTML=`<span class="gg-key">${i+1}</span><b>${I.ic} ${I.nm}</b><span class="gg-q">${I.q}</span><span class="gg-rw">${I.rw}</span><span class="gg-dir"><i class="gg-arr">➤</i><em></em></span>`;
+    c.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); ggPick(i); try{ canvas.focus({preventScroll:true}); }catch(_){} });
+    row.appendChild(c); GG.cards.push(c);
+    const ed=document.createElement('div'); ed.className='gg-edge'; ed.style.setProperty('--gc',o.hex); ed.innerHTML=`<i class="gg-arr">➤</i><b>${I.ic}</b><em></em>`; ed.hidden=true;
+    document.body.appendChild(ed); GG.edges.push(ed); });
+  document.body.appendChild(el); GG.el=el;
+  addEventListener('keydown',e=>{ if (!GG.on||e.repeat) return; if (e.target&&e.target.closest&&e.target.closest('input,textarea')) return; const k=['Digit1','Digit2','Digit3'].indexOf(e.code); if (k>=0){ ggPick(k); e.preventDefault(); } });
+}
+function ggPick(i){ if (!GF.tags||!GF.tags[i]) return; GG.pick=GG.pick===i?-1:i; GG.pathT=0; if (GG.pick>=0){ SFX.ui&&SFX.ui(); flashPrompt(`${GF_GUIDE_INFO[i].ic} ${GF_GUIDE_INFO[i].nm}로 가요! 바닥의 빛 발자국을 따라가세요`,2.2); } }
+function ggDots(){
+  if (GG.dots) return GG.dots;
+  const g=new THREE.CircleGeometry(.36,16); g.rotateX(-Math.PI/2);   // 돌바닥에서도 잘 보이게: 더하기 빛 대신 진한 색
+  const m=new THREE.InstancedMesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.92,depthWrite:false,fog:false}),80);
+  m.count=0; m.frustumCulled=false; m.renderOrder=2; m.visible=false; scene.add(m); GG.dots=m; return m;
+}
+/* 길찾기 칸을 따라 수정까지 길을 만들고, 곧장 갈 수 있는 구간은 펴요 */
+function ggPathTo(tx,tz){
+  const f=navField(tx,tz); if (!f) return [{x:P.x,z:P.z},{x:tx,z:tz}];
+  const N=NAV.N, w=NAV.walk; let ci=navCell(P.x), cj=navCell(P.z); const pts=[{x:P.x,z:P.z}];
+  for (let n=0;n<140;n++){ const v0=f[cj*N+ci]; if (v0===0) break; let bi=-1, bj=-1, bv=v0>=0?v0:32767;
+    for (let j=cj-1;j<=cj+1;j++) for (let i=ci-1;i<=ci+1;i++){ if (i<0||j<0||i>=N||j>=N||(i===ci&&j===cj)) continue; const v=f[j*N+i]; if (v<0) continue;
+      if (i!==ci&&j!==cj&&!(w[cj*N+i]&&w[j*N+ci])) continue; if (v<bv){ bv=v; bi=i; bj=j; } }
+    if (bi<0) break; ci=bi; cj=bj; pts.push({x:ci-NAV.O,z:cj-NAV.O}); }
+  pts.push({x:tx,z:tz});
+  const out=[pts[0]]; let a=0;   // 줄 당기기: 벽이 없으면 건너뛰어요
+  while (a<pts.length-1){ let b=pts.length-1; while (b>a+1 && !navClear(pts[a].x,pts[a].z,pts[b].x,pts[b].z,.35)) b--; out.push(pts[b]); a=b; }
+  return out;
+}
+function ggHide(){ if (!GG.el) return; if (!GG.el.hidden) GG.el.hidden=true; GG.edges.forEach(e=>{ if (!e.hidden) e.hidden=true; }); if (GG.dots) GG.dots.visible=false; GG.on=false; }
+function gfGuideTick(dt,real){
+  const gate=MAPK==='general'&&GF.built&&W.state==='play'&&W.gate&&!W.prep&&!!GF.tags;
+  if (gate&&!GG.lastGate) GG.pick=-1;   // 웨이브가 새로 열릴 때마다 처음부터 골라요
+  GG.lastGate=gate;
+  const on=gate&&!W.paused&&$('#quiz').hidden&&!(typeof SHOP!=='undefined'&&SHOP.open);
+  if (!on){ ggHide(); return; }
+  ggBuild(); GG.on=true; if (GG.el.hidden) GG.el.hidden=false;
+  GG.el.classList.toggle('picked',GG.pick>=0);
+  const r=typeof getCanvasRect==='function'?getCanvasRect():renderer.domElement.getBoundingClientRect();
+  const pc=_ggV.set(P.x,1.2,P.z).project(camera), psx=r.left+(pc.x+1)/2*r.width, psy=r.top+(1-pc.y)/2*r.height;
+  GF.tags.forEach((t,i)=>{ const st=t.st, sx0=st.g.position.x, sz0=st.g.position.z, dist=Math.round(Math.hypot(sx0-P.x,sz0-P.z)), ready=W.t>=st.readyAt;
+    const c=GG.cards[i], picked=GG.pick===i;
+    c.classList.toggle('sel',picked); c.classList.toggle('dim',GG.pick>=0&&!picked); c.classList.toggle('wait',!ready);
+    // 화면에서 수정이 있는 쪽 (카메라 뒤면 뒤집어요)
+    const v=_ggV.set(sx0,2.4,sz0).project(camera); let behind=v.z>1; let sx=r.left+(v.x+1)/2*r.width, sy=r.top+(1-v.y)/2*r.height; if (behind){ sx=2*psx-sx; sy=2*psy-sy; }
+    const ang=Math.atan2(sy-psy,sx-psx);
+    const lab=ready?`${dist}m`:`${Math.ceil(st.readyAt-W.t)}초 뒤`;
+    const em=c.querySelector('em'); if (em.textContent!==lab) em.textContent=lab; c.querySelector('.gg-arr').style.transform=`rotate(${ang.toFixed(2)}rad)`;
+    // 화면 가장자리 표시
+    const ed=GG.edges[i], show=(GG.pick<0||picked), inside=!behind&&sx>r.left+40&&sx<r.right-40&&sy>r.top+60&&sy<r.bottom-170;
+    if (!show||inside){ if (!ed.hidden) ed.hidden=true; return; }
+    if (ed.hidden) ed.hidden=false;
+    const cx=r.left+r.width/2, cy=r.top+r.height/2, dx=Math.cos(ang), dy=Math.sin(ang), mx=r.width/2-44, my=r.height/2-(dy>0?150:56);
+    const k=Math.min(Math.abs(dx)>1e-3?mx/Math.abs(dx):1e9,Math.abs(dy)>1e-3?my/Math.abs(dy):1e9), ex=Math.round(cx+dx*k), ey=Math.round(cy+dy*k);
+    ed.style.transform=`translate(${ex}px,${ey}px)`; ed.querySelector('.gg-arr').style.transform=`rotate(${ang.toFixed(2)}rad) translateX(30px)`;
+    const e2=ed.querySelector('em'); if (e2.textContent!==lab) e2.textContent=lab; ed.classList.toggle('wait',!ready); });
+  // 고른 수정까지 빛 발자국 (0.3초마다 길을 다시 찾아요)
+  const D=ggDots();
+  if (GG.pick<0){ D.visible=false; return; }
+  const st=GF.tags[GG.pick].st, tx=st.g.position.x, tz=st.g.position.z;
+  if (Math.hypot(tx-P.x,tz-P.z)<2.2){ D.visible=false; return; }
+  if ((GG.pathT-=dt)<=0){ GG.pathT=.3; GG.path=ggPathTo(tx,tz); D.material.color.setHex(GF_ST[GG.pick].col); }
+  const path=GG.path, M=new THREE.Matrix4(), SP=1.5, off=(real*2.4)%SP; let n=0, acc=-off+.9;
+  for (let s=0;s<path.length-1&&n<80;s++){ const a=path[s], b=path[s+1], L=Math.hypot(b.x-a.x,b.z-a.z); if (L<1e-3) continue;
+    while (acc<L&&n<80){ const u=acc/L, x=a.x+(b.x-a.x)*u, z=a.z+(b.z-a.z)*u, rest=Math.hypot(tx-x,tz-z); if (rest>1.6){ const sc=.75+.35*Math.sin(real*5-n*.7);
+        M.makeScale(sc,1,sc); M.setPosition(x,gfY(x,z)+.09,z); D.setMatrixAt(n++,M); } acc+=SP; }
+    acc-=L; }
+  D.count=n; D.instanceMatrix.needsUpdate=true; D.visible=n>0;
+}
+
 MAP_BUILD.general=()=>buildField();
 GRASS_OK.general=null;

@@ -295,7 +295,7 @@ function frame(now){
     camera.lookAt(P.x,1.4,P.z);
   }
   if (shake>0){ shake=Math.max(0,shake-dt); camera.position.x+=rnd(-1,1)*shake*.9; camera.position.y+=rnd(-1,1)*shake*.9; }
-  gfTick(dt,real);
+  gfTick(dt,real); gfGuideTick(dt,real);
 
   hurtT=Math.max(0,hurtT-dt); { const ho=hurtT>0?'1':'0'; if (EL_HURT&&EL_HURT.style.opacity!==ho) EL_HURT.style.opacity=ho; }
   if (W.state==='play'){
