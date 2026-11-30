@@ -134,17 +134,17 @@ const BAD  = [{k:'atk',label:'공격력 0.6배',mult:0.6,dur:15},{k:'spd',label:
 const BOSS_BASE={hp:700, spd:2.3, dmg:22, color:0x4b5563, shield:4, slamEvery:6, slamWarn:1.2, slamR:5.5, slamDmg:15, summonEvery:14};
 const WAVESETS = {
  zones:[
-  {name:'관세 해골병', n:4, hp:60, spd:2.2, dmg:8, color:0xe0434a},
-  {name:'물류 지연 해골 도적', n:6, hp:90, spd:2.6, dmg:10, color:0x8b5cf6},
-  {name:'산업 공동화 해골 장군', n:3, hp:90, spd:2.5, dmg:10, color:0x8b5cf6, boss:{...BOSS_BASE}}],
+  {name:'관세 해골병', n:4, hp:80, spd:2.2, dmg:11, color:0xe0434a},
+  {name:'물류 지연 해골 도적', n:6, hp:120, spd:2.6, dmg:14, color:0x8b5cf6},
+  {name:'산업 공동화 해골 장군', n:3, hp:120, spd:2.5, dmg:14, color:0x8b5cf6, boss:{...BOSS_BASE}}],
  general:[
-  {name:'해골 병사', n:4, hp:60, spd:2.2, dmg:8, color:0xe0434a},
-  {name:'해골 도적단', n:6, hp:90, spd:2.6, dmg:10, color:0x8b5cf6},
-  {name:'해골 장군', n:3, hp:90, spd:2.5, dmg:10, color:0x8b5cf6, boss:{...BOSS_BASE}}],
+  {name:'해골 병사', n:4, hp:80, spd:2.2, dmg:11, color:0xe0434a},
+  {name:'해골 도적단', n:6, hp:120, spd:2.6, dmg:14, color:0x8b5cf6},
+  {name:'해골 장군', n:3, hp:120, spd:2.5, dmg:14, color:0x8b5cf6, boss:{...BOSS_BASE}}],
  glacier:[
-  {name:'매연 해골', n:4, hp:55, spd:2.1, dmg:7, color:0xe0434a},
-  {name:'온실가스 해골 무리', n:5, hp:80, spd:2.4, dmg:9, color:0x8b5cf6},
-  {name:'온실가스 해골 대왕', n:2, hp:80, spd:2.4, dmg:9, color:0x8b5cf6, boss:{...BOSS_BASE, hp:620}}],
+  {name:'매연 해골', n:4, hp:75, spd:2.1, dmg:10, color:0xe0434a},
+  {name:'온실가스 해골 무리', n:5, hp:105, spd:2.4, dmg:12, color:0x8b5cf6},
+  {name:'온실가스 해골 대왕', n:2, hp:105, spd:2.4, dmg:12, color:0x8b5cf6, boss:{...BOSS_BASE, hp:620}}],
  teamwar:[{name:'조별 점령전', n:0, hp:1, spd:1, dmg:0, color:0xe0434a}],
  stage:[{name:'발판 서바이벌', n:0, hp:1, spd:1, dmg:0, color:0xe0434a}],
  live:[{name:'수업 모드', n:0, hp:1, spd:1, dmg:0, color:0xe0434a}],
@@ -160,13 +160,13 @@ const WAVESETS = {
   {name:'짙은 안개 정령 무리', n:0, hp:80, spd:2.1, dmg:10, color:0x8b5cf6, groups:[{n:5,at:0},{n:4,at:10},{n:5,at:22}]},
   {name:'거대한 안개 정령', n:0, hp:75, spd:2.0, dmg:10, color:0x8b5cf6, boss:{...BOSS_BASE, hp:700, spd:1.8, summonEvery:18}, groups:[{n:5,at:0},{n:4,at:20}]}],
  island:[
-  {name:'배송 방해 해골', n:3, hp:60, spd:2.2, dmg:8, color:0xe0434a, parcels:2},
-  {name:'상자 도둑 해골단', n:3, hp:80, spd:2.4, dmg:9, color:0x8b5cf6, parcels:3, thieves:[{at:5,n:1},{at:16,n:2}]},
-  {name:'해적 해골 선장', n:2, hp:90, spd:2.5, dmg:10, color:0x8b5cf6, boss:{...BOSS_BASE, hp:760}}],
+  {name:'배송 방해 해골', n:3, hp:80, spd:2.2, dmg:11, color:0xe0434a, parcels:2},
+  {name:'상자 도둑 해골단', n:3, hp:105, spd:2.4, dmg:12, color:0x8b5cf6, parcels:3, thieves:[{at:5,n:1},{at:16,n:2}]},
+  {name:'해적 해골 선장', n:2, hp:120, spd:2.5, dmg:14, color:0x8b5cf6, boss:{...BOSS_BASE, hp:760}}],
  defense:[
-  {name:'해골 선봉대', n:0, hp:60, spd:2.1, dmg:8, color:0xe0434a, groups:[{n:5,at:0},{n:5,at:9}]},
-  {name:'해골 돌격대', n:0, hp:80, spd:2.3, dmg:9, color:0x8b5cf6, groups:[{n:5,at:0},{n:4,at:6,runner:true},{n:5,at:14}]},
-  {name:'공성 해골 장군', n:0, hp:80, spd:2.3, dmg:10, color:0x8b5cf6, boss:{...BOSS_BASE, hp:800, spd:2.0, summonEvery:16}, groups:[{n:6,at:0},{n:4,at:16,runner:true},{n:5,at:28},{n:4,at:40,runner:true}]}]
+  {name:'해골 선봉대', n:0, hp:75, spd:2.1, dmg:10, color:0xe0434a, groups:[{n:5,at:0},{n:5,at:9}]},
+  {name:'해골 돌격대', n:0, hp:100, spd:2.3, dmg:12, color:0x8b5cf6, groups:[{n:5,at:0},{n:4,at:6,runner:true},{n:5,at:14}]},
+  {name:'공성 해골 장군', n:0, hp:100, spd:2.3, dmg:13, color:0x8b5cf6, boss:{...BOSS_BASE, hp:800, spd:2.0, summonEvery:16}, groups:[{n:6,at:0},{n:4,at:16,runner:true},{n:5,at:28},{n:4,at:40,runner:true}]}]
 };
 let WAVES = WAVESETS.zones;
 const BOSS_RULE='<b>보스 결투:</b> 보스는 처음 나올 때와 체력이 50%가 될 때 지식 방패를 세워요. 그때마다 보스가 직접 문제를 내거나, 보라색 빛줄기로 수정의 힘을 끌어와요(그 수정으로 달려가 퀴즈로 끊어요). 맞히면 방패가 깨지고 보스가 5초 휘청여요(이때 피해 1.5배). 틀리거나 늦으면 보스가 체력을 조금 회복하고 다시 시도해요';
@@ -246,11 +246,11 @@ const LEVELS={
 let LEVEL='normal'; try{ const l=localStorage.getItem('gsd-level'); if (LEVELS[l]) LEVEL=l; }catch(e){}
 /* 어려움·영웅에서 보스 앞에 끼워 넣는 웨이브 */
 const EXTRA_WAVE={
- zones:{name:'무역 장벽 해골 대부대', n:7, hp:95, spd:2.6, dmg:11, color:0x8b5cf6},
- general:{name:'해골 대부대', n:7, hp:95, spd:2.6, dmg:11, color:0x8b5cf6},
- glacier:{name:'매연 해골 대부대', n:7, hp:95, spd:2.6, dmg:11, color:0x8b5cf6},
- island:{name:'해적 해골 습격', n:4, hp:90, spd:2.5, dmg:10, color:0x8b5cf6, parcels:5, thieves:[{at:4,n:2},{at:18,n:2}]},
- defense:{name:'해골 대군세', n:0, hp:90, spd:2.4, dmg:10, color:0x8b5cf6, groups:[{n:6,at:0},{n:5,at:8,runner:true},{n:6,at:16},{n:4,at:24,runner:true}]}};
+ zones:{name:'무역 장벽 해골 대부대', n:7, hp:125, spd:2.6, dmg:15, color:0x8b5cf6},
+ general:{name:'해골 대부대', n:7, hp:125, spd:2.6, dmg:15, color:0x8b5cf6},
+ glacier:{name:'매연 해골 대부대', n:7, hp:115, spd:2.6, dmg:14, color:0x8b5cf6},
+ island:{name:'해적 해골 습격', n:4, hp:120, spd:2.5, dmg:14, color:0x8b5cf6, parcels:5, thieves:[{at:4,n:2},{at:18,n:2}]},
+ defense:{name:'해골 대군세', n:0, hp:115, spd:2.4, dmg:13, color:0x8b5cf6, groups:[{n:6,at:0},{n:5,at:8,runner:true},{n:6,at:16},{n:4,at:24,runner:true}]}};
 function wavesFor(key){ const base=WAVESETS[key]; const ex=EXTRA_WAVE[key]; if (!base||!ex||LEVELS[LEVEL].waves<4) return base; return base.slice(0,-1).concat([ex],base.slice(-1)); }
 let MODE='normal', HERO_OPEN=false, DIFF=1;
 /* 학교별 난이도: 0 보통 · 1 쉬움 · 2 아주 쉬움 (영웅 모드에는 적용 안 해요) */
