@@ -150,7 +150,7 @@ function spawnMob(def,isBoss,at){
   if (MAPK==='glacier'){ const dd=Math.hypot(x,z); if (dd>GL_R-1){ x*=(GL_R-1)/dd; z*=(GL_R-1)/dd; } }
   g.position.set(x,0,z); g.rotation.y=Math.atan2(P.x-x,P.z-z); scene.add(g);
   fx.burst(x,.4,z,isBoss?0x8a8f99:0xc9c2b0,isBoss?30:12,isBoss?6:3);
-  const K=MODE==='hero'?{hp:HERO.hp,dmg:HERO.dmg,spd:HERO.spd}:(()=>{ const L=LEVELS[LEVEL].k||{hp:1,dmg:1,spd:1}; return {hp:DIFF*EASEF.hp*L.hp,dmg:DIFF*EASEF.dmg*L.dmg,spd:(.9+.1*DIFF)*EASEF.spd*L.spd}; })();
+  const K=MODE==='hero'?{hp:HERO.hp,dmg:HERO.dmg,spd:HERO.spd}:(()=>{ const LV=LEVELS[LEVEL], L=(isBoss&&LV.bk)||LV.k||{hp:1,dmg:1,spd:1}; return {hp:DIFF*EASEF.hp*L.hp,dmg:DIFF*EASEF.dmg*L.dmg,spd:(.9+.1*DIFF)*EASEF.spd*L.spd}; })();
   if (PARTY.on){ const PK=partyK(); K.hp*=PK.hp; K.dmg*=PK.dmg; K.spd*=PK.spd; }   // 파티 판: 영웅 모드보다 더 세요
   const hp=Math.round((isBoss?def.boss.hp:def.hp)*K.hp*MOB_HP);
   const mats=c.mats; let em=-1;

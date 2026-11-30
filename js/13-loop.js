@@ -121,10 +121,12 @@ function frame(now){
       m.kbx*=Math.pow(.02,dt); m.kbz*=Math.pow(.02,dt);
       for (const o of mobs){ if (o===m||o.dying>=0) continue; const ox=m.x-o.x, oz=m.z-o.z, od=Math.hypot(ox,oz), min=m.r+o.r; if (od>0&&od<min){ m.x+=ox/od*(min-od)*.5; m.z+=oz/od*(min-od)*.5; } }
       resolve(m,m.r);
-      // 그래도 4초 넘게 제자리면(좁은 틈 · 몹끼리 끼임) 플레이어까지 걸어갈 수 있는 가까운 자리로 옮겨요
-      if (mv && d>3.5 && m.spd>0 && !m.boss){ const moved=Math.hypot(m.x-ox0,m.z-oz0); m.stuckT=moved<m.spd*slow*dt*.15?(m.stuckT||0)+dt:Math.max(0,(m.stuckT||0)-dt*2);
-        if (m.stuckT>4){ m.stuckT=0; const f=navField(MAPK==='defense'?m.x+dx:P.x,MAPK==='defense'?m.z+dz:P.z); if (f){ const N=NAV.N, ci=navCell(m.x), cj=navCell(m.z); let best=-1, bd=1e9;
-          for (let j=cj-6;j<=cj+6;j++) for (let i=ci-6;i<=ci+6;i++){ if (i<0||j<0||i>=N||j>=N) continue; const v=f[j*N+i]; if (v<0||!NAV.walk[j*N+i]) continue; const e=(i-ci)**2+(j-cj)**2; if (e>=4&&e<bd&&v<f[cj*N+ci]+999){ bd=e; best=j*N+i; } }
+      // 그래도 4초(보스 2.5초) 넘게 제자리면(좁은 틈 · 몹끼리 끼임) 플레이어까지 걸어갈 수 있는 가까운 자리로 옮겨요
+      // 보스는 몸이 커서 길찾기 칸 사이에 끼기 쉬워요: 둘레 2칸까지 빈 넓은 자리로 더 멀리(10칸)까지 찾아요
+      if (mv && d>3.5 && m.spd>0){ const moved=Math.hypot(m.x-ox0,m.z-oz0); m.stuckT=moved<m.spd*slow*dt*.15?(m.stuckT||0)+dt:Math.max(0,(m.stuckT||0)-dt*2);
+        if (m.stuckT>(m.boss?2.5:4)){ m.stuckT=0; const f=navField(MAPK==='defense'?m.x+dx:P.x,MAPK==='defense'?m.z+dz:P.z); if (f){ const N=NAV.N, ci=navCell(m.x), cj=navCell(m.z), R=m.boss?10:6, cl=m.boss?2:0; let best=-1, bd=1e9;
+          const roomy=(i,j)=>{ for (let b=-cl;b<=cl;b++) for (let a=-cl;a<=cl;a++){ const ii=i+a, jj=j+b; if (ii<0||jj<0||ii>=N||jj>=N||!NAV.walk[jj*N+ii]) return false; } return true; };
+          for (let j=cj-R;j<=cj+R;j++) for (let i=ci-R;i<=ci+R;i++){ if (i<0||j<0||i>=N||j>=N) continue; const v=f[j*N+i]; if (v<0||!NAV.walk[j*N+i]||(cl&&!roomy(i,j))) continue; const e=(i-ci)**2+(j-cj)**2; if (e>=4&&e<bd&&v<f[cj*N+ci]+999){ bd=e; best=j*N+i; } }
           if (best>=0){ fx.burst(m.x,.6,m.z,0xcfd6e6,10,3); m.x=best%N-NAV.O; m.z=((best/N)|0)-NAV.O; fx.burst(m.x,.6,m.z,0xcfd6e6,10,3); } } } }
       m.g.rotation.y=Math.atan2(nvx,nvz);
       m.atkCd=Math.max(0,m.atkCd-dt);
