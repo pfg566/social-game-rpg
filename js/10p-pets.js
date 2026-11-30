@@ -486,12 +486,14 @@ function petUpdate(p,dt,now){
   const wf=(typeof VL!=='undefined'&&VL.on&&MAPK==='village'&&VL.ks)?VL.ks:1;
   if (p.R){ p.R.inVil=typeof VL!=='undefined'&&VL.on&&MAPK==='village'; p.R.wf=wf; }
   const side=(fly?.95:1.3)*wf, back=(fly?.8:1.25)*wf, k=st.k;
-  const ix=PV.x-oz*side+ox*.35*wf, iz=PV.z+ox*side+oz*.35*wf;               // 서 있을 때 자리: 주인 오른쪽 조금 앞
+  // 로비(게임 밖)에서는 캐릭터를 돌려 봐도 펫은 화면 기준 제자리 (주인 기준이면 캐릭터를 돌릴 때 펫이 둘레를 따라 돌아요)
+  const scr=W.state!=='play';
+  const ix=scr?PV.x+cz*side+cx*.35:PV.x-oz*side+ox*.35*wf, iz=scr?PV.z-cx*side+cz*.35:PV.z+ox*side+oz*.35*wf;   // 서 있을 때 자리: 주인 오른쪽 조금 앞
   const mx=PV.x-fx*back+fz*.55*wf, mz=PV.z-fz*back-fx*.55*wf;                // 달릴 때 자리(뒤쪽 옆)
   PT.set(ix*(1-k)+mx*k, PV.y, iz*(1-k)+mz*k);
   if (shop) PT.set(PV.x+1.6,PV.y,PV.z+.35);   // 상점 미리보기: 캐릭터 오른쪽에 넉넉히
   const camYaw=Math.atan2(cx,cz), ownYaw=Math.atan2(ox,oz);
-  if (!st.pos||jump>6||st.pos.distanceTo(PT)>12){ st.pos=PT.clone(); st.yaw=shop?camYaw:ownYaw; st.v=0; }
+  if (!st.pos||jump>6||st.pos.distanceTo(PT)>12){ st.pos=PT.clone(); st.yaw=(shop||scr)?camYaw:ownYaw; st.v=0; }
   const dx=PT.x-st.pos.x, dz=PT.z-st.pos.z, dist=Math.hypot(dx,dz);
   // 도착하면 조금 흔들려도 가만히: 멀어지면(0.6 넘게) 다시 출발
   if (st.arr && dist>.6) st.arr=false; if (!st.arr && dist<.08) st.arr=true;
@@ -506,7 +508,7 @@ function petUpdate(p,dt,now){
   st.fy=damp(st.fy,lift,sleep?1.5:3,dt);
   st.pos.y=damp(st.pos.y,PV.y,10,dt);
   // 방향: 움직이면 가는 쪽, 멈추면 주인과 같은 쪽(주인 쪽으로 살짝 고개) · 상점에서는 화면 쪽
-  const tyaw=moving?Math.atan2(dx,dz):shop?camYaw-.45:ownYaw+.3;
+  const tyaw=moving?Math.atan2(dx,dz):(shop||scr)?camYaw-.45:ownYaw+.3;
   st.yaw=angLerp(st.yaw,tyaw,Math.min(1,dt*(moving?8:3)));
   st.t+=dt;
   // 반응(맞힘: 폴짝 + 한 바퀴 / 틀림: 시무룩)
