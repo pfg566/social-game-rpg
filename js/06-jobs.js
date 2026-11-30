@@ -43,7 +43,7 @@ function jobLook(){ return jobLookFor(JOB); }
 const MOUSE={x:0,y:0,on:false,held:false}, aimRay=new THREE.Raycaster(), aimPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0), aimHit=new THREE.Vector3(), _aimNDC=new THREE.Vector2();
 const ARROW_MISS=.15;   // 밸런스: 25% → 15%
 const MAGE_MOUSE_ASSIST=Math.cos(80*Math.PI/180);   // 마법사: 마우스 쪽 80도(거의 앞쪽 반원) 안의 적을 알아서 맞혀요
-const MAGE_SHOTS=3, MAGE_DMG=15, MAGE_DMG_BIG=25, MAGE_SEEK=10;   // 한 번에 구슬 3개 · 잡몹 상향에 맞춰 소폭 보정(13→15, 22→25)
+const MAGE_SHOTS=3, MAGE_DMG=12, MAGE_DMG_BIG=20, MAGE_SEEK=10;   // 한 번에 구슬 3개(광역 중첩 감안해 12 · 강화 20)
 const AIM_ASSIST=Math.cos(10*Math.PI/180), ARROW_RANGE=11, ORB_RANGE=9, MAGE_AIM=8;
 function mouseAimDir(){
   if (!MOUSE.on) return null;
@@ -192,12 +192,12 @@ function orbBurst(p){
   const E=ELEM[p.el], hit=mobsNear(p.x,p.z,p.r);
   fx.shock(p.x,p.z,p.r); impactFx(p.x,1.2,p.z,E.color,p.big?4.2:3); fx.burst(p.x,1.1,p.z,E.color,p.big?26:14,5);
   let n=0;
-  for (const m of hit){ const crit=!!(W.up&&W.up.crit>0)&&Math.random()<critChance(); if (hitMob(m,p.dmg*atkMult()*(crit?CRIT_MULT:1),p.x,p.z,.8,E.css,n===0,{stun:.25,crit})) n++;
+  for (const m of hit){ const crit=!!(W.up&&W.up.crit>0)&&Math.random()<critChance(); if (hitMob(m,p.dmg*atkMult()*(crit?CRIT_MULT:1),p.x,p.z,.12,E.css,n===0,{noStun:true,crit})) n++;
     if (p.el==='fire') burn(m,2.5,6); else if (p.el==='ice') slowMob(m,2,.5); }
   if (p.el==='bolt' && hit.length){ // 옆 적에게 튀는 번개
     const done=new Set(hit); let from=hit[0];
     for (let k=0;k<2;k++){ const nx=mobs.filter(m=>m.dying<0&&!done.has(m)&&Math.hypot(m.x-from.x,m.z-from.z)<5.5).sort((a,b)=>Math.hypot(a.x-from.x,a.z-from.z)-Math.hypot(b.x-from.x,b.z-from.z))[0];
-      if (!nx) break; done.add(nx); boltLine(from,nx); hitMob(nx,p.dmg*.6*atkMult(),from.x,from.z,.4,E.css,false,{stun:.35}); from=nx; } }
+      if (!nx) break; done.add(nx); boltLine(from,nx); hitMob(nx,p.dmg*.6*atkMult(),from.x,from.z,.1,E.css,false,{noStun:true}); from=nx; } }
   if (n){ hitStop=Math.max(hitStop,.04); SFX.hit(p.big); }
 }
 /* 번개 줄기 */
