@@ -66,8 +66,9 @@ addEventListener('online',()=>{ flushPending(); });
 
 async function checkAdmin(user){
   if (!user || user.isAnonymous || !user.email || !user.emailVerified) return false;
-  if (user.email.toLowerCase()===String(window.OWNER_EMAIL).toLowerCase()) return true;
-  try{ const snap=await fbDb.ref('admins/'+emailKey(user.email)).once('value'); return snap.val()===true; }catch(e){ return false; }
+  let on=false; try{ on=(await fbDb.ref('admins/'+emailKey(user.email)).once('value')).val()===true; }catch(e){}
+  if (!on && await window.ownerIs(user.email)){ on=true; try{ await fbDb.ref('admins/'+emailKey(user.email)).set(true); }catch(e){} }   // 처음 만든 계정: 관리자 목록에 스스로 등록
+  return on;
 }
 function initFirebase(){
   if (!window.firebase || !window.FIREBASE_CONFIG){ $('#netWarn').hidden=false; $('#netWarn').textContent='저장 서버에 연결하지 못했어요. 게임은 할 수 있지만 결과가 저장되지 않아요. 선생님께 알려 주세요.'; return; }

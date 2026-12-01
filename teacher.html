@@ -625,7 +625,7 @@ tr.aw-top3 td{background:#fff8dc}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="firebase-config.js"></script>
+<script src="firebase-config.js?v=20261201own"></script>
 <script>
 (function(){
 const $=s=>document.querySelector(s);
@@ -645,8 +645,9 @@ function gOn(ref,ev,cb,err){ ref.on(ev,cb,err); G_REFS.push([ref,ev,cb]); }
 function gOffAll(){ G_REFS.forEach(([r,ev,cb])=>{ try{ r.off(ev,cb); }catch(e){} }); G_REFS=[]; }
 async function isAdmin(u){
   if (!u||u.isAnonymous||!u.email||!u.emailVerified) return false;
-  if (u.email.toLowerCase()===String(window.OWNER_EMAIL).toLowerCase()) return true;
-  try{ return (await db.ref('admins/'+emailKey(u.email)).once('value')).val()===true; }catch(e){ return false; }
+  let on=false; try{ on=(await db.ref('admins/'+emailKey(u.email)).once('value')).val()===true; }catch(e){}
+  if (!on && await window.ownerIs(u.email)){ on=true; try{ await db.ref('admins/'+emailKey(u.email)).set(true); }catch(e){} }   // 처음 만든 계정: 관리자 목록에 스스로 등록
+  return on;
 }
 $('#login').addEventListener('click',async()=>{
   try{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }
@@ -1278,18 +1279,16 @@ $('#rsPrint').addEventListener('click',()=>{
 
 /* 함께 볼 선생님 */
 function loadAdmins(){
-  const ownerKey=emailKey(window.OWNER_EMAIL);
   gOn(db.ref('admins'),'value',snap=>{
     const v=snap.val()||{}, meKey=emailKey((auth.currentUser||{}).email||'');
-    const items=[`<li><span>${esc(window.OWNER_EMAIL)} <small style="color:var(--muted)">(처음 만든 계정)</small></span></li>`].concat(
-      Object.keys(v).filter(k=>v[k]===true&&k!==ownerKey).map(k=>`<li><span>${esc(k.replace(/,/g,'.'))}${k===meKey?' <small style="color:var(--muted)">(나)</small>':''}</span>${k===meKey?'':`<button class="link" data-del-admin="${esc(k)}">빼기</button>`}</li>`));
+    const items=[].concat(
+      Object.keys(v).filter(k=>v[k]===true).map(k=>`<li><span>${esc(k.replace(/,/g,'.'))}${k===meKey?' <small style="color:var(--muted)">(나)</small>':''}</span>${k===meKey?'':`<button class="link" data-del-admin="${esc(k)}">빼기</button>`}</li>`));
     $('#adminList').innerHTML=items.join('');
   },()=>{ $('#adminMsg').className='msg err'; $('#adminMsg').textContent='목록을 불러오지 못했어요.'; });
 }
 $('#adminAdd').addEventListener('click',async()=>{
   const e=$('#adminEmail').value.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)||/[#$\[\]\/]/.test(e)){ $('#adminMsg').className='msg err'; $('#adminMsg').textContent='이메일 주소를 다시 확인해 주세요.'; return; }
-  if (e===String(window.OWNER_EMAIL).toLowerCase()){ $('#adminMsg').className='msg'; $('#adminMsg').textContent='처음 만든 계정은 이미 등록되어 있어요.'; return; }
   try{ await db.ref('admins/'+emailKey(e)).set(true); $('#adminEmail').value=''; $('#adminMsg').className='msg ok'; $('#adminMsg').textContent=`${e} 계정을 추가했어요.`; }
   catch(err){ $('#adminMsg').className='msg err'; $('#adminMsg').textContent='추가하지 못했어요. 보안 규칙이 올라가 있는지 확인해 주세요.'; }
 });
