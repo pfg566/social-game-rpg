@@ -24,7 +24,8 @@ const P2={
   //  동작: 서 있기 · 달리기 · 3단 베기 · 막기 · 무릎 꿇기 → 베기 3개는 기사 연속 베기에, 돌진 · 회전 베기 · 반격도 베기 동작으로, 쓰러질 때 무릎 꿇기
   //  구르기 · 맞기 · 만세 동작은 없어요 (원래 동작 없이 넘어가요) · runRef: 달리기 발 빠르기(키 1.046 → 2.15)
   //  walkH: 노을 마을에서 루미처럼 1초에 키의 0.44배로 천천히 (걷기 동작이 없어서 Knight_Run을 천천히 돌려요)
-  rsk:{model:'p_rsk',own:true,base:'knight',h:2.19,fitSkin:true,runRef:4.91,walkRef:2.64,runMax:2.0,walkH:.44,
+    //  vh: 노을 마을 크기 맞춤용 키 (바보털을 빼면 루미와 같아서 루미의 h 2.15) · spd: 마을에서 루미처럼 0.75배 빠르기
+  rsk:{model:'p_rsk',own:true,base:'knight',h:2.19,vh:2.15,spd:.75,fitSkin:true,runRef:4.91,walkRef:2.64,runMax:2.0,walkH:.44,
     map:{idle:'Knight_Idle',run:'Knight_Sprint',walk:'Knight_Run',slashH:'Knight_Attack_1',slashD:'Knight_Attack_2',chop:'Knight_Attack_3',block:'Knight_Block',blocking:'Knight_Block',
          blockAtk:'Knight_Attack_2',stab:'Knight_Attack_3',whirl:'Knight_Attack_1',death:'Knight_Kneel'}}
 };

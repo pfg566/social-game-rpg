@@ -431,7 +431,8 @@ function villageReset(){
   VL.on=true; VL.yaw=.3; VL.pitch=.2; VL.dist=6.5; VL.door=null; VL.run=false; VL.slow=1; VL.camAt=null; VL.camD=null;
   P.x=5.6; P.z=8.2; P.fx=0; P.fz=-1; W.nextWaveAt=-1; W.nextQuiz=1e9; W.snapCam=true;
   // 캐릭터 키를 마을 크기(약 1.75)에 맞춰요
-  pg.scale.setScalar(1); if (knight){ const h=charHeight(knight.root); VL.ks=h>.3?1.75/h:1; } pg.scale.setScalar(VL.ks);
+  // 따로 만든 캐릭터(루미 · 목도리 기사)는 정해 둔 키(vh 또는 h)로: 상자로 재면 칼 궤적 · 줄인 머리 뼈 때문에 실제보다 크게 재져서 마을에서 작아 보여요
+  pg.scale.setScalar(1); if (knight){ const D=knight.own&&P2[knight.pkey], h=D?(D.vh||D.h):charHeight(knight.root); VL.ks=h>.3?1.75/h:1; } pg.scale.setScalar(VL.ks);
   camera.fov=55; camera.updateProjectionMatrix();
   vlSetSky(false); if (VL.rays) VL.rays.enabled=false;
   const C=QUALITY[QCUR]||QUALITY.medium; if (VL.grass){ bladeLOD(VL.grass,QCUR!=='high'); VL.grass.geometry.instanceCount=Math.floor(VL.grass.geometry.userData.max*C.vlGrass); VL.grass.visible=C.vlGrass>0; }
