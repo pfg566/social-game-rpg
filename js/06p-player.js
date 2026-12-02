@@ -24,7 +24,7 @@ const P2={
   //  동작: 서 있기 · 달리기 · 3단 베기 · 막기 · 무릎 꿇기 → 베기 3개는 기사 연속 베기에, 돌진 · 회전 베기 · 반격도 베기 동작으로, 쓰러질 때 무릎 꿇기
   //  구르기 · 맞기 · 만세 동작은 없어요 (원래 동작 없이 넘어가요) · runRef: 달리기 발 빠르기(키 1.046 → 2.15)
   //  walkH: 노을 마을에서 루미처럼 1초에 키의 0.44배로 천천히 (걷기 동작이 없어서 Knight_Run을 천천히 돌려요)
-  rsk:{model:'p_rsk',own:true,base:'knight',h:2.15,runRef:4.51,walkRef:2.45,runMax:2.0,walkH:.44,
+  rsk:{model:'p_rsk',own:true,base:'knight',h:2.13,runRef:4.47,walkRef:2.43,runMax:2.0,walkH:.44,
     map:{idle:'Knight_Idle',run:'Knight_Sprint',walk:'Knight_Run',slashH:'Knight_Attack_1',slashD:'Knight_Attack_2',chop:'Knight_Attack_3',block:'Knight_Block',blocking:'Knight_Block',
          blockAtk:'Knight_Attack_2',stab:'Knight_Attack_3',whirl:'Knight_Attack_1',death:'Knight_Kneel'}}
 };
@@ -35,7 +35,8 @@ function ownSpeeds(D,clips){ const M=P2[D.base||'mage'].map, out={};
   return out; }
 function makePlayerChar(job){
   const D=P2[job], src=GL[D.model]; let root=THREE.SkeletonUtils.clone(src.scene);
-  if (D.own){ const bb=src.userData.bb||(src.userData.bb=new THREE.Box3().setFromObject(src.scene)), inner=root;   // 키를 맞추는 크기는 안쪽에 (로비 등에서 root 크기를 바꿔도 그대로)
+  if (D.own){ const bb=src.userData.bb||(src.userData.bb=(()=>{ const b=new THREE.Box3(); src.scene.updateMatrixWorld(true);   // 칼 궤적처럼 보이지 않는 효과 조각은 키 재기에서 빼요
+      src.scene.traverse(o=>{ if (o.isMesh&&!/Trail|afterimage/i.test(o.name+' '+(o.material&&o.material.name||''))) b.expandByObject(o); }); return b; })()), inner=root;   // 키를 맞추는 크기는 안쪽에 (로비 등에서 root 크기를 바꿔도 그대로)
     inner.scale.setScalar(D.h/Math.max(.01,bb.max.y-bb.min.y)); root=new THREE.Group(); root.add(inner); root.userData.inner=inner; }
   const mats=[], native=[]; let head=null, skel=null;
   root.traverse(o=>{ if (o.isMesh&&/Trail|afterimage/i.test(o.name+' '+(o.material&&o.material.name||''))){   // 칼 궤적(목도리 기사): 툰 재질 대신 빛나는 반투명, 그림자 없음
