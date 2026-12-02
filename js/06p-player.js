@@ -19,12 +19,12 @@ const P2={
   //  spd: 노을 마을에서 움직이는 빠르기 배율 (전투는 직업 빠르기를 따라요) · bob: 달릴 때 몸을 살짝 숙이고 통통 튀게 (새 달리기 동작에 이미 들어 있어서 루미는 꺼 둬요)
   lumi:{model:'p_lumi',own:true,base:'mage',h:2.15,runRef:5.08,walkRef:.88,walkH:.44,runMax:1.6,spd:.75,
     map:{idle:'Staff_Idle',walk:'Staff_Walk',jog:'Staff_Jog',run:'Staff_Run',cast:'Staff_Cast',castBig:'Staff_Cast',ult:'Staff_Cast',hit:'Staff_Hit',death:'Staff_LieDown'}},
-  // 새 기사 '빨간 목도리 기사' (시험 · 선생님만, RedScarfKnight4.glb = Red_Scarf_Swordsman_v4 · 텍스처 1024로 줄임 · 베기 때 금빛 칼 궤적)
+  // 새 기사 '빨간 목도리 기사' (시험 · 선생님만, RedScarfKnight5.glb = Red_Scarf_Swordsman_v5 (전체 ×1.10 · 머리 ×0.905) · 텍스처 1024로 줄임 · 베기 때 금빛 칼 궤적)
   //  전력질주(Knight_Sprint 0.48초, 1초에 키의 2.1배)를 평소 달리기로 · 예전 달리기(Knight_Run, 키의 1.1배)는 노을 마을에서 천천히 걸을 때
   //  동작: 서 있기 · 달리기 · 3단 베기 · 막기 · 무릎 꿇기 → 베기 3개는 기사 연속 베기에, 돌진 · 회전 베기 · 반격도 베기 동작으로, 쓰러질 때 무릎 꿇기
   //  구르기 · 맞기 · 만세 동작은 없어요 (원래 동작 없이 넘어가요) · runRef: 달리기 발 빠르기(키 1.046 → 2.15)
   //  walkH: 노을 마을에서 루미처럼 1초에 키의 0.44배로 천천히 (걷기 동작이 없어서 Knight_Run을 천천히 돌려요)
-  rsk:{model:'p_rsk',own:true,base:'knight',h:2.13,runRef:4.47,walkRef:2.43,runMax:2.0,walkH:.44,
+  rsk:{model:'p_rsk',own:true,base:'knight',h:2.10,fitSkin:true,runRef:4.70,walkRef:2.53,runMax:2.0,walkH:.44,
     map:{idle:'Knight_Idle',run:'Knight_Sprint',walk:'Knight_Run',slashH:'Knight_Attack_1',slashD:'Knight_Attack_2',chop:'Knight_Attack_3',block:'Knight_Block',blocking:'Knight_Block',
          blockAtk:'Knight_Attack_2',stab:'Knight_Attack_3',whirl:'Knight_Attack_1',death:'Knight_Kneel'}}
 };
@@ -36,7 +36,11 @@ function ownSpeeds(D,clips){ const M=P2[D.base||'mage'].map, out={};
 function makePlayerChar(job){
   const D=P2[job], src=GL[D.model]; let root=THREE.SkeletonUtils.clone(src.scene);
   if (D.own){ const bb=src.userData.bb||(src.userData.bb=(()=>{ const b=new THREE.Box3(); src.scene.updateMatrixWorld(true);   // 칼 궤적처럼 보이지 않는 효과 조각은 키 재기에서 빼요
-      src.scene.traverse(o=>{ if (o.isMesh&&!/Trail|afterimage/i.test(o.name+' '+(o.material&&o.material.name||''))) b.expandByObject(o); }); return b; })()), inner=root;   // 키를 맞추는 크기는 안쪽에 (로비 등에서 root 크기를 바꿔도 그대로)
+      const skip=o=>/Trail|afterimage/i.test(o.name+' '+(o.material&&o.material.name||''));
+      if (D.fitSkin){ const v=new THREE.Vector3();   // fitSkin: 뼈 크기까지 반영한 실제 모습으로 재요 (머리 뼈를 줄인 모델은 상자로 재면 실제보다 크게 나와요)
+        src.scene.traverse(o=>{ if (!o.isMesh||skip(o)) return; const n=o.geometry.attributes.position.count;
+          for (let i=0;i<n;i+=3){ if (o.isSkinnedMesh) o.boneTransform(i,v); else v.fromBufferAttribute(o.geometry.attributes.position,i); v.applyMatrix4(o.matrixWorld); b.expandByPoint(v); } }); return b; }
+      src.scene.traverse(o=>{ if (o.isMesh&&!skip(o)) b.expandByObject(o); }); return b; })()), inner=root;   // 키를 맞추는 크기는 안쪽에 (로비 등에서 root 크기를 바꿔도 그대로)
     inner.scale.setScalar(D.h/Math.max(.01,bb.max.y-bb.min.y)); root=new THREE.Group(); root.add(inner); root.userData.inner=inner; }
   const mats=[], native=[]; let head=null, skel=null;
   root.traverse(o=>{ if (o.isMesh&&/Trail|afterimage/i.test(o.name+' '+(o.material&&o.material.name||''))){   // 칼 궤적(목도리 기사): 툰 재질 대신 빛나는 반투명, 그림자 없음
@@ -73,7 +77,7 @@ function modeRunTs(c,sp){ return c&&c.own&&c.runRef?Math.min(c.runMax||2,Math.ma
 const RSK={loading:false,err:false};
 function rskOn(){ return typeof rskPicked==='function'&&rskPicked()&&!(typeof SHOP!=='undefined'&&SHOP.open); }
 function rskLoad(){ if (GL.p_rsk||RSK.loading||RSK.err) return; RSK.loading=true; if (typeof renderJobPick==='function') renderJobPick();
-  new THREE.GLTFLoader().load('models/p2/RedScarfKnight4.glb?v=20261202',g=>{ GL.p_rsk=g; RSK.loading=false;
+  new THREE.GLTFLoader().load('models/p2/RedScarfKnight5.glb?v=20261203',g=>{ GL.p_rsk=g; RSK.loading=false;
     if (typeof lobbyAddSkin==='function') lobbyAddSkin('rsk');
     if (typeof renderJobPick==='function') renderJobPick();
     if (WORLD_READY && W.state!=='play') applyLook(); },
