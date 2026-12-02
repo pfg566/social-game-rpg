@@ -22,7 +22,8 @@ const P2={
   // 새 기사 '빨간 목도리 기사' (시험 · 선생님만, RedScarfKnight1.glb = Red_Scarf_Knight_Run_Combo · 텍스처 1024로 줄임)
   //  동작: 서 있기 · 달리기 · 3단 베기 · 막기 · 무릎 꿇기 → 베기 3개는 기사 연속 베기에, 돌진 · 회전 베기 · 반격도 베기 동작으로, 쓰러질 때 무릎 꿇기
   //  구르기 · 맞기 · 만세 동작은 없어요 (원래 동작 없이 넘어가요) · runRef: 달리기 발 빠르기(키 1.046 → 2.15)
-  rsk:{model:'p_rsk',own:true,base:'knight',h:2.15,runRef:2.45,runMax:2.0,
+  //  walkH: 노을 마을에서 루미처럼 1초에 키의 0.44배로 천천히 (걷기 동작이 없어서 달리기 동작을 천천히 돌려요)
+  rsk:{model:'p_rsk',own:true,base:'knight',h:2.15,runRef:2.45,runMax:2.0,walkH:.44,
     map:{idle:'Knight_Idle',run:'Knight_Run',slashH:'Knight_Attack_1',slashD:'Knight_Attack_2',chop:'Knight_Attack_3',block:'Knight_Block',blocking:'Knight_Block',
          blockAtk:'Knight_Attack_2',stab:'Knight_Attack_3',whirl:'Knight_Attack_1',death:'Knight_Kneel'}}
 };
