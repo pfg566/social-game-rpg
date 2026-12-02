@@ -19,7 +19,7 @@ const P2={
   //  spd: 노을 마을에서 움직이는 빠르기 배율 (전투는 직업 빠르기를 따라요) · bob: 달릴 때 몸을 살짝 숙이고 통통 튀게 (새 달리기 동작에 이미 들어 있어서 루미는 꺼 둬요)
   lumi:{model:'p_lumi',own:true,base:'mage',h:2.15,runRef:5.08,walkRef:.88,walkH:.44,runMax:1.6,spd:.75,
     map:{idle:'Staff_Idle',walk:'Staff_Walk',jog:'Staff_Jog',run:'Staff_Run',cast:'Staff_Cast',castBig:'Staff_Cast',ult:'Staff_Cast',hit:'Staff_Hit',death:'Staff_LieDown'}},
-  // 새 기사 '빨간 목도리 기사' (시험 · 선생님만, RedScarfKnight3.glb = Red_Scarf_Swordsman_v3 · 텍스처 1024로 줄임 · 베기 때 금빛 칼 궤적)
+  // 새 기사 '빨간 목도리 기사' (시험 · 선생님만, RedScarfKnight4.glb = Red_Scarf_Swordsman_v4 · 텍스처 1024로 줄임 · 베기 때 금빛 칼 궤적)
   //  전력질주(Knight_Sprint 0.48초, 1초에 키의 2.1배)를 평소 달리기로 · 예전 달리기(Knight_Run, 키의 1.1배)는 노을 마을에서 천천히 걸을 때
   //  동작: 서 있기 · 달리기 · 3단 베기 · 막기 · 무릎 꿇기 → 베기 3개는 기사 연속 베기에, 돌진 · 회전 베기 · 반격도 베기 동작으로, 쓰러질 때 무릎 꿇기
   //  구르기 · 맞기 · 만세 동작은 없어요 (원래 동작 없이 넘어가요) · runRef: 달리기 발 빠르기(키 1.046 → 2.15)
@@ -72,7 +72,7 @@ function modeRunTs(c,sp){ return c&&c.own&&c.runRef?Math.min(c.runMax||2,Math.ma
 const RSK={loading:false,err:false};
 function rskOn(){ return typeof rskPicked==='function'&&rskPicked()&&!(typeof SHOP!=='undefined'&&SHOP.open); }
 function rskLoad(){ if (GL.p_rsk||RSK.loading||RSK.err) return; RSK.loading=true; if (typeof renderJobPick==='function') renderJobPick();
-  new THREE.GLTFLoader().load('models/p2/RedScarfKnight3.glb?v=20261202',g=>{ GL.p_rsk=g; RSK.loading=false;
+  new THREE.GLTFLoader().load('models/p2/RedScarfKnight4.glb?v=20261202',g=>{ GL.p_rsk=g; RSK.loading=false;
     if (typeof lobbyAddSkin==='function') lobbyAddSkin('rsk');
     if (typeof renderJobPick==='function') renderJobPick();
     if (WORLD_READY && W.state!=='play') applyLook(); },
