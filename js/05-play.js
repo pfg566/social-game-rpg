@@ -287,7 +287,10 @@ const RUN_SPEED={knight:3.43, minion:2.42, boss:.72*2.05};   // 각 달리기 �
 const UPPER_BONES=new Set(['spine','chest','upperarml','lowerarml','wristl','handl','handslotl','upperarmr','lowerarmr','wristr','handr','handslotr','head','elbowIKl','handIKl','elbowIKr','handIKr',
   // Mixamo 뼈대(루미 등): 이름의 ':'는 three.js가 지워요
   'mixamorigSpine','mixamorigSpine1','mixamorigSpine2','mixamorigNeck','mixamorigHead','mixamorigLeftShoulder','mixamorigLeftArm','mixamorigLeftForeArm','mixamorigLeftHand',
-  'mixamorigRightShoulder','mixamorigRightArm','mixamorigRightForeArm','mixamorigRightHand']);
+  'mixamorigRightShoulder','mixamorigRightArm','mixamorigRightForeArm','mixamorigRightHand',
+  // 빨간 목도리 기사 뼈대
+  'Knight_Spine','Knight_Chest','Knight_Neck','Knight_Head','Knight_Cape','Knight_Pauldron_R','Knight_LeftShoulder','Knight_LeftArm','Knight_LeftForeArm','Knight_LeftHand',
+  'Knight_RightShoulder','Knight_RightArm','Knight_RightForeArm','Knight_RightHand']);
 const ATK_KEYS=['slashH','slashD','chop','shoot','cast'];
 function partClip(clip,upper,name){ return new THREE.AnimationClip(name,clip.duration,clip.tracks.filter(t=>UPPER_BONES.has(t.name.split('.')[0])===upper)); }
 function setupKnightLayers(k){

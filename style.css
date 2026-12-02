@@ -1142,3 +1142,8 @@ body.village #hud, body.village #skillbar, body.village #hint, body.village #tou
 .gg-edge em{position:absolute;top:42px;left:50%;transform:translateX(-50%);white-space:nowrap;font-style:normal;font-size:12px;color:#fff;background:rgba(24,28,40,.8);padding:1px 6px;border-radius:8px}
 .gg-edge.wait{filter:grayscale(.8);opacity:.7}
 body.runner .gg-edge,body.stagemode .gg-edge,body.twmode .gg-edge{display:none!important}
+
+/* 시험 캐릭터 2명(루미 · 목도리 기사)까지 5칸 */
+.jobpick .jobs.five{grid-template-columns:repeat(5,1fr)}
+.jobpick .jobs.five button small{font-size:10px}
+.jobpick .jobs.five button b{font-size:14px}

@@ -21,20 +21,21 @@ function ensureLobby(){
     glow.rotation.x=-Math.PI/2; g.add(glow); c.glow=glow;
     LOBBY.chars[j]=c;
   });
-  lobbyAddLumi();
+  lobbyAddLumi(); lobbyAddSkin('rsk');
   dressLobby();
 }
 /* 새 마법사 루미(시험): 모델을 다 불러오면 로비 무대에도 세워요. 마법사를 고르고 루미 칸을 누르면 마법사 대신 보여요 */
-function lobbyAddLumi(){
-  if (!LOBBY.g || LOBBY.chars.lumi || !GL.p_lumi) return;
-  const c=makePlayerChar('lumi'); c.root.visible=false; LOBBY.g.add(c.root); c.anim.setBase('idle');
+function lobbyAddLumi(){ lobbyAddSkin('lumi'); }
+function lobbyAddSkin(key){
+  if (!LOBBY.g || LOBBY.chars[key] || !GL[P2[key].model]) return;
+  const c=makePlayerChar(key); c.root.visible=false; LOBBY.g.add(c.root); c.anim.setBase('idle');
   const ring=new THREE.Mesh(new THREE.RingGeometry(.62,.9,40),new THREE.MeshBasicMaterial({color:0xffc531,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,toneMapped:false}));
   ring.rotation.x=-Math.PI/2; LOBBY.g.add(ring); c.ring=ring;
   const glow=new THREE.Mesh(new THREE.CircleGeometry(.62,32),new THREE.MeshBasicMaterial({color:0xffe9a0,transparent:true,opacity:0,depthWrite:false,toneMapped:false}));
   glow.rotation.x=-Math.PI/2; LOBBY.g.add(glow); c.glow=glow;
-  LOBBY.chars.lumi=c;
+  LOBBY.chars[key]=c;
 }
-const lobbyKey=()=>(JOB==='mage'&&typeof lumiOn==='function'&&lumiOn()&&LOBBY.chars.lumi)?'lumi':JOB;
+const lobbyKey=()=>(JOB==='mage'&&typeof lumiOn==='function'&&lumiOn()&&LOBBY.chars.lumi)?'lumi':(JOB==='knight'&&typeof rskOn==='function'&&rskOn()&&LOBBY.chars.rsk)?'rsk':JOB;
 async function dressLobby(){
   if (!LOBBY.g) return; const t=++LOBBY.tok;
   // 직업마다 자기 차림으로 (10-shop.js · applyLook이 로비 캐릭터도 함께 입혀요)
@@ -93,7 +94,7 @@ function loginTick(real,dt){
   LOBBY_JOBS.forEach((j,i)=>{ const c=LOBBY.chars[j]; if (!c) return;
     c.root.visible=true; c.ring.visible=c.glow.visible=false; c.root.scale.setScalar(1.05);
     c.root.position.set((i-1)*1.55,STAGE_Y,i===1?.35:-.15); c.root.rotation.y=(i-1)*-.28+Math.sin(real*.5+i)*.06; c.mixer.update(dt); });
-  if (LOBBY.chars.lumi) LOBBY.chars.lumi.root.visible=false;   // 로그인 화면은 원래 세 직업만
+  ['lumi','rsk'].forEach(k=>{ if (LOBBY.chars[k]) LOBBY.chars[k].root.visible=false; });   // 로그인 화면은 원래 세 직업만
   LOBBY.last=null;
   const W0=innerWidth, H0=innerHeight, tn=Math.tan(camera.fov*Math.PI/360), wide=W0>=900;
   const rc=lobbyRect('login',W0,H0);

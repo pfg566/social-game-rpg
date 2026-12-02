@@ -18,7 +18,13 @@ const P2={
   //  구르기(dodge) · 만세(cheer) 동작은 없어요 → 순간이동은 원래 동작 없이 · 이기면 가만히 서 있어요
   //  spd: 노을 마을에서 움직이는 빠르기 배율 (전투는 직업 빠르기를 따라요) · bob: 달릴 때 몸을 살짝 숙이고 통통 튀게 (새 달리기 동작에 이미 들어 있어서 루미는 꺼 둬요)
   lumi:{model:'p_lumi',own:true,base:'mage',h:2.15,runRef:5.08,walkRef:.88,walkH:.44,runMax:1.6,spd:.75,
-    map:{idle:'Staff_Idle',walk:'Staff_Walk',jog:'Staff_Jog',run:'Staff_Run',cast:'Staff_Cast',castBig:'Staff_Cast',ult:'Staff_Cast',hit:'Staff_Hit',death:'Staff_LieDown'}}
+    map:{idle:'Staff_Idle',walk:'Staff_Walk',jog:'Staff_Jog',run:'Staff_Run',cast:'Staff_Cast',castBig:'Staff_Cast',ult:'Staff_Cast',hit:'Staff_Hit',death:'Staff_LieDown'}},
+  // 새 기사 '빨간 목도리 기사' (시험 · 선생님만, RedScarfKnight1.glb = Red_Scarf_Knight_Run_Combo · 텍스처 1024로 줄임)
+  //  동작: 서 있기 · 달리기 · 3단 베기 · 막기 · 무릎 꿇기 → 베기 3개는 기사 연속 베기에, 돌진 · 회전 베기 · 반격도 베기 동작으로, 쓰러질 때 무릎 꿇기
+  //  구르기 · 맞기 · 만세 동작은 없어요 (원래 동작 없이 넘어가요) · runRef: 달리기 발 빠르기(키 1.046 → 2.15)
+  rsk:{model:'p_rsk',own:true,base:'knight',h:2.15,runRef:2.45,runMax:2.0,
+    map:{idle:'Knight_Idle',run:'Knight_Run',slashH:'Knight_Attack_1',slashD:'Knight_Attack_2',chop:'Knight_Attack_3',block:'Knight_Block',blocking:'Knight_Block',
+         blockAtk:'Knight_Attack_2',stab:'Knight_Attack_3',whirl:'Knight_Attack_1',death:'Knight_Kneel'}}
 };
 /* 다른 모델의 동작이 원래 마법사 동작보다 길거나 짧으면, 같은 시간에 끝나도록 빠르기를 맞춰요 (너무 빠르거나 느리지 않게 0.35~2.2배) */
 function ownSpeeds(D,clips){ const M=P2[D.base||'mage'].map, out={};
@@ -57,7 +63,16 @@ function charBob(c,dt,moving){
 /* 따로 정한 빠르기로 움직이는 모드(레이드 · 점령전 · 발판 · 카페 · 수업)의 달리기 동작 배속:
    기존 캐릭터는 원래대로 1.15, 루미처럼 보폭을 잰 캐릭터는 실제 움직이는 빠르기에 맞춰요 (발이 덜 미끄러지게) */
 function modeRunTs(c,sp){ return c&&c.own&&c.runRef?Math.min(c.runMax||2,Math.max(.8,sp/c.runRef)):1.15; }
-function pkeyFor(job){ if (job==='mage'&&lumiOn()){ if (GL.p_lumi) return 'lumi'; lumiLoad(); } return job; }
+/* 빨간 목도리 기사도 루미처럼 선생님이 고를 때만 불러와요 */
+const RSK={loading:false,err:false};
+function rskOn(){ return typeof rskPicked==='function'&&rskPicked()&&!(typeof SHOP!=='undefined'&&SHOP.open); }
+function rskLoad(){ if (GL.p_rsk||RSK.loading||RSK.err) return; RSK.loading=true; if (typeof renderJobPick==='function') renderJobPick();
+  new THREE.GLTFLoader().load('models/p2/RedScarfKnight1.glb?v=20261202',g=>{ GL.p_rsk=g; RSK.loading=false;
+    if (typeof lobbyAddSkin==='function') lobbyAddSkin('rsk');
+    if (typeof renderJobPick==='function') renderJobPick();
+    if (WORLD_READY && W.state!=='play') applyLook(); },
+    undefined,()=>{ RSK.loading=false; RSK.err=true; if (typeof renderJobPick==='function') renderJobPick(); }); }
+function pkeyFor(job){ if (job==='mage'&&lumiOn()){ if (GL.p_lumi) return 'lumi'; lumiLoad(); } if (job==='knight'&&rskOn()){ if (GL.p_rsk) return 'rsk'; rskLoad(); } return job; }
 /* ---------- 여럿이 하는 판의 친구 캐릭터: 진짜 그림자 대신 발밑 동그란 그림자 ----------
    진짜 그림자는 그림자 지도에 캐릭터를 한 번 더 그려요 (친구 20명이면 조각 150개를 더). 동그란 그림자는 판 하나라 거의 공짜예요. */
 const BLOB={geo:null,mat:null};
