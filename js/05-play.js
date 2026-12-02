@@ -292,7 +292,8 @@ const UPPER_BONES=new Set(['spine','chest','upperarml','lowerarml','wristl','han
   'Knight_Spine','Knight_Chest','Knight_Neck','Knight_Head','Knight_Cape','Knight_Pauldron_R','Knight_LeftShoulder','Knight_LeftArm','Knight_LeftForeArm','Knight_LeftHand',
   'Knight_RightShoulder','Knight_RightArm','Knight_RightForeArm','Knight_RightHand']);
 const ATK_KEYS=['slashH','slashD','chop','shoot','cast'];
-function partClip(clip,upper,name){ return new THREE.AnimationClip(name,clip.duration,clip.tracks.filter(t=>UPPER_BONES.has(t.name.split('.')[0])===upper)); }
+// 칼 궤적 모양 키(목도리 기사)도 윗몸 쪽: 달리며 벨 때 윗몸 베기 동작이 궤적을 켜요 (아랫몸 달리기의 0이 덮어쓰지 않게)
+function partClip(clip,upper,name){ return new THREE.AnimationClip(name,clip.duration,clip.tracks.filter(t=>{ const n=t.name.split('.')[0]; return (UPPER_BONES.has(n)||/Trail/.test(n))===upper; })); }
 function setupKnightLayers(k){
   const D=P2[k.pkey||k.job||'knight'], clips=k.clips||GL.pclips.animations, A=k.anim, by=n=>clips.find(c=>c.name===n), M=D.map;
   k.runRef=D.runRef||RUN_SPEED.knight; k.runMax=D.runMax||2.6; k.walkRef=D.walkRef||0; k.walkH=D.walkH||0;   // 달리기 동작마다 발 빠르기가 달라요
