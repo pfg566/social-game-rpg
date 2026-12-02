@@ -19,12 +19,12 @@ const P2={
   //  spd: 노을 마을에서 움직이는 빠르기 배율 (전투는 직업 빠르기를 따라요) · bob: 달릴 때 몸을 살짝 숙이고 통통 튀게 (새 달리기 동작에 이미 들어 있어서 루미는 꺼 둬요)
   lumi:{model:'p_lumi',own:true,base:'mage',h:2.15,runRef:5.08,walkRef:.88,walkH:.44,runMax:1.6,spd:.75,
     map:{idle:'Staff_Idle',walk:'Staff_Walk',jog:'Staff_Jog',run:'Staff_Run',cast:'Staff_Cast',castBig:'Staff_Cast',ult:'Staff_Cast',hit:'Staff_Hit',death:'Staff_LieDown'}},
-  // 새 기사 '빨간 목도리 기사' (시험 · 선생님만, RedScarfKnight5.glb = Red_Scarf_Swordsman_v5 (전체 ×1.10 · 머리 ×0.905) · 텍스처 1024로 줄임 · 베기 때 금빛 칼 궤적)
+  // 새 기사 '빨간 목도리 기사' (시험 · 선생님만, RedScarfKnight5.glb = Red_Scarf_Swordsman_v5 (전체 ×1.10 · 머리 ×0.905) · 키는 바보털을 빼고 두상 꼭대기를 루미와 같게(2.10) 맞춰서 h 2.19 · 텍스처 1024로 줄임 · 베기 때 금빛 칼 궤적)
   //  전력질주(Knight_Sprint 0.48초, 1초에 키의 2.1배)를 평소 달리기로 · 예전 달리기(Knight_Run, 키의 1.1배)는 노을 마을에서 천천히 걸을 때
   //  동작: 서 있기 · 달리기 · 3단 베기 · 막기 · 무릎 꿇기 → 베기 3개는 기사 연속 베기에, 돌진 · 회전 베기 · 반격도 베기 동작으로, 쓰러질 때 무릎 꿇기
   //  구르기 · 맞기 · 만세 동작은 없어요 (원래 동작 없이 넘어가요) · runRef: 달리기 발 빠르기(키 1.046 → 2.15)
   //  walkH: 노을 마을에서 루미처럼 1초에 키의 0.44배로 천천히 (걷기 동작이 없어서 Knight_Run을 천천히 돌려요)
-  rsk:{model:'p_rsk',own:true,base:'knight',h:2.10,fitSkin:true,runRef:4.70,walkRef:2.53,runMax:2.0,walkH:.44,
+  rsk:{model:'p_rsk',own:true,base:'knight',h:2.19,fitSkin:true,runRef:4.91,walkRef:2.64,runMax:2.0,walkH:.44,
     map:{idle:'Knight_Idle',run:'Knight_Sprint',walk:'Knight_Run',slashH:'Knight_Attack_1',slashD:'Knight_Attack_2',chop:'Knight_Attack_3',block:'Knight_Block',blocking:'Knight_Block',
          blockAtk:'Knight_Attack_2',stab:'Knight_Attack_3',whirl:'Knight_Attack_1',death:'Knight_Kneel'}}
 };
