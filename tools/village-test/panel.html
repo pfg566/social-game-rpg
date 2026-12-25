@@ -1,0 +1,143 @@
+<style>
+/* Keep the playable scene and map. All non-test menus stay out of the local build. */
+body > :not(#c):not(#vlMini):not(#vt-ui):not(#vt-summary):not(script):not(style){display:none!important}
+#vlMini{width:clamp(98px,11vw,146px);height:auto;right:18px;top:16px}
+#vt-ui,#vt-summary{--pine:#163a36;--mint:#a2e9c2;--honey:#ffcf78;--milk:#fff9ec;--line:#e1dac7;
+font:600 14px/1.5 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif;letter-spacing:-.025em;
+color:var(--pine);font-variant-numeric:tabular-nums;word-break:keep-all}
+#vt-ui *,#vt-summary *{box-sizing:border-box}
+#vt-ui{position:fixed;inset:0;z-index:50;pointer-events:none}
+#vt-ui button,#vt-ui select,#vt-summary button{display:inline-flex;align-items:center;justify-content:center;gap:7px;
+font:inherit;color:inherit;letter-spacing:inherit;border:1px solid transparent;background:transparent;
+border-radius:10px;padding:9px 13px;line-height:20px;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+#vt-ui button:hover,#vt-summary button:hover,#vt-ui select:hover{filter:brightness(1.06);box-shadow:inset 0 0 0 2px #46726255}
+#vt-ui :focus-visible,#vt-summary :focus-visible{outline:3px solid #f0972f;outline-offset:2px}
+#vt-ui button:disabled{opacity:.5;cursor:default}
+#vt-ui .vt-solid,#vt-summary .vt-solid{background:var(--pine);color:white;font-weight:800}
+#vt-ui .vt-amber{background:var(--honey);color:#422e16;font-weight:800}
+#vt-ui .vt-line,#vt-summary .vt-line,#vt-ui select{background:#fffcf5;border-color:var(--line)}
+#vt-ui svg{display:block;flex-shrink:0}
+.vt-box{border-radius:17px;box-shadow:0 4px 22px #0b211f38;pointer-events:auto}
+#vt-live{position:absolute;top:16px;left:18px;min-width:203px;padding:12px 16px;background:#102d2df2;
+color:white;border:1px solid #ffffff33}
+.vt-brand{display:flex;align-items:center;gap:8px;font-weight:800}
+.vt-brand>svg{color:var(--honey)}
+#vt-current{font-size:33px;font-weight:800;letter-spacing:-.04em;line-height:1.3}
+#vt-current+span{font-size:13px;margin-left:4px;color:var(--mint);letter-spacing:.04em}
+#vt-scene{font-size:12px;margin-left:12px}
+#vt-info{font-size:12px;color:#c8dcd4}
+#vt-bottom{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);text-align:center}
+#vt-guide{display:table;margin:0 auto 9px;color:white;border-radius:16px;background:#142022d9;padding:5px 15px;font-size:12px}
+#vt-guide b{color:var(--honey)}
+#vt-tools,#vt-timing,.vt-group,#vt-actions{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+#vt-tools,#vt-timing{padding:10px;background:var(--milk);border:1px solid #fff9ef}
+#vt-tools label{display:flex;gap:7px;align-items:center}
+#vt-tools select{padding-right:7px}
+#vt-tools .vt-group{padding:3px;background:#ebe6d8;gap:0;border-radius:12px}
+#vt-tools .vt-group button{padding:6px 12px;border-radius:9px}
+#vt-tools .vt-group button[aria-pressed=true],#vt-tools #vt-fox[aria-pressed=true]{background:#226054;color:white}
+#vt-tools #vt-start{padding:11px 18px;background:#f5b553;color:#352511}
+#vt-tools .vt-key{font-size:12px;opacity:.75;padding:0 1px 0 6px}
+#vt-timing{background:#113231f2;color:white;border-color:#ffffff44;gap:14px;padding:14px 18px;min-width:min(500px,90vw)}
+#vt-status{flex:1;text-align:left;min-width:170px}
+#vt-timer{color:var(--honey)}
+#vt-progress{width:100%;height:5px;overflow:hidden;border-radius:5px;background:#ffffff30;margin-top:7px}
+#vt-track{height:100%;background:var(--mint);width:0}
+#vt-load{pointer-events:auto;position:absolute;inset:0;background:linear-gradient(165deg,#254946,#122e30 72%);display:grid;place-content:center;text-align:center;color:var(--milk);padding:24px}
+#vt-load svg{margin:auto;color:var(--honey)}
+#vt-load h1,#vt-summary h2{font-size:26px;letter-spacing:-.045em;font-weight:800;margin:12px 0 6px}
+#vt-load p{color:#d3e6dc;margin:4px auto 12px;max-width:470px}
+#vt-loadbar{height:4px;overflow:hidden;width:180px;justify-self:center;border-radius:8px;background:#ffffff30}
+#vt-loadbar:before{content:"";display:block;width:50%;height:100%;background:var(--honey);animation:vt-pulse 1.4s ease-in-out infinite alternate}
+@keyframes vt-pulse{to{transform:translateX(100%)}}
+#vt-summary{position:fixed;z-index:101;width:min(540px,94vw);padding:24px 26px;border:1px solid #fff7e9;background:#fffaf0;
+border-radius:21px;box-shadow:0 18px 96px #07181766;max-height:92vh;overflow:auto;outline:none}
+#vt-summary::backdrop{background:#0c202480}
+#vt-summary h2{margin:0 0 4px;font-size:24px}
+#vt-summary p{margin:5px 0 10px;line-height:1.6}
+#vt-summary .vt-small{color:#576660;font-size:12px;font-weight:500}
+#vt-summary table{border-collapse:collapse;width:100%;text-align:right;font-size:14px;margin:14px 0}
+#vt-summary td,#vt-summary th{padding:10px 7px;white-space:nowrap;border-bottom:1px solid #dcd6c3}
+#vt-summary th{font-size:12px;color:#5b6f66;font-weight:700}
+#vt-summary td:first-child,#vt-summary th:first-child{text-align:left}
+#vt-summary td:nth-child(2){font-weight:800}
+#vt-summary tr:nth-child(2){background:#e2efe4}
+#vt-summary #vt-advice{margin:8px 0;padding:12px 14px;background:#f0ebdd;border-radius:12px}
+#vt-actions{justify-content:flex-end;margin-top:18px}
+#vt-details{overflow-wrap:anywhere}
+@media(max-width:800px){#vt-tools .vt-key{display:none}#vt-ui #vt-tools{gap:5px;padding:7px}#vt-tools .vt-group button{padding-inline:9px}
+#vt-ui #vt-tools>button,#vt-tools select{padding-inline:9px}#vt-ui,#vt-summary{font-size:13px}#vt-summary table{font-size:12px}}
+@media(max-width:570px){#vt-summary{padding:16px 10px}#vt-summary td,#vt-summary th{padding:8px 3px;font-size:11.5px}#vt-live{left:10px;top:10px;min-width:174px;padding:8px 12px}#vt-bottom{bottom:10px}#vt-tools{max-width:375px}#vt-guide{display:none}}
+@media(max-height:480px){#vt-guide{display:none}#vt-bottom{bottom:5px}}
+</style>
+
+<div id="vt-ui" lang="ko">
+  <svg style="display:none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><symbol id="vt-sun" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 21h28M7 25h18M13 29h6M8 21a8 8 0 1 1 16 0M16 4v4M3 11l3 2M29 11l-3 2M8 6l2 3M24 6l-2 3"/></g></symbol></svg>
+  <div id="vt-load" role="status">
+    <svg width="62" height="62" aria-hidden="true"><use href="#vt-sun"/></svg>
+    <h1 id="vt-heading">노을 마을 · 25인 성능 테스트</h1>
+    <p id="vt-loading">마을과 가상 학생을 불러오는 중이에요.</p>
+    <div id="vt-loadbar"></div>
+    <button id="vt-retry" class="vt-amber" hidden onclick="location.reload()">다시 열기</button>
+  </div>
+  <section id="vt-live" class="vt-box" hidden aria-label="실시간 화면 속도">
+    <div class="vt-brand"><svg width="23" height="23" aria-hidden="true"><use href="#vt-sun"/></svg>노을 마을 · 성능 테스트</div>
+    <div><strong id="vt-current">–</strong><span>FPS</span><span id="vt-scene"></span></div>
+    <div id="vt-info"></div>
+  </section>
+  <div id="vt-bottom" hidden>
+    <div id="vt-guide"></div>
+    <section id="vt-tools" class="vt-box" aria-label="직접 테스트">
+      <span class="vt-key">나 포함</span>
+      <div role="group" class="vt-group" aria-label="나를 포함한 캐릭터 수">
+        <button id="vt-one" aria-pressed="false">1명</button>
+        <button id="vt-half" aria-pressed="false">13명</button>
+        <button id="vt-all" aria-pressed="true">25명</button>
+      </div>
+      <button id="vt-fox" title="모든 캐릭터에게 단풍 여우를 한 마리씩 붙이거나 뗍니다." aria-pressed="false" class="vt-line">단풍 여우</button>
+      <label><span class="vt-key">화질</span><select id="vt-quality" aria-label="화질">
+        <option value="low">가벼움</option><option value="medium" selected>보통</option><option value="high">고화질</option>
+      </select></label>
+      <button id="vt-home" class="vt-line">처음 위치</button>
+      <button id="vt-last" class="vt-line" hidden>결과</button>
+      <button id="vt-start" class="vt-solid"><svg width="14" height="14" aria-hidden="true" viewBox="0 0 14 14"><path fill="currentColor" d="M2 1L13 7 2 13Z"/></svg>자동 비교 · 54초</button>
+    </section>
+    <section id="vt-timing" class="vt-box" hidden>
+      <div id="vt-status"><span id="vt-step"></span><div id="vt-progress"><div id="vt-track"></div></div></div>
+      <span id="vt-timer"></span><button id="vt-stop" class="vt-amber">중지</button>
+    </section>
+  </div>
+</div>
+<dialog id="vt-summary" aria-labelledby="vt-title">
+  <h2 id="vt-title">노을 마을 성능 결과</h2>
+  <p id="vt-details" class="vt-small"></p>
+  <table>
+    <thead><tr><th>장면</th><th>평균 FPS</th><th>느린 구간¹</th><th>100ms 이상²</th></tr></thead>
+    <tbody id="vt-rows"></tbody>
+  </table>
+  <p id="vt-advice"></p>
+  <div class="vt-small">¹ 프레임 시간의 95백분위 값입니다. 낮을수록 부드럽습니다.<br>
+  ² 화면 갱신에 0.1초 이상 걸린 횟수입니다.</div>
+  <p class="vt-small">참고 목표는 평균 30 FPS 이상, 느린 구간 40 ms 이하, 0.1초 지연 0회입니다.<br>장면마다 3초 준비 후 15초 측정 · 실제 서버와 Wi-Fi 부하는 제외됩니다.</p>
+  <div id="vt-actions">
+    <button id="vt-back" class="vt-line">마을로</button>
+    <button id="vt-again" class="vt-line">다시 측정</button>
+    <button id="vt-save" class="vt-solid">결과 저장 (.txt)</button>
+  </div>
+</dialog>
+<script>
+function vbtError(err) {
+  const e = id => document.getElementById('vt-'+id);
+  if (e('retry').hidden === false) return;
+  const reason = String(err && err.message || err || '알 수 없는 오류');
+  e('heading').textContent = '테스트를 열 수 없어요';
+  e('loading').textContent = /WebGL|context|graphics/i.test(reason)
+    ? 'Chrome 또는 Edge에서 그래픽 가속과 WebGL을 사용할 수 있는지 확인해 주세요.'
+    : '다운로드한 HTML 파일을 Chrome 또는 Edge에서 열어 주세요. ' + reason.slice(0,130);
+  e('load').hidden = false;
+  e('bottom').hidden = e('live').hidden = e('loadbar').hidden = true;
+  e('retry').hidden = false;
+}
+addEventListener('error', e => {if (e.message && !/ResizeObserver loop/.test(e.message)) vbtError(e.error || e.message)});
+addEventListener('unhandledrejection', e => vbtError(e.reason));
+</script>
