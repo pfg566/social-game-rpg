@@ -38,6 +38,7 @@ def manifest():
     for n in strings(village, "VL_NAT"):
         names.add("env/nature/" + n + ("_s" if n in slim else "") + ".gltf")
     names.update(["env/nature/tex/Leaves_NormalTree.png", "env/nature/tex/Leaves_TwistedTree.png",
+                  "models/p2/Lumi9.glb", "models/p2/RedScarfKnight5.glb",
                   "models/parts_rogue.glb", "models/pets/maple_fox_v10.glb",
                   "models/p2/staff.glb", "models/p2/bow_withString.glb", "models/p2/sword_1handed.glb"])
     for job in ("knight", "ranger", "mage"):

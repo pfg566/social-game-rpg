@@ -13,6 +13,12 @@ const vbtFrame = (() => {
   let prev = 0, liveTime = 0, frames = 0, phaseStart = 0, lastUI = 0;
   let noticeUntil = 0;
   const controls = [['one',1],['half',13],['all',25]];
+  const heroes = {
+    lumi: {name:'루미', file:'models/p2/Lumi9.glb'},
+    rsk: {name:'빨간 목도리 기사', file:'models/p2/RedScarfKnight5.glb'}
+  };
+  // Match villageReset's nominal height, excluding staff, hair tip and sword trail.
+  const villageHeight = key => P2[key].vh || P2[key].h;
   const normalGuide = 'WASD 이동 · Shift 달리기 · 드래그 시점 · 휠 거리   /   이 기기에서만 실행';
   const quality = () => QUALITY[QCUR].label + ' · ' + canvas.width + ' × ' + canvas.height;
 
@@ -47,20 +53,20 @@ const vbtFrame = (() => {
   }
 
   async function makeStudent(i) {
-    const job = ['knight','archer','mage'][(i + Math.floor(i/6)) % 3];
-    const ch = makePlayerChar(job), g = new THREE.Group();
+    const key = (i + Math.floor(i/6)) % 2 ? 'rsk' : 'lumi';
+    const ch = makePlayerChar(key), g = new THREE.Group();
     g.add(ch.root);
     remoteLite(ch,g);
-    await dressP2(ch,{...DEFAULTS[job]});
-    const h = charHeight(ch.root);
-    g.scale.setScalar(h>.3 ? 1.75/h : VL.ks);
+    await dressOwn(ch, DEFAULTS[ch.job]);
+    const h = villageHeight(key);
+    g.scale.setScalar(1.75/h);
     const tag = nameTag('학생 ' + String(i+1).padStart(2,'0'));
     tag.position.y = h + .36;
     tag.scale.set(1.48,.37,1);
     g.add(tag);
-    ch.anim.setBase('run', .7);
+    ch.anim.setBase('walk', .8);
     ch.mixer.update((i*.107)%1);
-    return {i, g, ch, queue:null, next:0, angle:Math.PI};
+    return {i, g, ch, queue:null, next:0, angle:Math.PI, speed:0};
   }
 
   function move(dt, now) {
@@ -80,6 +86,14 @@ const vbtFrame = (() => {
       }
       a.g.position.set(p.x,0,p.z);
       a.ch.root.rotation.y = a.angle;
+      const spec = P2[a.ch.pkey];
+      const speed = Math.hypot(dx,dz) / Math.max(.001,dt);
+      a.speed += (speed-a.speed)*Math.min(1,dt*7);
+      // Hysteresis keeps Lumi from switching gait on every quantized position update.
+      const run = a.speed > spec.walkRef * a.g.scale.x * (a.ch.anim.baseKey==='run' ? 1.45 : 1.85);
+      const ref = (run ? spec.runRef : spec.walkRef) * a.g.scale.x;
+      const gait = a.speed < .16 ? 'idle' : run ? 'run' : 'walk';
+      setBaseSynced(a.ch.anim, gait, gait==='idle' ? 1 : Math.max(.3, Math.min(spec.runMax, a.speed/ref)));
       a.ch.mixer.update(dt);
     }
   }
@@ -107,6 +121,19 @@ const vbtFrame = (() => {
     }
   }
 
+  function chooseHero(key) {
+    if (running || !heroes[key]) return;
+    clearInput();
+    pet(knight,false);
+    JOB=P2[key].base;
+    usePlayer(key);
+    VL.ks=1.75/villageHeight(key);
+    pg.scale.setScalar(VL.ks);
+    for (const id of Object.keys(heroes)) el(id).setAttribute('aria-pressed',String(id===key));
+    setScene(total,fox);
+    canvas.focus({preventScroll:true});
+  }
+
   function setScene(n, withPet) {
     total=n; fox=withPet;
     phaseStart=performance.now();
@@ -116,7 +143,7 @@ const vbtFrame = (() => {
         if (!a.g.parent) scene.add(a.g);
         const pos=point(a.i,0);
         a.g.position.set(pos.x,0,pos.z);
-        a.queue=null; a.angle=Math.PI; a.next=0;
+        a.queue=null; a.angle=Math.PI; a.next=0; a.speed=0;
       } else if (a.g.parent) scene.remove(a.g);
       pet(a.ch, active && fox);
     }
@@ -125,6 +152,7 @@ const vbtFrame = (() => {
     el('fox').setAttribute('aria-pressed',String(fox));
     el('scene').textContent = (n===1 ? '나 혼자' : n+'명') + (fox ? ' + 펫 '+n+'마리' : '');
     el('info').textContent = quality() + (n>1 ? ' · 가상 '+(n-1)+'명' : '');
+    el('cast').textContent = n===1 ? '가상 학생 없음' : '루미 '+((n-1)/2)+'명 · 빨간 목도리 기사 '+((n-1)/2)+'명';
     liveTime=frames=prev=0;
     el('current').textContent='–';
   }
@@ -143,7 +171,8 @@ const vbtFrame = (() => {
   function start() {
     if (running || !ready || document.hidden) return;
     if (dialog.open) dialog.close();
-    running = {index:0, rows:[], config:quality(), restore:[total,fox]};
+    running = {index:0, rows:[], config:quality(), hero:heroes[knight.pkey].name, restore:[total,fox]};
+    for (const id of Object.keys(heroes)) el(id).disabled=true;
     el('tools').hidden=true;
     el('timing').hidden=false;
     guide();
@@ -153,6 +182,7 @@ const vbtFrame = (() => {
     if (!running) return;
     const [n,withPet]=running.restore;
     running=null;
+    for (const id of Object.keys(heroes)) el(id).disabled=false;
     el('timing').hidden=true;
     el('tools').hidden=false;
     setScene(n,withPet);
@@ -201,7 +231,8 @@ const vbtFrame = (() => {
   function present(t) {
     const summary=advice(t.rows);
     const info=t.config+' · '+(GPU_SHORT||'그래픽 장치 정보 없음');
-    el('details').textContent=info;
+    const models='내 캐릭터는 '+t.hero+' · 가상 학생은 루미 12명과 빨간 목도리 기사 12명';
+    el('details').textContent=info+'\n'+models;
     el('rows').replaceChildren();
     for (const r of t.rows) {
       const tr=document.createElement('tr');
@@ -214,7 +245,7 @@ const vbtFrame = (() => {
     const lines=['노을 마을 · 25인 그래픽 성능 테스트',new Date().toLocaleString('ko-KR'),info,
       '그래픽 장치  '+(GPU_NAME||'알 수 없음'),'화면  '+innerWidth+' × '+innerHeight+'  /  기기 픽셀 비율 '+devicePixelRatio,
       '고정 시점 · 맑은 노을 · 장면당 3초 준비 후 15초 측정',
-      '내 캐릭터는 기사, 가상 학생은 기사·궁수·마법사 각 8명, 기본 장비와 이름표 사용',
+      models,
       '로컬에서 이동을 모의 실행했습니다. 실제 접속, 서버 및 Wi-Fi 성능은 측정하지 않습니다.',''];
     for (const r of t.rows) lines.push('['+r.title+']',
       '평균 '+r.fps.toFixed(1)+' FPS   /   P95 '+r.p95.toFixed(1)+' ms   /   최장 '+r.longest.toFixed(1)+' ms',
@@ -247,6 +278,7 @@ const vbtFrame = (() => {
   }
 
   function wire() {
+    for (const id of Object.keys(heroes)) el(id).onclick=()=>chooseHero(id);
     for (const [id,n] of controls) el(id).onclick=()=>{setScene(n,fox);canvas.focus();};
     el('fox').onclick=()=>{setScene(total,!fox);canvas.focus();};
     el('home').onclick=home;
@@ -293,9 +325,10 @@ const vbtFrame = (() => {
       const timeout=setTimeout(()=>reject(Error('단풍 여우 불러오기 지연')),60000);
       petGlbLoad('maple_fox_v10',()=>{clearTimeout(timeout);resolve();});
     });
-    await Promise.all([nature,petReady,loadImg('knight_texture'),loadImg('ranger_texture'),loadImg('mage_texture')]);
+    const models=Object.entries(heroes).map(([key,hero])=>loadGLB(P2[key].model,hero.file));
+    await Promise.all([nature,petReady,...models,loadImg('knight_texture'),loadImg('ranger_texture'),loadImg('mage_texture')]);
     if (Object.keys(VL.nat).length!==VL_NAT.length) throw Error('마을의 자연물 모델을 확인해 주세요.');
-    el('loading').textContent='노을 마을에 가상 학생 24명을 배치하고 있어요.';
+    el('loading').textContent='루미 12명과 빨간 목도리 기사 12명을 배치하고 있어요.';
     vlEnvSet({time:'sunset',weather:'clear'});
     AUTHMODE='guest';
     $('#nick').value='테스트';
@@ -305,7 +338,7 @@ const vbtFrame = (() => {
     const chars=await Promise.all(Array.from({length:24},(_,i)=>makeStudent(i)));
     party.push(...chars);
     wire();
-    home();setScene(25,false);guide();
+    home();chooseHero('lumi');guide();
     const show=()=>{
       if (W.prewarm || !VL.camD) { requestAnimationFrame(show); return; }
       clearTimeout(watchdog);
