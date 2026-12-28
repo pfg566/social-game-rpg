@@ -157,7 +157,7 @@ function noeulHi(par,y){ if (!NL_HI){ const c=document.createElement('canvas'); 
 function noeulWave(){
   if (!knight||NL.wave>0||W.paused||NL.api.modalOpen()) return; const A=knight.anim;
   if (NL.anim===1||NL.anim===2){ if (NL.api.routeOn()) NL.api.stop(); else return; }   // 자동 이동 중이면 멈춰서 인사해요
-  noeulStop(knight); swordStow(knight,1); NL.arrive=0; NL.act=A.actions.vwave?'vwave':'cheer'; if (!noeulOnce(knight,NL.act,.2)) NL.act=''; NL.wave=1.9; NL.actT=8; noeulHi(pg,2.45);
+  noeulStop(knight); swordStow(knight,1); NL.arrive=0; NL.act=A.actions.vwave?'vwave':'cheer'; if (!noeulOnce(knight,NL.act,.2)) NL.act=''; NL.wave=2.1; NL.actT=8; noeulHi(pg,2.45);
 }
 function noeulWalkSp(){ const r=VL.run; VL.run=false; VL.slow=1; const s=vlMoveSp(); VL.run=r; return s; }
 function noeulMiniDraw(cv){
