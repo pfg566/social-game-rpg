@@ -70,7 +70,7 @@ function noeulReset(){
   // 지도는 그림자를 가끔만 다시 그려요 → 움직이는 내 캐릭터 · 펫은 발밑 동그란 그림자로
   NL.shadowOff=[]; pg.traverse(o=>{ if (o.isMesh&&o.castShadow){ o.castShadow=false; NL.shadowOff.push(o); } });
   if (!pg.userData.nlBlob){ const b=blobShadow(.55); pg.add(b); pg.userData.nlBlob=b; } pg.userData.nlBlob.visible=true;
-  A.enter();
+  A.enter(); CH_U.uChG.value=.96;
   const b=NL.back&&NL.doors.find(d=>d.id===NL.back); NL.back=null;
   if (b){ const a=(b.yaw||0); A.spawnAt(b.x-Math.sin(a)*2.6,b.z-Math.cos(a)*2.6,a); } else A.spawn('시계탑 광장');
   if (VL.rays) VL.rays.enabled=false;
@@ -85,7 +85,7 @@ function noeulRestore(){
   noeulPutDown(knight);
   A.scene.remove(pg); scene.add(pg); pg.position.y=0;
   NL.shadowOff.forEach(o=>{ o.castShadow=true; }); NL.shadowOff=[]; if (pg.userData.nlBlob) pg.userData.nlBlob.visible=false;
-  const bar=$('#nmBar'); if (bar) bar.hidden=true; document.body.classList.remove('nl'); const qp=$('#nm-qpanel'); if (qp) qp.hidden=true; NL.npc=null; nlRenderFree();
+  const bar=$('#nmBar'); if (bar) bar.hidden=true; document.body.classList.remove('nl'); const qp=$('#nm-qpanel'); if (qp) qp.hidden=true; NL.npc=null; nlRenderFree(); noeulShadeOff(); CH_U.uChG.value=1.2;
 }
 /* 매 프레임 */
 function noeulSync(){ const A=NL.api, p=A.pos(), ry=A.yaw(); P.x=p.x; P.z=p.z; P.fx=Math.sin(ry); P.fz=Math.cos(ry); pg.position.set(p.x,p.y,p.z); pg.rotation.y=ry; }
@@ -272,3 +272,41 @@ function noeulKey(e){
   cv.addEventListener('pointerup',e=>{ if (!tp||e.pointerId!==tp.id) return; const t=tp; tp=null; if (NL.on&&t.d<9&&!W.paused) NL.api.click(e); },true);
   cv.addEventListener('pointercancel',()=>{ tp=null; },true);
 })();
+/* ---------- 내 캐릭터의 진짜 그림자 (노을 마을) ----------
+   해가 있는 쪽에서 내 캐릭터만 작은 그림(512)에 그려 두고, 그 그림으로 ① 바닥에 몸 모양 그림자 ② 몸에 지는 그늘(턱 밑 · 팔 안쪽)을 만들어요
+   지도의 큰 그림자는 가끔만 다시 그려서, 움직이는 캐릭터는 이렇게 따로 그려요 */
+const NS={rt:null}, NS_N=512, NS_R=1.27, NS_GX=9, NS_GY=15;
+function noeulShadeMake(){
+  const pack=sk=>{ const m=new THREE.MeshDepthMaterial({skinning:sk,side:THREE.DoubleSide,blending:THREE.NoBlending}); m.onBeforeCompile=s=>{ s.fragmentShader=s.fragmentShader.replace('#include <logdepthbuf_fragment>','#include <logdepthbuf_fragment>\nfloat chZ=gl_FragCoord.z*255.; gl_FragColor=vec4(floor(chZ)/255.,fract(chZ),0.,1.); return;'); }; m.customProgramCacheKey=()=>'nsdepth'; return m; };
+  NS.rt=new THREE.WebGLRenderTarget(NS_N,NS_N,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,generateMipmaps:false});
+  NS.cam=new THREE.OrthographicCamera(-NS_R,NS_R,NS_R,-NS_R,.1,3.9); NS.sk=pack(true); NS.rg=pack(false); NS.dir=new THREE.Vector3(); NS.list=[]; NS.col=new THREE.Color(); CH_U.uCST.value=NS.rt.texture;
+  const g=new THREE.BufferGeometry(), n=NS_GX*NS_GY, ix=[]; g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3)); g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(n*3).map((_,i)=>i%3===1?1:0),3)); g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(n*2),2));
+  for (let j=0;j<NS_GY-1;j++) for (let i=0;i<NS_GX-1;i++){ const a=j*NS_GX+i; ix.push(a,a+NS_GX,a+1,a+1,a+NS_GX,a+NS_GX+1); } g.setIndex(ix);
+  const m=new THREE.ShadowMaterial({color:0x1a1b3a,opacity:.6,transparent:false,blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,toneMapped:false,fog:false});
+  m.onBeforeCompile=s=>{ s.uniforms.uCST=CH_U.uCST; s.uniforms.uCSM=CH_U.uCSM;
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform mat4 uCSM; varying vec2 vQ; varying vec2 vT;').replace('#include <fog_vertex>','#include <fog_vertex>\nvQ=(uCSM*vec4(position,1.)).xy; vT=uv;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uCST; varying vec2 vQ; varying vec2 vT;')
+      .replace('gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );',`float r=mix(.0022,.016,vT.y), a=0.;   // 발에서 멀어질수록 가장자리가 부드러워져요
+      for (int i=0;i<12;i++){ float k=sqrt((float(i)+.5)/12.), t=float(i)*2.39996; vec2 q=vQ+vec2(cos(t),sin(t))*k*r; a+=(q.x>0.&&q.y>0.&&q.x<1.&&q.y<1.)?texture2D(uCST,q).a:0.; }
+      gl_FragColor=vec4(color,opacity*smoothstep(.12,.88,a/12.)*(1.-.45*vT.y)*getShadowMask());`); };
+  m.customProgramCacheKey=()=>'nsdecal'; NS.m=m; NS.g=g; NS.mesh=new THREE.Mesh(g,m); NS.mesh.frustumCulled=false; NS.mesh.receiveShadow=true; NS.mesh.renderOrder=1;   // 땅 다음, 캐릭터(2)보다 먼저 그려서 신발 밑창에 그림자가 묻지 않게
+   NS.mesh.matrixAutoUpdate=false;
+}
+function noeulShade(sc){
+  const on=QCUR!=='low'&&renderer.capabilities.isWebGL2&&knight&&knight.root.parent&&pg.visible, blob=pg.userData.nlBlob;
+  if (!on){ noeulShadeOff(); return; }
+  if (!NS.rt) noeulShadeMake(); if (NS.mesh.parent!==sc) sc.add(NS.mesh);
+  if (!NS.sun||NS.sc!==sc){ NS.sc=sc; NS.sun=null; sc.traverse(o=>{ if (o.isDirectionalLight&&o.shadow&&o.shadow.camera&&o.shadow.camera.right>20) NS.sun=o; }); if (!NS.sun) return; }
+  const S=NS.sun, d=NS.dir.copy(S.position).sub(S.target.position).normalize(), p=pg.position, C=NS.cam; if (d.y<.34){ const h=Math.hypot(d.x,d.z)||1, k=Math.sqrt(1-.34*.34)/h; d.set(d.x*k,.34,d.z*k); }
+  C.position.set(p.x+d.x*2,p.y+.92+d.y*2,p.z+d.z*2); C.lookAt(p.x,p.y+.92,p.z); C.updateMatrixWorld(true);
+  CH_U.uCSM.value.set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.5, 0,0,0,1).multiply(C.projectionMatrix).multiply(C.matrixWorldInverse);
+  // 캐릭터만 깊이로 그리기
+  pg.updateMatrixWorld(true); const L=NS.list; L.length=0; const see=o=>{ if (!o.visible) return; if (o.isMesh&&!o.userData.noFlash&&!o.material.transparent){ if (!o.renderOrder) o.renderOrder=2; L.push(o,o.material); o.material=o.isSkinnedMesh?NS.sk:NS.rg; } else if (o.isMesh||o.isSprite||o.isPoints){ L.push(o,null); o.visible=false; } o.children.forEach(see); };
+  see(knight.root); const rt=renderer.getRenderTarget(), ca=renderer.getClearAlpha(); renderer.getClearColor(NS.col); renderer.setRenderTarget(NS.rt); renderer.setClearColor(0,0); renderer.clear(); renderer.render(knight.root,C); renderer.setRenderTarget(rt); renderer.setClearColor(NS.col,ca);
+  for (let i=0;i<L.length;i+=2) if (L[i+1]) L[i].material=L[i+1]; else L[i].visible=true;
+  // 바닥 그림자 자리: 발밑에서 해 반대쪽으로, 땅 높이를 따라
+  const h=Math.hypot(d.x,d.z)||1e-4, ux=-d.x/h, uz=-d.z/h, len=1.95*h/d.y, P=NS.g.attributes.position, U=NS.g.attributes.uv, key=p.x.toFixed(2)+p.z.toFixed(2)+ux.toFixed(2)+len.toFixed(2);
+  if (key!==NS.key){ NS.key=key; const w=.95; for (let j=0,k=0;j<NS_GY;j++){ const t=j/(NS_GY-1), s=-.62+t*(len+1.0); for (let i=0;i<NS_GX;i++,k++){ const e=(i/(NS_GX-1)*2-1)*w, x=p.x+ux*s-uz*e, z=p.z+uz*s+ux*e; P.setXYZ(k,x,NL.api.groundY(x,z)+.022,z); U.setXY(k,i/(NS_GX-1),Math.max(0,Math.min(1,s/Math.max(.4,len)))); } } P.needsUpdate=U.needsUpdate=true; }
+  const k=Math.min(1,S.intensity/1.3); NS.m.opacity=.62*k; NS.mesh.visible=k>.05; CH_U.uCSK.value=1; if (blob) blob.scale.setScalar(.36);
+}
+function noeulShadeOff(){ CH_U.uCSK.value=0; if (NS.mesh&&NS.mesh.parent) NS.mesh.parent.remove(NS.mesh); NS.key=''; NS.sun=null; if (pg.userData.nlBlob) pg.userData.nlBlob.scale.setScalar(.55); }

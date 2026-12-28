@@ -200,7 +200,7 @@ function availCoins(){ return PROFILE ? Math.max(0,(PROFILE.coins|0)-((WARDROBE&
 const PARTS_FILES={barb:'models/parts_barbarian.glb',mage:'models/parts_mage.glb',rogue:'models/parts_rogue.glb?v=3',hood:'models/parts_rogueh.glb'};
 const partsLoader=new THREE.GLTFLoader(), partsP={}, partToon=new WeakMap();
 const loadParts=k=>partsP[k]||(partsP[k]=new Promise((res,rej)=>partsLoader.load(PARTS_FILES[k],res,undefined,e=>{ delete partsP[k]; rej(e); })));
-function partMat(m,rim){ let t=partToon.get(m); if (!t){ t=toToon(m,rim,0xfff2dc); partToon.set(m,t); } return t; }
+function partMat(m,rim){ let t=partToon.get(m); if (!t){ t=charToon(m); partToon.set(m,t); } return t; }
 const wardP={};
 function loadGLB(key,url){ if (GL[key]) return Promise.resolve(GL[key]); return wardP[key]||(wardP[key]=new Promise((res,rej)=>partsLoader.load(url,g=>{ GL[key]=g; res(g); },undefined,e=>{ delete wardP[key]; rej(e); }))); }
 const loadSrc=s=>{ const O=OSRC[s]; return O.file?loadGLB(O.key,`models/p2/${O.file}.glb`):Promise.resolve(GL[O.key]); };
@@ -258,7 +258,7 @@ function bowTex(hex){
     const t=new THREE.CanvasTexture(halfCanvas(c)); t.flipY=false; t.encoding=THREE.sRGBEncoding; t.anisotropy=4; return t; }).catch(err=>{ delete BOWC[hex]; throw err; });
 }
 /* ---------- 캐릭터 입히기 ---------- */
-function charMat(ch,tex){ ch.matCache=ch.matCache||new Map(); let m=ch.matCache.get(tex); if (!m){ m=toonMat({map:tex,rim:.5,skinning:true}); ch.matCache.set(tex,m); } return m; }
+function charMat(ch,tex){ ch.matCache=ch.matCache||new Map(); let m=ch.matCache.get(tex); if (!m){ m=charShade(toonMat({map:tex,skinning:true}),'mix'); ch.matCache.set(tex,m); } return m; }
 function srcMesh(s,part){ const O=OSRC[s]; const g=GL[O.key]; return g&&g.scene.getObjectByName(O.pre+'_'+part); }
 /* 다른 모델의 메시를 입힐 때: 뼈 순서가 모델마다 달라서 이름으로 짝지어 새 뼈대를 만들어요 */
 function skelFor(ch,src){
@@ -311,7 +311,7 @@ async function dressP2(ch,L){
   // 손에 드는 것: 원래 텍스처 그대로 (머리색 · 옷 색과 상관없어요)
   for (const it of held){ const bone=root.getObjectByName(it.hand==='l'?'handslotl':'handslotr'); if (!bone) continue;
     const w=GL['w2_'+it.w].scene.clone(true); if (it.ry) w.rotation.y=it.ry;
-    w.traverse(x=>{ if (x.isMesh){ x.material=toonMat({map:heldTex[it.id],color:it.tint||0xffffff,rim:.4}); x.userData.ownMat=true; x.castShadow=true; } });
+    w.traverse(x=>{ if (x.isMesh){ x.material=charShade(toonMat({map:heldTex[it.id],color:it.tint||0xffffff}),'mix'); x.userData.ownMat=true; x.castShadow=true; } });
     bone.add(w); ch.wardParts.push(w); }
   if (ch.noShadow) root.traverse(x=>{ if (x.isMesh) x.castShadow=false; });   // 여럿이 하는 판의 친구 캐릭터 (06p-player.js remoteLite)
   if (typeof skShare==='function') skShare(root,ch.skel);   // 입힌 옷도 몸과 같은 뼈대 하나를 같이 써요 (04-island.js)

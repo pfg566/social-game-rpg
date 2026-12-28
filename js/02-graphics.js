@@ -60,6 +60,7 @@ function renderFrame(){ if (GL_LOST) return; if (typeof natCullTick==='function'
    계단 현상은 다중 표본(가벼움 2배 · 보통부터 4배)으로 없애고, 화면이 크면 화질별 점 개수 안에서만 그려 느려지지 않게 해요 */
 const NLR={rt:null,q:null,cam:null,m:null,w:0,h:0,s:0};
 function nlRender(sc){
+  if (typeof noeulShade==='function') noeulShade(sc);   // 내 캐릭터의 그림자 · 몸에 지는 그늘 (04n-noeul.js)
   if (!renderer.capabilities.isWebGL2||!THREE.WebGLMultisampleRenderTarget){ renderer.render(sc,camera); return; }
   const cw=innerWidth||1, ch=innerHeight||1, pr=Math.min(renderer.getPixelRatio(),Math.sqrt({low:700000,medium:1400000,high:3000000}[QCUR]/(cw*ch))), w=Math.max(2,Math.round(cw*pr)), h=Math.max(2,Math.round(ch*pr)), S=QCUR==='low'?2:4;
   if (NLR.rt&&NLR.s!==S) nlRenderFree();
@@ -120,6 +121,55 @@ function toToon(m,rim,rimCol){
 }
 const toonCache=new WeakMap();
 function toonCached(m){ if (!m || !m.isMeshStandardMaterial) return m; let t=toonCache.get(m); if (!t){ t=toToon(m,.16,0xe8eeff); toonCache.set(m,t); } return t; }
+
+/* ---------- 캐릭터 명암 ----------
+   빛 쪽 · 그늘 쪽을 또렷하게 나누고(살은 따뜻하게, 옷은 푸르스름하게), 밝은 색이 하얗게 날아가지 않게 눌러 줘요.
+   머리카락 윤기 · 가죽 광택 · 칼의 쇠 빛도 여기서. uCS*: 해 쪽에서 본 내 캐릭터의 깊이 그림 → 턱 밑 · 팔 안쪽에 지는 그늘 (04n-noeul.js) */
+const CH_U={uCST:{value:null},uCSM:{value:new THREE.Matrix4()},uCSK:{value:0},uChG:{value:1.2}};   // uChG: 밝기 (마을은 해가 세서 조금 낮게)
+const CH_KIND={   // 그늘 색(어두운 쪽 → 경계) · 경계 색 · 윤기 [세기, 날카로움]
+  skin:{lo:[.175,.095,.076],hi:[.29,.155,.118],mid:[1.0,.62,.48],sp:[.05,18],at:.02,w:.13},
+  cloth:{lo:[0.049,0.058,0.096],hi:[0.099,0.110,0.162],mid:[.72,.70,.76],sp:[0,1],at:.03,w:.10},
+  hair:{lo:[0.052,0.049,0.075],hi:[0.104,0.096,0.128],mid:[.75,.66,.62],sp:[.30,26],at:.03,w:.12},
+  leather:{lo:[0.058,0.052,0.075],hi:[0.110,0.096,0.116],mid:[.78,.68,.62],sp:[.24,22],at:.03,w:.10},
+  mix:{lo:[.058,.058,.088],hi:[.12,.118,.165],mid:[.82,.68,.62],sp:[.06,16],at:.03,w:.11},
+  metal:{lo:[0.081,0.099,0.139],hi:[0.151,0.174,0.220],mid:[.75,.78,.84],sp:[.9,40],at:.05,w:.12}};
+function chKind(n){ n=n||''; return /hair/i.test(n)?'hair':/tunic|robe|top$|pants/i.test(n)?'cloth':/sword|shield|blade/i.test(n)?'metal':/boot|pouch|stow|belt|staff/i.test(n)?'leather':/head|body|skin|face|lid/i.test(n)?'skin':'mix'; }   // 재질 이름으로 살 · 옷 · 머리카락 · 가죽 · 쇠를 나눠요 (mix: 한 장에 다 그려진 기본 캐릭터)
+const CH_RAMPS={};
+function chRamp(k){ if (CH_RAMPS[k]) return CH_RAMPS[k]; const K=CH_KIND[k], N=128, d=new Uint8Array(N*4), ss=(a,b,x)=>{ x=Math.max(0,Math.min(1,(x-a)/(b-a))); return x*x*(3-2*x); };
+  for (let i=0;i<N;i++){ const x=(i+.5)/N*2-1, s=ss(-1,K.at,x), a=ss(K.at-K.w*.35,K.at+K.w*.5,x), b=ss(K.at+K.w*.3,K.at+K.w*1.6,x), l=.86+.14*ss(.2,1,x);
+    for (let j=0;j<3;j++){ let v=K.lo[j]+(K.hi[j]-K.lo[j])*s*s; v+=(K.mid[j]*.78-v)*a; v+=(l-v)*b; d[i*4+j]=Math.round(Math.max(0,Math.min(1,v))*255); } d[i*4+3]=255; }
+  const t=new THREE.DataTexture(d,N,1,THREE.RGBAFormat); t.minFilter=t.magFilter=THREE.LinearFilter; t.generateMipmaps=false; t.needsUpdate=true; return CH_RAMPS[k]=t; }
+const CH_LIGHTS=()=>THREE.ShaderChunk.lights_fragment_begin.replace(/(vDirectionalShadowCoord\[ i \] \) : 1\.0;\s*#endif)/,`$1
+    { vec3 ld=directLight.direction; float nl=dot(geometry.normal,ld);
+      if (UNROLLED_LOOP_INDEX==0) directLight.color*=mix(vec3(1.),mix(chShT,vec3(1.),chS),smoothstep(-.12,.12,nl));
+      float nh=max(dot(geometry.normal,normalize(ld+geometry.viewDir)),0.); chSpec+=directLight.color*pow(nh,uChSp.y)*smoothstep(0.,.25,nl); if (nl>chNL&&UNROLLED_LOOP_INDEX==0) chNL=nl; }`);
+function charToon(m,kind){
+  return !m||!m.isMeshStandardMaterial?m:charShade(toToon(m,0),kind||chKind(m.name)); }
+function charShade(t,kind){   // 이미 만화풍인 재질에 명암 넣기 (갈아입는 옷 · 손에 든 것도 같은 방식으로)
+  const K=CH_KIND[kind]; t.gradientMap=chRamp(kind); t.userData.kind=kind; const sp=new THREE.Vector2(K.sp[0],K.sp[1]), sh=new THREE.Vector3(...K.hi);
+  t.onBeforeCompile=s=>{ Object.assign(s.uniforms,CH_U,{uChSp:{value:sp},chShT:{value:sh}});
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform mat4 uCSM; varying vec3 vCS;').replace('#include <fog_vertex>','#include <fog_vertex>\nvCS=(uCSM*(modelMatrix*vec4(transformed,1.)+vec4((vec4(normalize(transformedNormal),0.)*viewMatrix).xyz*.012,0.))).xyz;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+      uniform sampler2D uCST; uniform float uCSK,uChG; uniform vec2 uChSp; uniform vec3 chShT; varying vec3 vCS;`)
+      .replace('#include <lights_fragment_begin>',`float chS=1., chNL=-1.; vec3 chSpec=vec3(0.);
+      #if __VERSION__ >= 300
+      if (uCSK>0.){ vec2 q=vCS.xy; if (q.x>.01&&q.y>.01&&q.x<.99&&q.y<.99&&vCS.z<1.){ ivec2 c=ivec2(q*512.); float a=0.;
+          for (int i=-1;i<=1;i++) for (int j=-1;j<=1;j++){ vec4 z=texelFetch(uCST,c+ivec2(i,j),0); a+=step(vCS.z-.004,z.a<.5?2.:z.r+z.g/255.); }
+          chS=mix(1.,smoothstep(.1,.9,a/9.),uCSK); } }
+      #endif
+      `+CH_LIGHTS())
+      .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',`
+      vec3 chL=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse*vec3(.54,.57,.68), W3=vec3(.3,.5,.2);
+      float chI=dot(chL,W3)/max(dot(diffuseColor.rgb,W3),.02);
+      vec3 chN=normalize((vec4(normal,0.)*viewMatrix).xyz); vec3 chV=normalize(vViewPosition);
+      ${kind==='metal'?`vec3 rf=normalize((vec4(reflect(-chV,normal),0.)*viewMatrix).xyz); chL*=.62+.75*smoothstep(-.15,.55,rf.y)-.35*smoothstep(.55,.62,rf.y)*(1.-smoothstep(.8,.9,rf.y));`:''}
+      chL+=chSpec*uChSp.x*${kind==='metal'?'(.25+diffuseColor.rgb)':'(.10+1.4*diffuseColor.rgb)'}*.5;
+      chL*=uChG/(1.+.24*chI);
+      float chR=pow(1.-clamp(dot(normal,chV),0.,1.),3.2)*smoothstep(-.35,.5,chNL)*(.45+.55*smoothstep(-.3,.6,chN.y));
+      chL+=chR*chS*min(chI,1.6)*(.05+.42*diffuseColor.rgb);
+      vec3 outgoingLight = chL + totalEmissiveRadiance;`); };
+  t.customProgramCacheKey=()=>'char|'+kind; return t;
+}
 
 /* ---------- 몽환 그래픽: 떠다니는 빛가루 ---------- */
 let MOTES=null;

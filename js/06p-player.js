@@ -28,7 +28,7 @@ const P2={
   rsk:{model:'p_rsk',own:true,base:'knight',h:2.19,vh:2.15,spd:.75,fitSkin:true,runRef:4.91,walkRef:2.64,runMax:2.0,walkH:.44,
     map:{idle:'Knight_Idle',run:'Knight_Sprint',walk:'Knight_Run',slashH:'Knight_Attack_1',slashD:'Knight_Attack_2',chop:'Knight_Attack_3',block:'Knight_Block',blocking:'Knight_Block',
          blockAtk:'Knight_Attack_2',stab:'Knight_Attack_3',whirl:'Knight_Attack_1',death:'Knight_Kneel'}},
-  // '캐릭터 1'(임시 이름 · 학생도 쓸 수 있어요, Adventurer4.glb = adventurer_B_near / 친구 화면용 Adventurer4_mid.glb = adventurer_B_mid): 싸우는 방법은 기사
+  // '캐릭터 1'(임시 이름 · 학생도 쓸 수 있어요, Adventurer5.glb = adventurer_B_near / 친구 화면용 Adventurer5_mid.glb = adventurer_B_mid): 싸우는 방법은 기사
   //  원본 동작은 서 있기 · 걷기 · 달리기 · 베기 하나 → 올려 베기 · 내려찍기 · 찌르기 · 막기 · 맞기 · 쓰러지기 · 만세 · 회오리는 원본 뼈대로 새로 만들어 넣었어요
   //  달리기(Adv_Run)도 새로 만든 전력 질주예요: 발이 1초에 6.91씩 밀어요 · 카페에서는 원래의 가벼운 달리기(crun, 발 빠르기 crunRef)
   //  v로 시작하는 동작은 노을 마을용(칼은 등에): 서 있기 · 걷기 · 달리기 · 칼 넣기 · 기지개 · 멀리 보기 · 칼끈 고쳐 메기 · 손 흔들기 (04n-noeul.js가 틀어요)
@@ -63,7 +63,7 @@ function makePlayerChar(job,lite){   // lite: 친구 화면용 가벼운 모델 
       o.castShadow=o.receiveShadow=false; o.frustumCulled=false; o.renderOrder=3; o.userData.noFlash=true; return; }
     if (o.isMesh&&D.own&&o.material.isMeshBasicMaterial){ o.castShadow=o.receiveShadow=false; o.frustumCulled=false; o.renderOrder=1; o.userData.noFlash=true; return; }   // 이마에 드리운 머리카락 그늘(캐릭터 1): 빛을 안 받는 반투명 그대로
     if (o.isMesh){ o.castShadow=true; o.receiveShadow=true; o.frustumCulled=false;
-    o.material=toToon(o.material,.5,0xfff2dc); mats.push(o.material); native.push(o);
+    o.material=charToon(o.material); mats.push(o.material); native.push(o);
     if (/_Head$/.test(o.name)) head=o; if (!skel && o.isSkinnedMesh) skel=o.skeleton; } });
   skShare(root,skel);   // 조각들이 뼈대 하나를 같이 써요 (04-island.js)
   // 상점 차림(옷 · 모자 · 무기)은 10-shop.js의 dressP2가 입혀요. 원래 몸은 숨기고 머리만 남겨요
@@ -153,7 +153,7 @@ function rskLoad(){ if (GL.p_rsk||RSK.loading||RSK.err) return; RSK.loading=true
 const ADV={loading:false,err:false};
 function advOn(){ return typeof advPicked==='function'&&advPicked()&&!(typeof SHOP!=='undefined'&&SHOP.open); }
 function advLoad(){ if (GL.p_adv||ADV.loading||ADV.err) return; ADV.loading=true; if (typeof renderJobPick==='function') renderJobPick();
-  new THREE.GLTFLoader().load('models/p2/Adventurer4.glb?v=20261229',g=>{ GL.p_adv=g; ADV.loading=false;
+  new THREE.GLTFLoader().load('models/p2/Adventurer5.glb?v=20261229',g=>{ GL.p_adv=g; ADV.loading=false;
     if (typeof lobbyAddSkin==='function') lobbyAddSkin('adv');
     if (typeof renderJobPick==='function') renderJobPick();
     if (WORLD_READY && W.state!=='play') applyLook(); },
@@ -162,7 +162,7 @@ function pkeyFor(job){ if (job==='mage'&&lumiOn()){ if (GL.p_lumi) return 'lumi'
   if (job==='knight'&&advOn()){ if (GL.p_adv) return 'adv'; advLoad(); } return job; }
 /* ---------- 여럿이 하는 판에서 친구가 고른 캐릭터 ----------
    차림(look)에 skin 이름을 같이 실어 보내요 → 받는 화면은 friendChar로 만들어요. 모델을 받는 동안은 원래 직업 모습으로 서 있다가, 다 받으면 그 자리에서 바뀌어요 */
-const LITE_WAIT={}, LITE_URL={adv:'models/p2/Adventurer4_mid.glb?v=20261229'};
+const LITE_WAIT={}, LITE_URL={adv:'models/p2/Adventurer5_mid.glb?v=20261229'};
 function shareLook(job){ const L=equippedLook(job); return job==='knight'&&typeof advPicked==='function'&&advPicked()?{...L,skin:'adv'}:L; }
 function friendSkin(job,look){ const s=look&&look.skin, D=typeof s==='string'&&Object.prototype.hasOwnProperty.call(P2,s)?P2[s]:null; return D&&D.open&&D.base===job?s:''; }
 function liteLoad(s){ const D=P2[s]; if (GL[D.lite]) return Promise.resolve();
