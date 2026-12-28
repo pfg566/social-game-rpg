@@ -507,7 +507,7 @@ function cafeFrame(dt,real,now){
   }
   pg.position.set(P.x,0,P.z);
   { let dy=Math.atan2(P.fx,P.fz)-pg.rotation.y; dy=Math.atan2(Math.sin(dy),Math.cos(dy)); pg.rotation.y+=dy*Math.min(1,dt*14); }
-  if (knight){ cfAnimKeys(knight); cfHands(knight,true); setBaseSynced(knight.anim,moving?'crun':'cidle',moving?modeRunTs(knight,CF_SPD):1); knight.mixer.update(W.paused?0:dt); charBob(knight,W.paused?0:dt,false); cfCarryPose(W.paused?0:dt,moving); }
+  if (knight){ cfAnimKeys(knight); cfHands(knight,true); setBaseSynced(knight.anim,moving?'crun':'cidle',moving?modeRunTs(knight,CF_SPD,'crun'):1); knight.mixer.update(W.paused?0:dt); charBob(knight,W.paused?0:dt,false); cfCarryPose(W.paused?0:dt,moving); }
   fx.update(dt); updateCombatFx(dt); updateDreamy(real); qualityTick(now);
   { const o=sun.userData.off||[22,38,14]; sun.position.set(P.x+o[0],o[1],P.z+o[2]); sun.target.position.set(P.x,0,P.z); sun.target.updateMatrixWorld(); }
   // 카메라: 화면이 16:9보다 좁으면(16:10 · 4:3) 조금 뒤로 물러나서 가게 양쪽 끝(오븐 · 손님 줄)이 잘리지 않게 해요

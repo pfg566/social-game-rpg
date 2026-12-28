@@ -28,14 +28,15 @@ const P2={
   rsk:{model:'p_rsk',own:true,base:'knight',h:2.19,vh:2.15,spd:.75,fitSkin:true,runRef:4.91,walkRef:2.64,runMax:2.0,walkH:.44,
     map:{idle:'Knight_Idle',run:'Knight_Sprint',walk:'Knight_Run',slashH:'Knight_Attack_1',slashD:'Knight_Attack_2',chop:'Knight_Attack_3',block:'Knight_Block',blocking:'Knight_Block',
          blockAtk:'Knight_Attack_2',stab:'Knight_Attack_3',whirl:'Knight_Attack_1',death:'Knight_Kneel'}},
-  // '캐릭터 1'(임시 이름 · 학생도 쓸 수 있어요, Adventurer1.glb = adventurer_B_near / 친구 화면용 Adventurer1_mid.glb = adventurer_B_mid): 싸우는 방법은 기사
+  // '캐릭터 1'(임시 이름 · 학생도 쓸 수 있어요, Adventurer2.glb = adventurer_B_near / 친구 화면용 Adventurer2_mid.glb = adventurer_B_mid): 싸우는 방법은 기사
   //  원본 동작은 서 있기 · 걷기 · 달리기 · 베기 하나 → 올려 베기 · 내려찍기 · 찌르기 · 막기 · 맞기 · 쓰러지기 · 만세 · 회오리는 원본 뼈대로 새로 만들어 넣었어요
+  //  달리기(Adv_Run)도 새로 만든 전력 질주예요: 발이 1초에 6.91씩 밀어요 · 카페에서는 원래의 가벼운 달리기(crun, 발 빠르기 crunRef)
   //  open: 학생도 골라요(여럿이 하는 판에서 친구 화면에도 보여요) · lite: 친구 화면용 가벼운 모델 · hold: 카페에서 숨길 무기 · bones: 카페 쟁반 자세에 쓰는 뼈 이름 · friendRun: 친구 화면 달리기 배속
   //  ribbon: 칼이 지나간 자리에 남는 빛 띠 (함께 받은 swordfx.js 방식) · base/tip: 칼날 밑 · 끝 위치 · clips: 동작마다 띠가 나오는 시각(초)
-  adv:{model:'p_adv',lite:'p_advm',open:true,own:true,base:'knight',label:'캐릭터 1',h:2.5,spd:.75,runRef:4.33,walkRef:2.14,runMax:2.0,walkH:.95,friendRun:1.3,hold:'Sword',
+  adv:{model:'p_adv',lite:'p_advm',open:true,own:true,base:'knight',label:'캐릭터 1',h:2.5,spd:.75,runRef:6.91,crunRef:4.33,walkRef:2.14,runMax:1.6,walkH:.95,friendRun:.92,hold:'Sword',
     bones:{upperarml:'LeftArm',lowerarml:'LeftForeArm',wristl:'LeftHand',upperarmr:'RightArm',lowerarmr:'RightForeArm',wristr:'RightHand'},
     ribbon:{node:'Sword',base:[-.1177,-.0286,.191],tip:[-.2111,-.0291,.72],clips:{Adv_SlashA:[.205,.35],Adv_SlashB:[.09,.27],Adv_Chop:[.22,.42],Adv_Thrust:[.17,.31],Adv_Spin:[.2,3.8]}},
-    map:{idle:'SwordIdle',walk:'SwordWalk',run:'SwordRun',slashH:'Adv_SlashA',slashD:'Adv_SlashB',chop:'Adv_Chop',stab:'Adv_Thrust',blockAtk:'Adv_Thrust',block:'Adv_Guard',blocking:'Adv_GuardHold',
+    map:{idle:'SwordIdle',walk:'SwordWalk',run:'Adv_Run',slashH:'Adv_SlashA',slashD:'Adv_SlashB',chop:'Adv_Chop',stab:'Adv_Thrust',blockAtk:'Adv_Thrust',block:'Adv_Guard',blocking:'Adv_GuardHold',
          whirl:'Adv_Spin',hit:'Adv_Hit',death:'Adv_Fall',cheer:'Adv_Cheer',cidle:'Idle',crun:'Run'}}
 };
 /* 다른 모델의 동작이 원래 마법사 동작보다 길거나 짧으면, 같은 시간에 끝나도록 빠르기를 맞춰요 (너무 빠르거나 느리지 않게 0.35~2.2배) */
@@ -122,7 +123,7 @@ function charBob(c,dt,moving){
   c.inner.position.y=Math.abs(Math.sin(ph))*.045*c.bobK; c.inner.rotation.x=.11*c.bobK; c.inner.rotation.z=Math.sin(ph/2)*.035*c.bobK; }
 /* 따로 정한 빠르기로 움직이는 모드(레이드 · 점령전 · 발판 · 카페 · 수업)의 달리기 동작 배속:
    기존 캐릭터는 원래대로 1.15, 루미처럼 보폭을 잰 캐릭터는 실제 움직이는 빠르기에 맞춰요 (발이 덜 미끄러지게) */
-function modeRunTs(c,sp){ return c&&c.own&&c.runRef?Math.min(c.runMax||2,Math.max(.8,sp/c.runRef)):1.15; }
+function modeRunTs(c,sp,key){ const ref=c&&(key==='crun'&&c.crunRef||c.runRef); return c&&c.own&&ref?Math.min(c.runMax||2,Math.max(.8,sp/ref)):1.15; }
 /* 빨간 목도리 기사도 루미처럼 선생님이 고를 때만 불러와요 */
 const RSK={loading:false,err:false};
 function rskOn(){ return typeof rskPicked==='function'&&rskPicked()&&!(typeof SHOP!=='undefined'&&SHOP.open); }
@@ -136,7 +137,7 @@ function rskLoad(){ if (GL.p_rsk||RSK.loading||RSK.err) return; RSK.loading=true
 const ADV={loading:false,err:false};
 function advOn(){ return typeof advPicked==='function'&&advPicked()&&!(typeof SHOP!=='undefined'&&SHOP.open); }
 function advLoad(){ if (GL.p_adv||ADV.loading||ADV.err) return; ADV.loading=true; if (typeof renderJobPick==='function') renderJobPick();
-  new THREE.GLTFLoader().load('models/p2/Adventurer1.glb?v=20261228',g=>{ GL.p_adv=g; ADV.loading=false;
+  new THREE.GLTFLoader().load('models/p2/Adventurer2.glb?v=20261229',g=>{ GL.p_adv=g; ADV.loading=false;
     if (typeof lobbyAddSkin==='function') lobbyAddSkin('adv');
     if (typeof renderJobPick==='function') renderJobPick();
     if (WORLD_READY && W.state!=='play') applyLook(); },
@@ -145,7 +146,7 @@ function pkeyFor(job){ if (job==='mage'&&lumiOn()){ if (GL.p_lumi) return 'lumi'
   if (job==='knight'&&advOn()){ if (GL.p_adv) return 'adv'; advLoad(); } return job; }
 /* ---------- 여럿이 하는 판에서 친구가 고른 캐릭터 ----------
    차림(look)에 skin 이름을 같이 실어 보내요 → 받는 화면은 friendChar로 만들어요. 모델을 받는 동안은 원래 직업 모습으로 서 있다가, 다 받으면 그 자리에서 바뀌어요 */
-const LITE_WAIT={}, LITE_URL={adv:'models/p2/Adventurer1_mid.glb?v=20261228'};
+const LITE_WAIT={}, LITE_URL={adv:'models/p2/Adventurer2_mid.glb?v=20261229'};
 function shareLook(job){ const L=equippedLook(job); return job==='knight'&&typeof advPicked==='function'&&advPicked()?{...L,skin:'adv'}:L; }
 function friendSkin(job,look){ const s=look&&look.skin, D=typeof s==='string'&&Object.prototype.hasOwnProperty.call(P2,s)?P2[s]:null; return D&&D.open&&D.base===job?s:''; }
 function liteLoad(s){ const D=P2[s]; if (GL[D.lite]) return Promise.resolve();
