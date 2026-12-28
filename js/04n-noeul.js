@@ -8,9 +8,9 @@
 const NL={api:null,loading:null,on:false,doors:[],rp:{},pi:{},refs:[],cid:'',sendT:0,lastSent:'',lastAt:0,zone:'',q:'',
   back:null,npc:null,npcKey:'',guests:'',shadowOff:[],pads:[],piWait:{},connRef:null,lastPi:''};
 const NL_DOORS=[
-  {id:'dungeon',at:'던전 입구',sign:'⚔️ 던전 입구',col:'#ff9d5c'},
-  {id:'shop',at:'역전 장터',sign:'🛒 상점',col:'#ffd56b'},
-  {id:'home',at:'강변 주택가',sign:'🏠 내 집',col:'#9fd7ff'}];
+  {id:'dungeon',at:'던전 입구',sign:'⚔️ 던전 입구',col:'#ff6a1a'},
+  {id:'shop',at:'역전 장터',sign:'🛒 상점',col:'#ffae00'},
+  {id:'home',at:'강변 주택가',sign:'🏠 내 집',col:'#1f8fff'}];
 function noeulActive(){ return !!(NL.api&&NL.on); }
 function noeulGround(x,z){ return NL.api?NL.api.groundY(x,z):0; }
 function noeulEnvSave(v){
@@ -46,15 +46,19 @@ function noeulLabel(text,col){
   const t=new THREE.CanvasTexture(cv); t.encoding=THREE.sRGBEncoding;
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false,fog:false})); s.scale.set(3.4,.85,1); s.renderOrder=8; return s;
 }
+let NL_BEAM=null;
+function noeulBeamTex(){ if (NL_BEAM) return NL_BEAM; const c=document.createElement('canvas'); c.width=4; c.height=64; const g=c.getContext('2d'), gr=g.createLinearGradient(0,0,0,64);
+  gr.addColorStop(0,'rgba(255,255,255,0)'); gr.addColorStop(.55,'rgba(255,255,255,.07)'); gr.addColorStop(1,'rgba(255,255,255,.42)'); g.fillStyle=gr; g.fillRect(0,0,4,64); return NL_BEAM=new THREE.CanvasTexture(c); }
 function noeulDoors(){
   const A=NL.api; NL.doors=[];
   NL_DOORS.forEach(D=>{ const p=A.pois.find(q=>q.name===D.at); if (!p) return;
     const d={id:D.id,sign:D.sign,x:p.x,z:p.z,yaw:p.yaw};
-    const y=A.groundY(d.x,d.z), col=new THREE.Color(D.col);
-    const m1=new THREE.Mesh(new THREE.RingGeometry(1.25,1.6,40),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.75,depthWrite:false,side:THREE.DoubleSide,fog:false}));
-    m1.rotation.x=-Math.PI/2; m1.position.set(d.x,y+.08,d.z); m1.renderOrder=3; A.scene.add(m1);
-    const m2=new THREE.Mesh(new THREE.CircleGeometry(1.25,40),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.22,depthWrite:false,fog:false}));
-    m2.rotation.x=-Math.PI/2; m2.position.set(d.x,y+.07,d.z); A.scene.add(m2);
+    // 색은 낮에도 또렷하게: 화면 밝기 보정을 거치지 않고 정한 색 그대로 그려요
+    const y=A.groundY(d.x,d.z), col=new THREE.Color(D.col).convertSRGBToLinear(), flat=(geo,o,h,ord)=>{ const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial(Object.assign({color:col,transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false,toneMapped:false},o)));
+      m.rotation.x=-Math.PI/2; m.position.set(d.x,y+h,d.z); m.renderOrder=ord; A.scene.add(m); return m; };
+    flat(new THREE.RingGeometry(1.18,1.72,48),{color:0x0b1c2c,opacity:.34},.06,2);   // 밝은 돌길 위에서도 보이게 어두운 테두리
+    const m1=flat(new THREE.RingGeometry(1.27,1.6,48),{opacity:.96},.08,3), m2=flat(new THREE.CircleGeometry(1.27,48),{opacity:.3},.07,2);
+    const bg=new THREE.CylinderGeometry(1.42,1.42,1.7,40,1,true), bm=new THREE.Mesh(bg,new THREE.MeshBasicMaterial({color:col,map:noeulBeamTex(),transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false,toneMapped:false})); bm.position.set(d.x,y+.93,d.z); bm.renderOrder=4; A.scene.add(bm);   // 위로 옅어지는 빛 기둥
     const lb=noeulLabel(D.sign,D.col); lb.position.set(d.x,y+3.1,d.z); A.scene.add(lb);
     d.ring=m1; d.disc=m2; d.label=lb; NL.doors.push(d); });
 }

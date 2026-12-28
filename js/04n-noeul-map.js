@@ -364,13 +364,14 @@ function vlNatOne(n){
     VL.nat[n]=parts; res(); },undefined,()=>res()));
 }
 /* 모델 하나를 여러 곳에 (InstancedMesh). P: [{x,y,z,ry,s,c}] · c는 잎 색 */
+const VL_BUSHC=['#6fae4c','#5c9d4a','#83b54e','#4f9152'].map(h=>VL_LIN(h));   // 색을 정하지 않은 덤불 잎 (잎 그림이 흰색이라 색이 없으면 은색으로 보여요)
 function vlInst(name,P,opt){
   const parts=VL.nat[name], out=[]; if (!parts||!P.length) return out;
   const M=new THREE.Matrix4(), T=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler(), S=new THREE.Vector3(), V=new THREE.Vector3();
   parts.forEach(pt=>{ let mat=pt.mat; if (opt&&opt.col){ mat=pt.mat.clone(); mat.color.multiply(opt.col); }   // 색만 바꾼 복사본 (인스턴스 색을 쓰면 같은 재질을 쓰는 다른 바위와 셰이더가 엇갈려요)
     const im=new THREE.InstancedMesh(pt.geo,mat,P.length);
     P.forEach((p,i)=>{ e.set(0,p.ry||0,0); q.setFromEuler(e); S.setScalar(p.s||1); T.compose(V.set(p.x,p.y||0,p.z),q,S); M.multiplyMatrices(T,pt.m); im.setMatrixAt(i,M);
-      if (pt.tint) im.setColorAt(i,p.c||new THREE.Color(1,1,1)); });
+      if (pt.tint) im.setColorAt(i,p.c||VL_BUSHC[Math.abs(Math.round(p.x*7.3+p.z*13.7))%VL_BUSHC.length]); });
     const sh=!opt||opt.shadow!==false; im.castShadow=sh; im.receiveShadow=true; im.frustumCulled=false;
     if (pt.leaf&&sh) im.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:pt.mat.map,alphaTest:.45,side:THREE.DoubleSide});
     if (!opt||opt.cull!==false){ const r=natCullReg(im,sh,natQKind(name,opt));r.kind=name; if (opt&&opt.lod) r.lodM=true; }   // 화면 밖 나무·풀은 안 그려요 (러너는 본마다 따로 거르니 빼요)
@@ -634,8 +635,7 @@ function vlMats(){ if (VLT.mats) return VLT.mats;
   return VLT.mats=M; }
 const vlBox=(a,b,c,s)=>vlUVBox(new THREE.BoxGeometry(a,b,c),s||1);
 function vlPutter(g){ return (geo,mat,x,y,z,rx,ry,rz,par)=>{ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.rotation.set(rx||0,ry||0,rz||0); m.castShadow=m.receiveShadow=true; (par||g).add(m); return m; }; }
-function vlHalo(par,x,y,z,s){ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:vlGlowTex(),color:0xffc070,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending}));
-  sp.position.set(x,y,z); sp.scale.setScalar(s); par.add(sp); VL.halos.push(sp); return sp; }
+function vlHalo(par,x,y,z,s,c,pool){ const h=new THREE.Object3D(); h.position.set(x,y,z); h.userData.s=s; h.userData.c=c||0xffb45c; h.userData.pool=pool||null; par.add(h); VL.halos.push(h); return h; }   // 자리만 적어 두고 vlGlowBuild가 한꺼번에 그려요
 
 /* 창문 묶음 (벽 바깥쪽이 +z) */
 function vlWindow(ww,hh,opt){ const M=vlMats(), s=new THREE.Group(), put=vlPutter(s), B=vlBox;
@@ -651,7 +651,7 @@ function vlWindow(ww,hh,opt){ const M=vlMats(), s=new THREE.Group(), put=vlPutte
 function vlLantern(par,x,y,z){ const M=vlMats(), s=new THREE.Group(), put=vlPutter(s); s.position.set(x,y,z); par.add(s);
   put(vlBox(.06,.06,.34),M.iron,0,.12,.14); put(vlBox(.24,.32,.24),M.iron,0,-.06,.32); put(vlBox(.18,.26,.18),M.lantern,0,-.06,.32); put(vlBox(.19,.22,.26),M.lantern,0,-.06,.32);
   put(new THREE.ConeGeometry(.19,.16,4),M.iron,0,.17,.32,0,Math.PI/4,0);
-  vlHalo(s,0,-.06,.36,1.25); }
+  vlHalo(s,0,-.06,.36,1.5,0xffb45c,[4.3,.95]); }
 
 /* ---------- 목조 2층 집 (2층이 앞뒤로 조금 내민 형태 · 나무 뼈대 · 덧창 · 꽃상자 · 굴뚝) ---------- */
 function vlHouse2(H,parent){
@@ -855,7 +855,7 @@ function vlBuildGround(R){
       col=mix(col,vlSL(lt.rgb),la);
       col*=mix(.42,1.,mk.g);
       diffuseColor.rgb*=col;`); };
-  mat.customProgramCacheKey=()=>'vlground'; mat.userData.vlPools=true;
+  mat.customProgramCacheKey=()=>'vlground'; mat.userData.vlPools=mat.userData.vlSoil=true;
   mountRelief(R,mat);
   // 바깥 땅: 마을 땅과 겹치는 가운데를 비워 둬요 (겹치면 멀리서 줄무늬처럼 깜빡여요)
   const fs=new THREE.Shape(); fs.moveTo(-300,-300); fs.lineTo(300,-300); fs.lineTo(300,300); fs.lineTo(-300,300); fs.lineTo(-300,-300);
@@ -970,7 +970,7 @@ function vlLamp(x,z,ry,par){ const M=vlMats(), g=new THREE.Group(), put=vlPutter
   put(new THREE.ConeGeometry(.08,.1,4),M.iron,lx,ly-.28,0,Math.PI,Math.PI/4,0);
   for (const [sx,sz] of [[1,1],[1,-1],[-1,1],[-1,-1]]) put(B(.03,.36,.03),M.iron,lx+sx*.12,ly,sz*.12);
   put(B(.22,.34,.22),M.lantern,lx,ly,0);
-  vlHalo(g,lx,ly,0,1.9);
+  vlHalo(g,lx,ly,0,1.9,0xffb45c,[4.6,.95]);
   vlMerge(g);
   const c=Math.cos(ry||0), sn=Math.sin(ry||0);
   VL_COLL.push({x,z,r:.32}); VL_AO.push({x,z,r:.8,k:.35});
@@ -1031,7 +1031,7 @@ function vlGardenLight(x,z,par){ const M=vlMats(), g=new THREE.Group(), put=vlPu
   put(B(.34,.16,.34,1),M.stone,0,.08,0); put(B(.1,.8,.1,.6),M.wood,0,.56,0);
   put(B(.21,.04,.21),M.iron,0,.97,0); for (const [sx,sz] of [[1,1],[1,-1],[-1,1],[-1,-1]]) put(B(.025,.17,.025),M.iron,sx*.09,1.07,sz*.09);
   put(B(.15,.15,.15),M.lantern,0,1.07,0); put(B(.25,.03,.25),M.iron,0,1.17,0); put(new THREE.ConeGeometry(.2,.15,4),M.iron,0,1.26,0,0,Math.PI/4,0);
-  vlHalo(g,0,1.07,0,1.05); vlMerge(g);
+  vlHalo(g,0,1.07,0,1.1,0xffb45c,[2.5,.6]); vlMerge(g);
   VL_COLL.push({x,z,r:.22}); VL_AO.push({x,z,r:.6,k:.3}); }
 
 /* ---------- 던전 입구: 큰길 끝 · 바위 언덕에 박힌 돌 아치 · 보랏빛 소용돌이 · 횃불 · 수정 ---------- */
@@ -1057,7 +1057,7 @@ function vlDungeon(par){
   for (const s of [-1,1]){ const tx=s*3.1, tz=2.4;
     put(B(.13,1.5,.13,.6),M.wood,tx,.75,tz); put(new THREE.CylinderGeometry(.21,.12,.22,10),M.iron,tx,1.6,tz); put(new THREE.TorusGeometry(.2,.025,5,14),M.iron,tx,1.71,tz,Math.PI/2,0,0);
     for (const [geo,mat,y] of [[new THREE.ConeGeometry(.17,.55,8),fA,1.98],[new THREE.ConeGeometry(.09,.32,8),fB,1.88]]){ const f=new THREE.Mesh(geo,mat); f.position.set(tx,y,tz); f.userData.keep=true; g.add(f); VL.torches.push(f); }
-    vlHalo(g,tx,2.0,tz,2.1); const w=vlPortalW(tx,tz); VL_COLL.push({x:w.x,z:w.z,r:.25}); VL_AO.push({x:w.x,z:w.z,r:.7,k:.3}); }
+    vlHalo(g,tx,2.0,tz,2.1,0xff9a48,[3.8,.85]); const w=vlPortalW(tx,tz); VL_COLL.push({x:w.x,z:w.z,r:.25}); VL_AO.push({x:w.x,z:w.z,r:.7,k:.3}); }
   // 바위 틈 보라 수정
   const cm=new THREE.MeshStandardMaterial({color:0x7a3cf0,emissive:0x5a20d8,emissiveIntensity:1.25,roughness:.25,flatShading:true});
   [[-2.8,.85],[2.9,.9],[-5.5,1.9],[5.7,1.7]].forEach(([cx,cz])=>{ for (let k=0;k<3;k++){ const h=vlS(.45,.95)*(k?.75:1), c=put(new THREE.OctahedronGeometry(.2,0),cm,cx+vlS(-.28,.28),h*.42,cz+vlS(-.2,.2),vlS(-.4,.4),vlS(0,3),vlS(-.4,.4)); c.scale.set(1,h/.2*.55,1); } });
@@ -1127,7 +1127,7 @@ function vlParticlesTick(dt,real){
     F.im.instanceMatrix.needsUpdate=true; }
   renderer.getDrawingBufferSize(_vlDB); const sc=_vlDB.y/(2*Math.tan(camera.fov*Math.PI/360));
   if (VL.ffU){ VL.ffU.uTime.value=real; VL.ffU.uScale.value=sc; } if (VL.smU){ VL.smU.uTime.value=real; VL.smU.uScale.value=sc; }
-  const gk=VL.glowK==null?1:VL.glowK; VL.halos.forEach((h,i)=>{ h.material.opacity=Math.min(.92,(.5+.07*Math.sin(real*7.3+i*1.7)+.04*Math.sin(real*13.1+i))*gk); });
+if (VL.glowU){ const k=VL.glowK==null?1:VL.glowK; VL.glowU.uK.value=Math.max(0,Math.min(1,(k-.3)/.95)); VL.glowU.uRoom.value=room; VL.glowU.uFar.value=[44,60,80][settings.detail]; VL.glowFx.visible=!ctl.view&&VL.glowU.uK.value>.01; }
 }
 
 /* ---------- 카메라가 집 · 나무 기둥 · 가로등에 가리지 않게 ---------- */
@@ -1256,60 +1256,95 @@ function vlEnvApply(S,real){
   if (VL.ffU){ VL.ffU.uCol.value.setRGB(1,.82,.38).multiplyScalar(S.ff); if (VL.ff) VL.ff.visible=QCUR!=='low'&&S.ff>.03; }
   if (VL.smU) VL.smU.uCol.value.setRGB(S.smoke[0],S.smoke[1],S.smoke[2]);
   const lk=Math.min(1.1,vlLum(S.lightK));
-  if (VL.rainU){ const R=VL.rainU; R.uAmt.value=S.rain; R.uTime.value=real; R.uOrg.value.copy(camera.position); R.uCol.value.setRGB(.62,.68,.76).multiplyScalar(.35+.65*lk); VL.rainFx.visible=S.rain>.01; }
+  if (VL.rainU){ const R=VL.rainU; R.uAmt.value=S.rain; R.uTime.value=real; R.uOrg.value.copy(camera.position); R.uCol.value.setRGB(.86,.92,1).multiplyScalar(.4+.6*lk); VL.rainFx.visible=S.rain>.01; }
   if (VL.snowU){ const N=VL.snowU; N.uAmt.value=S.snow; N.uTime.value=real; N.uOrg.value.copy(camera.position); N.uLight.value=.3+.7*Math.min(1,lk); VL.snowFx.visible=S.snow>.01; }
 }
 
-/* 눈 쌓임 · 젖은 바닥: 마을의 모든 표준 재질에 같은 계산을 넣어요 (위를 보는 면만 하얗게 · 젖으면 어둡고 반들반들) */
-function vlEnvHook(m,pools){
+/* 눈 쌓임 · 젖은 바닥 · 등불 빛: 마을의 모든 재질에 같은 계산을 넣어요
+   위를 보는 면만 하얗게 · 젖으면 어둡게. 땅과 돌길(userData.vlPools)은 물웅덩이 · 빗방울 고리 · 밤 등불 빛까지 */
+function vlEnvHook(m){
   if (m.userData.vlEnv) return; m.userData.vlEnv=true;
-  const prev=m.onBeforeCompile, key0=m.customProgramCacheKey();
+  const prev=m.onBeforeCompile, key0=m.customProgramCacheKey(), floor=!!m.userData.vlPools, leaf=/Leaves|Leaf_Pine/.test(m.name), std=!!m.isMeshStandardMaterial, soil=!!m.userData.vlSoil;
   m.onBeforeCompile=function(sh,r){ if (prev) prev.call(this,sh,r);
-    Object.assign(sh.uniforms,{uSnow:VL_ENVU.uSnow,uWet:VL_ENVU.uWet,uPoolT:VL_ENVU.uPoolT,uPoolK:VL_ENVU.uPoolK});
-    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vUpN;')
+    Object.assign(sh.uniforms,{uSnow:VL_ENVU.uSnow,uWet:VL_ENVU.uWet},floor?{uPoolT:VL_ENVU.uPoolT,uPoolK:VL_ENVU.uPoolK,uWetC:air.U.aMist,uWetT:VL.U.uTime}:null);
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vUpN;'+(floor?' varying vec3 vEW;':''))
       .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n{ vec3 un=objectNormal;\n#ifdef USE_INSTANCING\nun=mat3(instanceMatrix)*un;\n#endif\nvUpN=normalize(mat3(modelMatrix)*un).y; }');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uSnow,uWet,uPoolK; uniform sampler2D uPoolT; varying float vUpN;')
-      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n{ float vup=smoothstep(.3,.85,vUpN), sn=uSnow*vup; diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.3*uWet*vup),vec3(.9,.93,.97),sn); roughnessFactor=mix(roughnessFactor,.62,uWet*vup*(1.-sn)*.7); }');
-    if (pools) sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif (uPoolK>.001) totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.66,.3)*texture2D(uPoolT,vUv).r*uPoolK*1.7;');
-  };
-  m.customProgramCacheKey=()=>'vlenv'+(pools?'P':'')+'|'+key0; m.needsUpdate=true; }
+    if (floor) sh.vertexShader=sh.vertexShader.replace('#include <logdepthbuf_vertex>','#include <logdepthbuf_vertex>\nvEW=(modelMatrix*vec4(transformed,1.)).xyz;');
+    let f=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uSnow,uWet; varying float vUpN;'+(floor?`
+      uniform float uPoolK,uWetT; uniform vec3 uWetC; uniform sampler2D uPoolT; varying vec3 vEW;
+      float vlH(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float vlN(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(vlH(i),vlH(i+vec2(1.,0.)),f.x),mix(vlH(i+vec2(0.,1.)),vlH(i+1.),f.x),f.y); }`:''));
+    f=f.replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+      float vlUp=${floor?'1.':leaf?'.3+.7*smoothstep(-.1,.7,vUpN)':m.side===THREE.DoubleSide?'smoothstep(.3,.85,gl_FrontFacing?vUpN:-vUpN)':'smoothstep(.3,.85,vUpN)'}, vlSn=uSnow*vlUp${leaf?'*.48':''}, vlPd=0.;`+(floor?`
+      if (uSnow>.01) vlSn*=.8+.2*vlN(vEW.xz*.9)-${soil?'.4*dirt':'.47'};
+      if (uWet>.01) vlPd=uWet*vlUp*smoothstep(.565,.61,vlN(vEW.xz*.42+7.)*.7+vlN(vEW.xz*1.3)*.3)${soil?'*smoothstep(.55,.9,dirt)':''};`:'')+`
+      diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.32*uWet*vlUp-.34*vlPd),vec3(.8,.85,.92),clamp(vlSn,0.,.94));`);
+    if (std) f=f.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.62,uWet*vlUp*(1.-vlSn)*.7);');
+    if (floor) f=f.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+      if (uPoolK>.001) totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.63,.28)*texture2D(uPoolT,vec2(vEW.x,-vEW.z)/${VL_MAP.toFixed(1)}+.5).r*uPoolK*1.5;
+      if (uWet>.01){ vec3 ev=cameraPosition-vEW; float ed=length(ev), fr=pow(1.-clamp(ev.y/ed,0.,1.),2.6);
+        totalEmissiveRadiance+=uWetC*uWetC*vlPd*(.03+.42*fr);
+        if (ed<17.){ vec2 q=vEW.xz*1.55, c=floor(q); float h=vlH(c), t=fract(uWetT*(.9+.5*h)+h*7.); vec2 o=vec2(.3+.4*vlH(c+3.7+floor(uWetT*(.9+.5*h)+h*7.)),.3+.4*vlH(c+9.1));
+          float rr=abs(length(fract(q)-o)-t*.27); totalEmissiveRadiance+=uWetC*uWet*vlUp*smoothstep(.035,.0,rr)*(1.-t)*(.16+.3*vlPd)*(1.-ed/17.); } }`);
+    sh.fragmentShader=f; };
+  m.customProgramCacheKey=()=>'vlenv'+(floor?'F':'')+(soil?'S':'')+'|'+key0; m.needsUpdate=true; }
 
-/* 마을을 만들 때 한 번: 재질 연결 · 등불 빛 웅덩이 · 비 · 눈 */
+/* 등불 빛무리: 마을의 모든 등 · 횃불 · 줄 등불을 한 번에 그려요 (전에는 등마다 따로 그려서 그리기 횟수가 많았어요)
+   밤 · 노을 · 비 오는 날에 켜지고, 같은 자리로 바닥 빛 지도도 만들어요 */
+function vlGlowBuild(R){
+  const L=[], p=new THREE.Vector3(), styles=new Map(zones.map(q=>[q.g,q.style]));
+  VL.halos.forEach((h,i)=>{ h.updateWorldMatrix(true,false); p.setFromMatrixPosition(h.matrixWorld); let st=null; for (let o=h.parent;o;o=o.parent) if (styles.get(o)!=null) st=styles.get(o);
+    L.push([p.x,p.y,p.z,h.userData.s,h.userData.c,st==null?-1:st,h.userData.pool]); h.parent.remove(h); }); VL.halos.length=0;
+  const n=L.length, a=new Float32Array(n*4), c=new Float32Array(n*4), cl=new THREE.Color();
+  L.forEach((q,i)=>{ a.set([q[0],q[1],q[2],q[3]],i*4); cl.set(q[4]); c.set([cl.r,cl.g,cl.b,q[5]],i*4); });
+  const g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3)); g.setIndex([0,1,2,0,2,3]);
+  g.setAttribute('aP',new THREE.InstancedBufferAttribute(a,4)); g.setAttribute('aC',new THREE.InstancedBufferAttribute(c,4)); g.instanceCount=n;
+  VL.glowU={uK:{value:0},uTime:VL.U.uTime,uFar:{value:60},uRoom:{value:0}};
+  const m=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:VL.glowU,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,
+    vertexShader:`attribute vec4 aP,aC; uniform float uK,uTime,uFar,uRoom; varying vec2 vQ; varying vec3 vC;
+      void main(){ vec4 mv=viewMatrix*vec4(aP.xyz,1.); float d=length(mv.xyz), ph=aP.x*3.1+aP.z*1.7;
+        float k=uK*(1.-smoothstep(uFar*.7,uFar,d))*smoothstep(1.,4.5,d)*(.9+.07*sin(uTime*7.3+ph)+.04*sin(uTime*13.1+ph*1.7));
+        if (k<.01||(aC.w>-.5&&abs(aC.w-uRoom)>.5)){ gl_Position=vec4(2.,2.,2.,1.); return; }
+        vQ=position.xy; vC=aC.rgb*k; mv.xyz*=1.-min(.4,.3*d)/d; mv.xy+=position.xy*aP.w*(1.+d*.012); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader:`varying vec2 vQ; varying vec3 vC; void main(){ float r=length(vQ); if (r>1.) discard; float a=1.-r; gl_FragColor=vec4(vC*(a*a*.42+pow(a,5.)*.85),1.); }`}));
+  m.frustumCulled=false; m.renderOrder=4; R.add(m); VL.glowFx=m;
+  // 바닥 빛 지도: 등불 아래가 따뜻하게 밝아져요 (한 번 그려 둔 지도를 땅 · 돌길 · 풀이 읽어요)
+  const S=512, mp=v=>(v/VL_MAP+.5)*S, cv=vlCanvas(S,S,g=>{ g.fillStyle='#000'; g.fillRect(0,0,S,S); g.globalCompositeOperation='lighter';
+    L.forEach(q=>{ if (q[5]>0||!q[6]) return; const [r,k]=q[6], x=q[0], z=q[2], R2=r/VL_MAP*S, gr=g.createRadialGradient(mp(x),mp(z),0,mp(x),mp(z),R2), c=a=>`rgba(255,255,255,${(a*k).toFixed(3)})`;
+      gr.addColorStop(0,c(1)); gr.addColorStop(.3,c(.6)); gr.addColorStop(.6,c(.13)); gr.addColorStop(1,c(0)); g.fillStyle=gr; g.fillRect(mp(x)-R2,mp(z)-R2,R2*2,R2*2); }); });
+  const t=new THREE.CanvasTexture(cv); t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; VL_ENVU.uPoolT.value=t; }
+
+/* 마을을 만들 때 한 번: 재질 연결 · 비 · 눈 */
 function vlEnvBuild(R){
-  const grp=(typeof mapGroups!=='undefined'&&mapGroups.village)||R, seen=new Set();
-  grp.traverse(o=>{ if (!o.isMesh||!o.material) return; (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if (m&&m.isMeshStandardMaterial&&!seen.has(m)){ seen.add(m); vlEnvHook(m,!!m.userData.vlPools); } }); });
-  // 밤에 가로등 · 정원등 · 횃불 아래가 따뜻하게 밝아져요 (한 번 그려 둔 지도를 바닥 · 풀이 읽어요)
-  const pools=extraLamps.slice(); VL_LAMPS.forEach(([x,z,ry])=>pools.push([x+Math.cos(ry)*.86,z-Math.sin(ry)*.86,4.4,.95])); VL_GARDEN.lights.forEach(l=>pools.push([l.x,l.z,2.3,.6]));
-  for (const s of [-1,1]){ const w=vlPortalW(s*3.1,2.4); pools.push([w.x,w.z,3.6,.8]); }
-  { const S=512, mp=v=>(v/VL_MAP+.5)*S, cv=vlCanvas(S,S,g=>{ g.fillStyle='#000'; g.fillRect(0,0,S,S); g.globalCompositeOperation='lighter';
-      pools.forEach(([x,z,r,k])=>{ const R2=r/VL_MAP*S, gr=g.createRadialGradient(mp(x),mp(z),0,mp(x),mp(z),R2), c=a=>`rgba(255,255,255,${(a*k).toFixed(3)})`;
-        gr.addColorStop(0,c(1)); gr.addColorStop(.3,c(.6)); gr.addColorStop(.6,c(.13)); gr.addColorStop(1,c(0)); g.fillStyle=gr; g.fillRect(mp(x)-R2,mp(z)-R2,R2*2,R2*2); }); });
-    const t=new THREE.CanvasTexture(cv); t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; VL_ENVU.uPoolT.value=t; }
+  const seen=new Set();
+  scene.traverse(o=>{ if (!o.isMesh||!o.material) return; (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if (m&&(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial)&&!seen.has(m)){ seen.add(m); vlEnvHook(m); } }); });
   // 비: 카메라 둘레 상자 안에서 떨어지는 빗줄기 (끝이 맞닿은 선)
-  { const N=2400, pos=new Float32Array(N*6), end=new Float32Array(N*2);
-    for (let i=0;i<N;i++){ const x=Math.random()*36, y=Math.random()*20, z=Math.random()*36; pos.set([x,y,z,x,y,z],i*6); end[i*2+1]=1; }
-    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('aEnd',new THREE.BufferAttribute(end,1)); g.userData.max=N*2;
+  { const N=2600, pos=new Float32Array(N*12), end=new Float32Array(N*8), ix=new Uint16Array(N*6);
+    for (let i=0;i<N;i++){ const x=Math.random()*32, y=Math.random()*18, z=Math.random()*32; for (let k=0;k<4;k++){ pos.set([x,y,z],i*12+k*3); end.set([k>>1,k&1?1:-1],i*8+k*2); } ix.set([0,1,2,2,1,3].map(v=>v+i*4),i*6); }
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('aEnd',new THREE.BufferAttribute(end,2)); g.setIndex(new THREE.BufferAttribute(ix,1)); g.userData.max=N*6;
     VL.rainU={uTime:{value:0},uOrg:{value:new THREE.Vector3()},uAmt:{value:0},uCol:{value:new THREE.Color(.62,.68,.76)}};
-    const m=new THREE.LineSegments(g,new THREE.ShaderMaterial({uniforms:VL.rainU,transparent:true,depthWrite:false,fog:false,
-      vertexShader:`attribute float aEnd; uniform float uTime,uAmt; uniform vec3 uOrg; varying float vA;
-        void main(){ vec3 S=vec3(36.,20.,36.); vec3 p=position+vec3(uTime*2.2,-uTime*17.,0.); p=mod(p-uOrg+S*.5,S)+uOrg-S*.5;
-          float on=step(fract(position.x*.173+position.z*.311+position.y*.07),uAmt); p+=vec3(.13,-1.,0.)*aEnd*.8;
-          vec4 mv=modelViewMatrix*vec4(p,1.); vA=on*(1.-smoothstep(13.,21.,-mv.z))*(.3+.7*aEnd); gl_Position=projectionMatrix*mv; }`,
-      fragmentShader:`uniform vec3 uCol; varying float vA; void main(){ if (vA<.01) discard; gl_FragColor=vec4(uCol,vA*.45); }`}));
+    const m=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:VL.rainU,transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide,
+      vertexShader:`attribute vec2 aEnd; uniform float uTime,uAmt; uniform vec3 uOrg; varying vec2 vA;
+        void main(){ vec3 S=vec3(32.,18.,32.); vec3 p=position+vec3(uTime*2.2,-uTime*17.,0.); p=mod(p-uOrg+S*.5,S)+uOrg-S*.5;
+          float on=step(fract(position.x*.173+position.z*.311+position.y*.07),uAmt);
+          vec4 A=viewMatrix*vec4(p,1.), B=viewMatrix*vec4(p+vec3(.12,-.95,0.),1.); float d=-A.z; vec2 dir=normalize(B.xy-A.xy+vec2(1e-5));
+          vec4 mv=mix(A,B,aEnd.x); mv.xy+=vec2(-dir.y,dir.x)*aEnd.y*(.004+.0011*d); vA=vec2(on*smoothstep(.6,2.,d)*(1.-smoothstep(12.,19.,d))*(.25+.75*aEnd.x),aEnd.y); gl_Position=on<.5||d<.4?vec4(2.,2.,2.,1.):projectionMatrix*mv; }`,
+      fragmentShader:`uniform vec3 uCol; varying vec2 vA; void main(){ gl_FragColor=vec4(uCol,vA.x*(1.-abs(vA.y))*.78); }`}));
     m.frustumCulled=false; m.visible=false; m.renderOrder=3; R.add(m); VL.rainFx=m; }
   // 눈: 천천히 흔들리며 내려오는 눈송이
-  { const N=1800, pos=new Float32Array(N*3), sd=new Float32Array(N);
-    for (let i=0;i<N;i++){ pos[i*3]=Math.random()*30; pos[i*3+1]=Math.random()*16; pos[i*3+2]=Math.random()*30; sd[i]=Math.random(); }
+  { const N=4200, pos=new Float32Array(N*3), sd=new Float32Array(N);
+    for (let i=0;i<N;i++){ pos[i*3]=Math.random()*36; pos[i*3+1]=Math.random()*16; pos[i*3+2]=Math.random()*36; sd[i]=Math.random(); }
     const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('aSd',new THREE.BufferAttribute(sd,1)); g.userData.max=N;
     VL.snowU={uTime:{value:0},uOrg:{value:new THREE.Vector3()},uAmt:{value:0},uScale:{value:600},uLight:{value:1}};
     const m=new THREE.Points(g,new THREE.ShaderMaterial({uniforms:VL.snowU,transparent:true,depthWrite:false,fog:false,
       vertexShader:`attribute float aSd; uniform float uTime,uAmt,uScale; uniform vec3 uOrg; varying float vA;
-        void main(){ vec3 S=vec3(30.,16.,30.); vec3 p=position+vec3(uTime*.45+sin(uTime*.7+aSd*20.)*.6,-uTime*(1.05+aSd*.6),cos(uTime*.5+aSd*13.)*.5); p=mod(p-uOrg+S*.5,S)+uOrg-S*.5;
-          vec4 mv=modelViewMatrix*vec4(p,1.); vA=step(aSd,uAmt)*(1.-smoothstep(9.,15.,-mv.z)); gl_PointSize=clamp(uScale*.055*(.6+aSd*.8)/max(.5,-mv.z),1.,16.); gl_Position=projectionMatrix*mv; }`,
-      fragmentShader:`uniform float uLight; varying float vA; void main(){ if (vA<.01) discard; float d=length(gl_PointCoord-.5); float a=smoothstep(.5,.12,d)*vA; gl_FragColor=vec4(vec3(.95,.97,1.)*uLight,a*.92); }`}));
+        void main(){ vec3 S=vec3(36.,16.,36.); vec3 p=position+vec3(uTime*.45+sin(uTime*.7+aSd*20.)*.6,-uTime*(1.05+aSd*.6),cos(uTime*.5+aSd*13.)*.5); p=mod(p-uOrg+S*.5,S)+uOrg-S*.5;
+          vec4 mv=modelViewMatrix*vec4(p,1.); vA=step(aSd,uAmt)*(1.-smoothstep(11.,18.,-mv.z)); gl_PointSize=clamp(uScale*.075*(.6+aSd*.8)/max(.5,-mv.z),1.6,18.); gl_Position=projectionMatrix*mv; }`,
+      fragmentShader:`uniform float uLight; varying float vA; void main(){ if (vA<.01) discard; float d=length(gl_PointCoord-.5); float a=smoothstep(.5,.12,d)*vA; gl_FragColor=vec4(vec3(.97,.985,1.)*uLight,a*.95); }`}));
     m.frustumCulled=false; m.visible=false; m.renderOrder=3; R.add(m); VL.snowFx=m; }
 }
-/* 마을에 들어올 때: 바로 지금 하늘로 · 화질에 맞춰 빗줄기 · 눈송이 수 */
+/* 화질에 맞춘 빗줄기 · 눈송이 수 */
+function vlEnvCount(d){ const f=[.4,.7,1][d]; if (VL.rainFx) VL.rainFx.geometry.setDrawRange(0,Math.floor(VL.rainFx.geometry.userData.max*f/6)*6); if (VL.snowFx) VL.snowFx.geometry.setDrawRange(0,Math.floor(VL.snowFx.geometry.userData.max*f)); }
 
 // Noeul • atmosphere. Sky and distant cliffs share a small palette in display
 // space. Surfaces remain in Three's lighting pipeline until after tone mapping.
@@ -1824,7 +1859,7 @@ const meadow=(()=>{
  let town,flakes;
  const vtx=air.common+brush.exposure+`
  attribute vec3 aOff;attribute vec4 aP;
- uniform float uTime,uR,uMap,uSnow,uWet,aBorough;
+ uniform float uTime,uR,uMap,uSnow,uWet,aBorough,uPoolK;uniform sampler2D uPoolT;
  uniform vec2 uCenter;uniform vec3 uPlayer;
  uniform sampler2D uMask;
  varying vec3 grassInk;
@@ -1899,11 +1934,13 @@ const meadow=(()=>{
    }
   #endif
   c=mix(c,vec3(.96,.945,.938),uSnow*(.53+.32*w));
+  vec3 lit=uPoolK>.001?c*vec3(1.,.7,.34)*texture2D(uPoolT,uv).r*uPoolK*.85:vec3(0.);
   c*=mix(vec3(.225,.338,.611),vec3(1.),aDay);
   c=mix(c,c*vec3(1.441,.971,.597)+vec3(.135,.048,.067),aGold);
   c*=mix(vec3(.54,.715,.803),vec3(1.),.96*spot+.04);
   c*=mix(vec3(.823,.903,1.067),vec3(1.),aClear);
   c*=m*(1.-.16*uWet);
+  c+=lit;
   c=mix(c,aMist,smoothstep(9.,mix(47.,109.,aClear),distance(pos,cameraPosition)));
   grassInk=c;
   gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
@@ -2304,7 +2341,7 @@ function busyAt(x,z,r=.316){
   (x>16&&x<36&&z<-6.8&&inStream(x,z,r+.18)&&!bridgeOfCreek(x,z));
 }
 const roads=[],gardens=[],patches=squares,forest=[],nature=new Map();
-const extraLamps=[],boundaries=[],cells=new Map(),lots=[],zones=[],updates=[],markerList=[];
+const boundaries=[],cells=new Map(),lots=[],zones=[],updates=[],markerList=[];
 function attachRoad(data,kind){
  for(const [w,p] of data){
   roads.push([w,roadSamples(p),kind]);
@@ -2471,6 +2508,7 @@ function roadMask(g,S,vegetation){
  const edge=Array.from({length:285},(_,i)=>i-142);
  path(g,[...edge.map(x=>[x,riverZ(x)-riverW(x)-1.3]),...edge.reverse().map(x=>[x,riverZ(x)+riverW(x)+1.3])],col,0,true);
  for(const x of bridges)path(g,[[x,riverZ(x)-14],[x,riverZ(x)+14]],col,5.1);
+ if(vegetation)g.fillRect(14.4,44.6,15.2,10.6);   // 노을 나루 나무 바닥
  g.restore();
 }
 function maskValley(canvas,s){roadMask(canvas.getContext('2d'),s,true)}
@@ -2487,6 +2525,7 @@ function plant(kind,x,z,s,ry=between(-PI,PI),c,y=terrain(x,z)){
  if(!nature.has(kind))nature.set(kind,[]);
  nature.get(kind).push({x,z,y,s,ry,c});
 }
+const plantAt=plant,wallAt=circleWall;
 function grove(){
  seed=730;
  const clear=(x,z,p)=>!newReserve(x,z,p)&&!onRoad(x,z,p)&&!forest.some(([u,v,s])=>(x-u)**2+(z-v)**2<(2.65*s+p)**2);
@@ -2509,7 +2548,13 @@ function grove(){
   const pine=z<-55||x>70;
   forest.push([x,z,between(.84,1.33),choose(pine?['gr','gr','yl','gr']:['au','yl','au','gr','rd']),rand()<(pine?.68:.23),'wild'])
  }
- for(const [x,z,s,col,pine,tag] of forest){
+ // 장소마다 카메라와 사람 사이(둘레 2~3.6m)를 비워요. 난수 차례는 그대로 두어 다른 나무 자리는 바뀌지 않아요
+ const viewLine=points.map(([,x,z,a,b,d])=>[x,z,x+Math.sin(a)*d*Math.cos(b),z+Math.cos(a)*d*Math.cos(b)]);
+ const blocks=(x,z)=>viewLine.some(([u,v,X,Z])=>{const dx=X-u,dz=Z-v,t=clamp(((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz),0,1);return (u+dx*t-x)**2+(v+dz*t-z)**2<(2.1+1.5*t)**2});
+ const cutTrees=new Set(),none=()=>{};
+ for(const item of forest){
+  const [x,z,s,col,pine,tag]=item,cut=blocks(x,z);if(cut)cutTrees.add(item);
+  const plant=cut?none:plantAt,circleWall=cut?none:wallAt;
   const kind=pine?choose(['Pine_1','Pine_2','Pine_4']):tag==='row'?'CommonTree_4':choose(['CommonTree_1','CommonTree_2','CommonTree_3','CommonTree_5','TwistedTree_1','TwistedTree_3']);
   plant(kind,x,z,s*(kind.startsWith('Twisted')?.64:1),between(0,6.28),vlTint(col),terrain(x,z)-.085);
   if(x*x+z*z<RADIUS**2){
@@ -2521,6 +2566,7 @@ function grove(){
    }
   }
  }
+if(cutTrees.size){const keep=forest.filter(t=>!cutTrees.has(t));forest.length=0;forest.push(...keep)}
 }
 function addFlora(){
  for(let j=0;j<18;j++){
@@ -2617,7 +2663,7 @@ function northGarden(){
   disc(c,0,0,67,'#355956');disc(c,0,0,59,'#eabd63');disc(c,0,0,47,'#f0d59e');
   for(let j=0;j<33000;j++){c.fillStyle=j%2?'#452e211c':'#ffefd532';c.fillRect(rand()*1024-512,rand()*1024-512,between(1,4),between(1,3))}
  });
- const fm=new T.MeshStandardMaterial({map:mat.map,roughness:.89});
+ const fm=new T.MeshStandardMaterial({map:mat.map,roughness:.89});fm.userData.vlPools=true;
  shape(g,new T.CircleGeometry(6.28,80),fm,0,.026,0,-PI/2).castShadow=false;
  // Low masonry planters, benches on either side of the two garden entrances.
  for(const s of [-1,1]){
@@ -2936,12 +2982,7 @@ function awning(g,x,y,z,w,col){
   rod(A,s*w*.46,-.52,1.26,s*w*.46,-.06,.068,.055,M.wood)
  }
 }
-function lamp(g,x,y,z){
- vlLantern(g,x,y,z);
- g.updateWorldMatrix(true,false);
- const p=new V(x,y,z).applyMatrix4(g.matrixWorld);
- extraLamps.push([p.x,p.z,4.1,.98]);
-}
+function lamp(g,x,y,z){vlLantern(g,x,y,z)}
 function archedLight(g,x,y,z,w,h){
  arched(g,x,y,z,w,h,vlMats().win);archFrame(g,x,y,z+.037,w+.03,h+.05,.092,vlMats().wood);
  box(g,x,y+h*.5,z+.04,.063,h,.078,oak);box(g,x,y+h-w*.5,z+.05,w,.068,.079,wood);
@@ -2968,7 +3009,7 @@ function bunting(g,a,b,n=17,light=false){
   const [x,y,z]=p(j/n);
   if(light){
    post(g,x,y-.181,z,.031,.35,iron,6);
-   ball(g,x,y-.48,z,.255,.3,.255,choose([amber,'!#ffce76','!#ff9473']),2);
+   const tone=choose([amber,'!#ffce76','!#ff9473']);ball(g,x,y-.48,z,.255,.3,.255,tone,2);vlHalo(g,x,y-.48,z,1.0,tone==='!#ff9473'?0x9c4426:0xa2682c,[3.8,.24]);
    for(const s of [-1,1])post(g,x,y-.48+s*.283,z,.126,.085,wood,8);
    post(g,x,y-.88,z,.033,.232,red,6);
   }else{
@@ -4097,7 +4138,7 @@ function plazaFloor(g,r){
   }
   for(let k=0;k<85000;k++){c.fillStyle=k%2?'#fffad634':'#61371923';c.fillRect(rand()*1536-S,rand()*1536-S,between(1,4),between(1,3))}
  });
- const m=new T.MeshStandardMaterial({map:tex.map,roughness:.88});
+ const m=new T.MeshStandardMaterial({map:tex.map,roughness:.88});m.userData.vlPools=true;
  shape(g,new T.CircleGeometry(r,96),m,0,.018,0,-PI/2).castShadow=false;
 }
 function fountain(){
@@ -4835,6 +4876,7 @@ function buildDistricts(){
    for(let j=1;j<12;j++){
     const [p,y,q]=cord(j/12),h=y-.48;
     post(fair,p,y-.137,q,.021,.27,bark,6);
+    vlHalo(fair,p,h,q,.9,j%2?0xa2682c:0x9c4426,[3.6,.26]);
     tube(fair,p,h+.11,q,.128,.213,.221,j%2?'!#ffe19b':'!#ffa170',9);
     tube(fair,p,h-.11,q,.213,.136,.221,j%2?'!#ffe19b':'!#ffa170',9);
     for(let k of [-1,1])post(fair,p,h+k*.233,q,.154,.066,bark,9);
@@ -5364,7 +5406,7 @@ function paveBoulevard(){
  const mesh=new T.BufferGeometry();
  mesh.setAttribute('position',new T.Float32BufferAttribute(vertices,3));mesh.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  mesh.setIndex(index);mesh.computeVertexNormals();
- const mat=new T.MeshStandardMaterial({map:tex,color:0xbab4ab,alphaTest:.43,roughness:.962,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ const mat=new T.MeshStandardMaterial({map:tex,color:0xbab4ab,alphaTest:.43,roughness:.962,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});mat.userData.vlPools=true;
  const m=shape(VL.root,mesh,mat,0,0,0);m.castShadow=false;
  // Paired lanterns signal turns. Keep the middle clear for the test group.
  for(const [x,z,theta,col] of [[-49,6,PI/2,red],[54,6,PI/2,teal],[3,-34.9,0,darkTeal],[3,44,0,teal],[3,81.7,0,teal]]){
@@ -6312,7 +6354,7 @@ function quality(){
  blade.setIndex(blade.userData.levels[d]);
  VL.grass.geometry.instanceCount=[12000,41000,93000][d];VL.U.uR.value=[11,15.5,21][d];
  VL.skyU.uCloud.value=d?1:0;
- vlParticlesReset();
+ vlParticlesReset();vlEnvCount(d);
 }
 let shadowX=999,shadowZ=999,shadowAt=-20;
 function atmosphere(dt,t){
@@ -6340,7 +6382,6 @@ function atmosphere(dt,t){
   renderer.shadowMap.needsUpdate=true;
  }
  SH_PAUSED=!renderer.shadowMap.needsUpdate;
- for(const h of VL.halos){const p=h.matrixWorld.elements;h.visible=!ctl.view&&(p[12]-P.x)**2+(p[14]-P.z)**2<46**2}
  for(const s of zones){
   const d2=(s.x-P.x)**2+(s.z-P.z)**2,r=s.r+(ctl.view?109:(s.small?[32,51,72]:[51,73,96])[settings.detail]);
   s.g.visible=d2<r*r&&(s.style==null||s.style===room);
@@ -6385,7 +6426,7 @@ const Festival=(()=>{
  answer:['안내견을 밖에 두고 오라고 했어. 이 친구는 내가 장애물을 피해 안전하게 길을 찾도록 도와줘.','길에서 장애물을 피하고 안전하게 이동하도록 도와줘. 안내견이 못 들어가면 나도 식당을 이용하기 어려워.'],
  note:'솔이 안전하게 이동하려면 안내견의 도움이 필요하다.',
  after:'안내견과 함께 들어갔어. 친구들과 식사하며 여행 이야기를 나눴지.'},
- {name:'한결',role:'축제 준비위원장',place:'시계탑 광장',pos:[3,14,0,1],body:'C',size:1.05,tint:0xffdbac,tag:'마을 회의',pair:-1}
+ {name:'한결',role:'축제 준비위원장',place:'시계탑 광장',pos:[-.5,15.2,.79,.61],body:'C',size:1.05,tint:0xffdbac,tag:'마을 회의',pair:-1}
  ];
  const tasks=[
  {name:'사라진 관객',clues:[0,2],prompt:'별이도 공연을 보고, 열차 승객도 안전하려면 어느 안내가 좋을까?',
@@ -6748,7 +6789,7 @@ async function init(){
  await stage(38,'옛 마을의 정원에 나무를 심고 있어요.');
  shareNatureTextures();brush.palette();newLeaf();prepareLand();grove();buildVillage();VL.root.updateMatrixWorld(true);
  await stage(79,'골목과 다리를 잇고 있어요.');
- hillPortal();paintCurrent();meadow.plant();breeze.add();
+ hillPortal();vlGlowBuild(VL.root);paintCurrent();meadow.plant();breeze.add();
  setupRoutes();
  const start=pois[0];
  positionAt(start.x,start.z,start.yaw,start.pitch,start.dist);
