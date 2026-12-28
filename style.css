@@ -1180,7 +1180,7 @@ body.village #vlMini{cursor:pointer}
 #nm-body h3{font-size:18px;line-height:1.45;margin-bottom:7px;color:#fff6dc}
 #nm-body .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #nm-body .col3{grid-template-columns:repeat(3,minmax(0,1fr))}
-#nm-body .stack{display:grid;gap:8px}
+#nm-body .nmstack{display:grid;gap:8px}   /* 게임 알림의 .stack(화면 고정 · 클릭 통과)과 이름이 겹치면 단추가 안 눌려요 */
 #nm-body .select,#nm-body .cta,#nm-body .subtle{display:flex;gap:8px;align-items:center;justify-content:center;padding:11px 14px;border-radius:10px;line-height:1.5;min-height:43px;font-size:14px;width:100%}
 #nm-body .select{border:1px solid #9abba94f;background:#ffffff0b}
 #nm-body .select:not(.active):hover,#nm-close:hover{background:#31595d!important}

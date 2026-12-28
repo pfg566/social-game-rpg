@@ -6395,7 +6395,7 @@ function travelPanel(s){
  const arrival=here?'바로 옆에 있어요.':steps.length?'걸어서 약 <b>'+Math.round(dist)+'m</b>':'가까운 길을 찾지 못했어요.';
  modal(precinctFor(s.id)[0]+'   /   '+(s.id+1),s.name,()=>'<div class="atlas journey">'+
   '<div class="chart"><canvas id="nm-routeMap" width="1024" height="1024" aria-label="현재 위치부터 '+s.name+'까지 가는 길"></canvas></div>'+
-  '<div class="itinerary"><div class="length">'+arrival+'</div><p class="hint">빨간 점에서 깃발까지 가는 길이에요.</p><div class="stack">'+
+  '<div class="itinerary"><div class="length">'+arrival+'</div><p class="hint">빨간 점에서 깃발까지 가는 길이에요.</p><div class="nmstack">'+
   button('걸어가기',()=>walkTo(s.x,s.z,s),'cta','flag')+button('바로 이동',()=>jump(s),'select','arrow')+
   button('다른 목적지 고르기',mapPanel,'subtle','view')+'</div><p class="hint">이동 키를 누르면 자동 걷기를 멈춰요.</p></div></div>');
  const target=$('routeMap');if(target.getContext)routePreview(target.getContext('2d'),pts,s)
@@ -6748,7 +6748,7 @@ const Festival=(()=>{
   const s=S[i];
   if(solved(i))return qmodal(s.place,s.name+' · '+s.role,()=>message(s.after)+main('조사 수첩',journal,'book')+action('계속 걷기',dismiss,'subtle'));
   qmodal(s.place+'　·　'+s.tag,s.name+' · '+s.role,()=>
-   message('“'+s.line+'”')+'<h3>어떤 질문을 할까?</h3><div class="stack">'+s.ask.map((a,j)=>action(a,()=>reply(i,j),'select','arrow')).join('')+'</div>'+
+   message('“'+s.line+'”')+'<h3>어떤 질문을 할까?</h3><div class="nmstack">'+s.ask.map((a,j)=>action(a,()=>reply(i,j),'select','arrow')).join('')+'</div>'+
    (seen(i)?caption('이 주민의 단서는 이미 수첩에 있어.'):'')+action('조사 수첩',journal,'subtle','book'))
  }
  function reply(i,j){
@@ -6768,7 +6768,7 @@ const Festival=(()=>{
   qmodal('시계탑 광장　·　마을 회의 '+(state.done+1)+'/3',t.name,()=>
    t.clues.map(i=>'<p class="qnote"><b>'+S[i].name+'</b>　'+S[i].note+'</p>').join('')+
    '<h3>'+t.prompt+'</h3>'+caption('모둠 친구들에게 판단 근거를 한 문장으로 말한 뒤 골라 봐.')+
-   '<div class="stack">'+t.choices.map((a,j)=>action(a,()=>decide(j))).join('')+'</div>')
+   '<div class="nmstack">'+t.choices.map((a,j)=>action(a,()=>decide(j))).join('')+'</div>')
  }
  function decide(j){
   const t=tasks[state.done];if(!t)return council();
@@ -6863,7 +6863,7 @@ const Festival=(()=>{
   if(!ready)return null;
   if(state.plan===0&&flatDist(P.x,P.z,0,11.93)<2.15)return {label:'길 안내소 · 길 찾기',doIt:()=>qmodal('시계탑 광장','축제 길 안내소',()=>
     message('“광장 공연은 누구나 볼 수 있어요. 바람 열차는 안전바 때문에 키 140cm 이상만 탈 수 있어요. 어디로 가시겠어요?”')+
-    '<div class="stack">'+action('열차가 있는 놀이터로',()=>go(2))+action('안내견과 함께 갈 수 있는 식당으로',()=>go(3))+action('축제 소식이 있는 게시판으로',()=>go(1))+'</div>'+main('결말과 공책 활동',conclusion))};
+    '<div class="nmstack">'+action('열차가 있는 놀이터로',()=>go(2))+action('안내견과 함께 갈 수 있는 식당으로',()=>go(3))+action('축제 소식이 있는 게시판으로',()=>go(1))+'</div>'+main('결말과 공책 활동',conclusion))};
   const i=S.findIndex(s=>flatDist(P.x,P.z,s.pos[0],s.pos[1])<3.65);
   if(i<0)return null;
   return {label:S[i].name+' · 대화하기',doIt:()=>talk(i)}
