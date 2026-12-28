@@ -257,12 +257,16 @@ function buildVillage(){
   vlParticles(R); vlGroundFinish(); vlEnvBuild(R);
   VL.built=true;
 }
-MAP_BUILD.village=()=>buildVillage();
+MAP_BUILD.village=()=>{ if (!(typeof NL!=='undefined'&&NL.api)) buildVillage(); };   // 새 지도는 자기 장면에 따로 지어요
 GRASS_OK.village=null;
 
 /* ---------- 들어가기 · 나가기 ---------- */
 function villageJoin(){ if (!assetsReady||W.state==='play'||VL.loading) return;
-  if (!VL.natDone){ const b=$('#vilBtn'), t=b&&b.innerHTML; VL.loading=true; if (b){ b.disabled=true; b.innerHTML='🏡 마을 불러오는 중…'; }
+  // 새 노을 마을 지도(04n-noeul): 처음 한 번 불러와요 · 못 불러오면 예전 마을로
+  if (typeof noeulLoad==='function'&&!VL.oldOnly&&!NL.api){ const b=$('#vilBtn'), t=b&&b.innerHTML; VL.loading=true; if (b){ b.disabled=true; b.innerHTML='🏡 마을 불러오는 중…'; }
+    const done=()=>{ VL.loading=false; if (b){ b.innerHTML=t; b.disabled=false; } if (W.state!=='play'&&!$('#title').hidden) villageJoin(); };
+    noeulLoad((p)=>{ if (b) b.innerHTML=`🏡 마을 불러오는 중… ${Math.round(p)}%`; }).then(done,()=>{ VL.oldOnly=true; done(); }); return; }
+  if (!(typeof NL!=='undefined'&&NL.api)&&!VL.natDone){ const b=$('#vilBtn'), t=b&&b.innerHTML; VL.loading=true; if (b){ b.disabled=true; b.innerHTML='🏡 마을 불러오는 중…'; }
     vlLoadNature().then(()=>{ VL.loading=false; if (b){ b.innerHTML=t; b.disabled=false; } if (W.state!=='play'&&!$('#title').hidden) villageJoin(); }); return; }
   VL.joining=true; startGame(); VL.joining=false; }
 
@@ -434,6 +438,9 @@ function villageReset(){
   // 따로 만든 캐릭터(루미 · 목도리 기사)는 정해 둔 키(vh 또는 h)로: 상자로 재면 칼 궤적 · 줄인 머리 뼈 때문에 실제보다 크게 재져서 마을에서 작아 보여요
   pg.scale.setScalar(1); if (knight){ const D=knight.own&&P2[knight.pkey], h=D?(D.vh||D.h):charHeight(knight.root); VL.ks=h>.3?1.75/h:1; } pg.scale.setScalar(VL.ks);
   camera.fov=55; camera.updateProjectionMatrix();
+  if (typeof NL!=='undefined'&&NL.api){ noeulReset(); VL.t0=performance.now(); VL.callT=0;
+    document.body.classList.add('village'); $('#vlHud').hidden=false; $('#vlMini').hidden=false; $('#vlClock').hidden=false; VL.miniAt=0; VL.miniKey=''; vlEnvClockInit(); vlEnvReset();
+    setTimeout(()=>{ if (MAPK==='village'&&W.state==='play') showBanner('🏡 노을 마을에 왔어요'); },300); return; }
   vlSetSky(false); if (VL.rays) VL.rays.enabled=false;
   const C=QUALITY[QCUR]||QUALITY.medium; if (VL.grass){ bladeLOD(VL.grass,QCUR!=='high'); VL.grass.geometry.instanceCount=Math.floor(VL.grass.geometry.userData.max*C.vlGrass); VL.grass.visible=C.vlGrass>0; }
   VL.miniAt=0; VL.miniKey='';
@@ -449,7 +456,7 @@ function charHeight(root){ const bb=new THREE.Box3(), b=new THREE.Box3(); root.u
   const pets=new Set(); root.traverse(o=>{ if (o.userData&&o.userData.petRoot) o.traverse(c=>pets.add(c)); });
   root.traverse(o=>{ if (!o.isMesh||pets.has(o)) return; const g=o.geometry; if (!g.boundingBox) g.computeBoundingBox(); b.copy(g.boundingBox).applyMatrix4(o.matrixWorld); bb.union(b); });
   return bb.isEmpty()?0:bb.max.y-bb.min.y; }
-function vlRestore(){ pg.scale.setScalar(1); camera.fov=42; camera.updateProjectionMatrix(); vlSetSky(true); if (VL.rays) VL.rays.enabled=false; if (typeof VL_ENVU!=='undefined'){ VL_ENVU.uSnow.value=0; VL_ENVU.uWet.value=0; VL_ENVU.uPoolK.value=0; } }
+function vlRestore(){ if (typeof noeulRestore==='function') noeulRestore(); pg.scale.setScalar(1); camera.fov=42; camera.updateProjectionMatrix(); vlSetSky(true); if (VL.rays) VL.rays.enabled=false; if (typeof VL_ENVU!=='undefined'){ VL_ENVU.uSnow.value=0; VL_ENVU.uWet.value=0; VL_ENVU.uPoolK.value=0; } }
 function vlSetSky(on){ scene.children.forEach(o=>{ if (o.material===SKY) o.visible=on; }); try{ clouds.forEach(c=>c.visible=on); }catch(e){} }
 function villageEndUI(){ document.body.classList.remove('village'); ['#vlHud','#vlPrompt','#vlCall','#vlMini','#vlClock'].forEach(s=>{ const e=$(s); if (e) e.hidden=true; }); vlRestore(); }
 function villageLeave(after){
@@ -468,6 +475,7 @@ function vlDoorText(d){
 function vlEnterDoor(){
   const d=VL.door; if (!d) return;
   if (d.id==='home'){ vlToast('🏠 집 꾸미기는 곧 열려요! 조금만 기다려 주세요'); return; }
+  if (typeof NL!=='undefined'&&NL.on&&d.id!=='home') NL.back=d.id;
   if (d.id==='shop'){ VL.backShop=true; villageLeave(()=>openShop()); return; }
   if (!vlGameOpen()){ vlToast('아직 열린 게임이 없어요. 선생님이 게임을 열면 들어갈 수 있어요'); return; }
   villageLeave(()=>tryStart());
@@ -477,6 +485,7 @@ function vlToast(t){ const e=$('#vlToast'); if (!e) return; e.textContent=t; e.c
 /* ---------- 매 프레임 ---------- */
 const _vlV=new THREE.Vector3(), _vlV2=new THREE.Vector3();
 function villageFrame(dt,real,now){
+  if (typeof NL!=='undefined'&&NL.on){ noeulFrame(dt,real,now); return; }
   if (knight && (knight.anim.dead||endPose)){ knight.anim.revive(); endPose=false; }
   if (!W.paused) W.t+=dt;
   lobbyTick(real,dt);
@@ -527,19 +536,23 @@ function villageFrame(dt,real,now){
   // 장소 발판
   let near=null; for (const d of VL_DOORS) if (Math.hypot(P.x-d.x,P.z-d.z)<1.5) near=d;
   if (near!==VL.door){ VL.door=near; const pe=$('#vlPrompt'); pe.hidden=!near; if (near){ const [a,b]=vlDoorText(near); pe.innerHTML=`<b>${a}</b><span>${esc(b)}</span><button class="btn small" id="vlGo">${near.id==='home'?'둘러보기':'들어가기'} (E)</button>`; $('#vlGo').onclick=vlEnterDoor; } }
-  // 선생님이 연 수업 활동 알림
-  VL.callT-=dt; if (VL.callT<=0){ VL.callT=1; const k=typeof liveOpen==='function'&&liveOpen()?'live':typeof stgOpen==='function'&&stgOpen()?'stage':typeof twOpen==='function'&&twOpen()?'tw':typeof raidOpen==='function'&&raidOpen()?'raid':'';
-    const e=$('#vlCall'); e.hidden=!k; if (k&&e.dataset.k!==k){ e.dataset.k=k; e.textContent=k==='live'?'🏫 선생님이 수업 모드를 열었어요 · 지금 가기':k==='stage'?'🟦 발판 서바이벌이 열렸어요 · 지금 가기':k==='raid'?'🐉 보스 레이드가 열렸어요 · 지금 가기':'⚔️ 조별 점령전이 열렸어요 · 지금 가기'; } if (!k) e.dataset.k=''; }
+  vlCallTick(dt);
   fx.update(dt); updateDreamy(real); qualityTick(now);
   renderFrame(); vlMini(real);
 }
+function vlCallTick(dt){
+  // 선생님이 연 수업 활동 알림
+  VL.callT-=dt; if (VL.callT<=0){ VL.callT=1; const k=typeof liveOpen==='function'&&liveOpen()?'live':typeof stgOpen==='function'&&stgOpen()?'stage':typeof twOpen==='function'&&twOpen()?'tw':typeof raidOpen==='function'&&raidOpen()?'raid':'';
+    const e=$('#vlCall'); e.hidden=!k; if (k&&e.dataset.k!==k){ e.dataset.k=k; e.textContent=k==='live'?'🏫 선생님이 수업 모드를 열었어요 · 지금 가기':k==='stage'?'🟦 발판 서바이벌이 열렸어요 · 지금 가기':k==='raid'?'🐉 보스 레이드가 열렸어요 · 지금 가기':'⚔️ 조별 점령전이 열렸어요 · 지금 가기'; } if (!k) e.dataset.k=''; }
+}
 /* 미니맵 · 시계 */
 function vlMini(real){
-  const cv=$('#vlMini'); if (!cv||!VL.miniSrc) return;
-  const now=performance.now();
-  if (now-(VL.miniAt||0)>=95){
-    const key=Math.round(P.x*10)+','+Math.round(P.z*10)+','+Math.round(Math.atan2(P.fx,P.fz)*20);
-    if (key!==VL.miniKey){ VL.miniKey=key; VL.miniAt=now;
+  const cv=$('#vlMini'); if (!cv) return;
+  const now=performance.now(), nl=typeof NL!=='undefined'&&NL.on;
+  if (now-(VL.miniAt||0)>=95&&(nl||VL.miniSrc)){
+    const key=Math.round(P.x*10)+','+Math.round(P.z*10)+','+Math.round(Math.atan2(P.fx,P.fz)*20)+(nl?','+Object.keys(NL.rp).length+NL.zone+(now/500|0):'');
+    if (key!==VL.miniKey&&nl){ VL.miniKey=key; VL.miniAt=now; noeulMiniDraw(cv); }
+    else if (key!==VL.miniKey){ VL.miniKey=key; VL.miniAt=now;
       const g=cv.getContext('2d'), R=80, span=46, N=VL.miniSrc.width, px=(P.x/VL_MAP+.5)*N, pz=(P.z/VL_MAP+.5)*N, sw=span/VL_MAP*N, S=160;
       g.clearRect(0,0,S,S); g.save(); g.beginPath(); g.arc(R,R,R-6,0,7); g.clip(); g.fillStyle='#7d8a3a'; g.fillRect(0,0,S,S);
       g.drawImage(VL.miniSrc,px-sw/2,pz-sw/2,sw,sw,0,0,S,S);
@@ -562,14 +575,18 @@ function vlMini(real){
 /* ---------- 조작: 이동 키는 그대로 · 공격 키는 막고 · Shift 달리기 · E 들어가기 · 마우스 드래그 시점 ---------- */
 addEventListener('keydown',e=>{ if (MAPK!=='village'||W.state!=='play') return; if (e.target.closest&&e.target.closest('input,textarea,select')) return;
   if (e.code==='ShiftLeft'||e.code==='ShiftRight') VL.run=true;
+  if (typeof NL!=='undefined'&&NL.on&&NL.api&&NL.api.modalOpen()){ if (e.code!=='Escape'){ e.stopImmediatePropagation(); } return; }   // 지도 창이 열려 있으면 그 창이 키를 받아요
   if ((e.code==='KeyE'||e.code==='Enter')&&VL.door){ e.preventDefault(); e.stopImmediatePropagation(); vlEnterDoor(); return; }
+  if (typeof NL!=='undefined'&&NL.on&&!e.repeat&&noeulKey(e)){ e.preventDefault(); e.stopImmediatePropagation(); return; }
   if (/^(Space|KeyE|KeyQ|KeyR|KeyF|ShiftLeft|ShiftRight|Digit\d|Enter)$/.test(e.code)){ e.preventDefault(); e.stopImmediatePropagation(); } },true);
 addEventListener('keyup',e=>{ if (e.code==='ShiftLeft'||e.code==='ShiftRight') VL.run=false; },true);
 addEventListener('blur',()=>{ VL.run=false; });
-addEventListener('mousedown',e=>{ if (MAPK==='village'&&W.state==='play'&&e.target===renderer.domElement){ e.stopImmediatePropagation(); VL.drag={x:e.clientX,y:e.clientY}; } },true);
-addEventListener('mousemove',e=>{ if (!VL.drag||MAPK!=='village') return; VL.yaw-=(e.clientX-VL.drag.x)*.006; VL.pitch=Math.max(.04,Math.min(.9,VL.pitch+(e.clientY-VL.drag.y)*.004)); VL.drag={x:e.clientX,y:e.clientY}; },true);
-addEventListener('mouseup',()=>{ VL.drag=null; },true);
-addEventListener('wheel',e=>{ if (MAPK==='village'&&W.state==='play') VL.dist=Math.max(3.2,Math.min(13,VL.dist+Math.sign(e.deltaY)*.7)); },{passive:true});
+addEventListener('mousedown',e=>{ if (MAPK==='village'&&W.state==='play'&&e.target===renderer.domElement){ e.stopImmediatePropagation(); VL.drag={x:e.clientX,y:e.clientY,d:0,b:e.button}; } },true);
+addEventListener('mousemove',e=>{ if (!VL.drag||MAPK!=='village') return;
+  if (typeof NL!=='undefined'&&NL.on){ const dx=e.clientX-VL.drag.x, dy=e.clientY-VL.drag.y; VL.drag.d+=Math.abs(dx)+Math.abs(dy); VL.drag.x=e.clientX; VL.drag.y=e.clientY; if (VL.drag.d>6) NL.api.drag(dx,dy); return; }
+  VL.yaw-=(e.clientX-VL.drag.x)*.006; VL.pitch=Math.max(.04,Math.min(.9,VL.pitch+(e.clientY-VL.drag.y)*.004)); VL.drag={x:e.clientX,y:e.clientY}; },true);
+addEventListener('mouseup',e=>{ const d=VL.drag; VL.drag=null; if (d&&d.d<7&&d.b===0&&typeof NL!=='undefined'&&NL.on&&W.state==='play'&&!W.paused&&e.target===renderer.domElement) NL.api.click(e); },true);   // 바닥을 누르면 그곳까지 걸어가요
+addEventListener('wheel',e=>{ if (typeof NL!=='undefined'&&NL.on&&W.state==='play'&&e.target===renderer.domElement){ NL.api.wheel(Math.sign(e.deltaY)); return; } if (MAPK==='village'&&W.state==='play') VL.dist=Math.max(3.2,Math.min(13,VL.dist+Math.sign(e.deltaY)*.7)); },{passive:true});
 addEventListener('contextmenu',e=>{ if (MAPK==='village'&&W.state==='play'&&e.target===renderer.domElement) e.preventDefault(); });
 
 /* 빛줄기 후처리 (마을에서만 켜요) */

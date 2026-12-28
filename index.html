@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=20261202rsk">
+<link rel="stylesheet" href="style.css?v=20261228nl">
 </head>
 <body>
 
@@ -70,8 +70,11 @@
 <div class="cf-oven" id="cfOven" hidden><div class="cfo-bar"><i class="cfo-g"></i><i class="cfo-b"></i><b class="cfo-n"></b></div><span class="cfo-t">바늘이 <b>금색</b>일 때 <kbd>스페이스</kbd> 또는 클릭!</span></div>
 <div class="cf-toast" id="cfToast"></div>
 <div id="cfBubs"></div>
-<div class="vl-hud card" id="vlHud" hidden><b>🏡 노을 마을</b><span class="vl-keys">WASD 걷기 · Shift 달리기 · 마우스 드래그로 둘러보기 · 휠 거리</span><button class="btn ghost small" id="vlLeave">로비로</button></div>
-<canvas id="vlMini" width="160" height="160" hidden></canvas>
+<div class="vl-hud card" id="vlHud" hidden><b>🏡 노을 마을</b><span class="vl-keys">WASD 걷기 · Shift 달리기 · 바닥 클릭 자동 이동 · 드래그 둘러보기 · 휠 거리</span><button class="btn ghost small" id="vlLeave">로비로</button></div>
+<canvas id="vlMini" width="160" height="160" hidden title="눌러서 마을 지도 열기 (M)"></canvas>
+<div class="nm-bar" id="nmBar" hidden><button class="btn small" id="nmMap">🗺️ 지도 <kbd>M</kbd></button><button class="btn small" id="nmView">🔭 위에서 <kbd>V</kbd></button><button class="btn small" id="nmTour">🌄 풍경 <kbd>T</kbd></button><button class="btn small" id="nmHome">🕰️ 광장 <kbd>R</kbd></button><button class="btn small" id="nmQ" hidden>⛅ 시간 · 날씨 <kbd>Q</kbd></button></div>
+<div id="nm-pins" hidden></div>
+<div id="nm-curtain" hidden><section id="nm-modal" role="dialog" aria-modal="true" aria-labelledby="nm-title"><div class="head flex"><div><small id="nm-category"></small><h2 id="nm-title"></h2></div><button id="nm-close" aria-label="닫기"></button></div><div id="nm-body"></div></section></div>
 <div class="vl-clock" id="vlClock" hidden></div>
 <div class="vl-prompt card" id="vlPrompt" hidden></div>
 <button class="btn vl-call" id="vlCall" hidden></button>
@@ -507,7 +510,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="firebase-config.js?v=20261201own"></script>
 <script src="js/01-data.js?v=20261201ez1"></script>
-<script src="js/02-graphics.js?v=20261129f1"></script>
+<script src="js/02-graphics.js?v=20261228nl"></script>
 <script src="js/02m-mood.js?v=20261123c"></script>
 <script src="js/03-world.js?v=20261129f1"></script>
 <script src="js/04-island.js?v=20261129f1"></script>
@@ -518,9 +521,11 @@
 <script src="js/04b-raid.js?v=20261129f1"></script>
 <script src="js/04L-live.js?v=20261129f1"></script>
 <script src="js/04c-cafe.js?v=20261129pace1"></script>
-<script src="js/04v-village.js?v=20261203rsk9"></script>
+<script src="js/04v-village.js?v=20261228nl"></script>
 <script src="js/04w-village-art.js?v=20261123p"></script>
 <script src="js/04x-village-env.js?v=20261122a"></script>
+<script src="js/04n-noeul-map.js?v=20261228a"></script>
+<script src="js/04n-noeul.js?v=20261228a"></script>
 <script src="js/04f-field.js?v=20261201gg1"></script>
 <script src="js/04e-defense.js?v=20261129f1"></script>
 <script src="js/04i-island.js?v=20261129f1"></script>
@@ -537,7 +542,7 @@
 <script src="js/09o-online.js?v=20261129f1"></script>
 <script src="js/10-shop.js?v=20261202rsk"></script>
 <script src="js/10w-wings.js?v=20261129f1"></script>
-<script src="js/10p-pets.js?v=20261201pet4"></script>
+<script src="js/10p-pets.js?v=20261228nl"></script>
 <script src="js/10e-eggs.js?v=20261121a"></script>
 <script src="js/10f-face.js?v=20261129f1"></script>
 <script src="js/10a-ach.js?v=20261121a"></script>

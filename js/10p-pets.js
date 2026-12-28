@@ -506,7 +506,7 @@ function petUpdate(p,dt,now){
   // 바닥 높이 · 나는 펫 높이
   const lift=fly?(sleep?0:(T.flyH||1.4)):0;
   st.fy=damp(st.fy,lift,sleep?1.5:3,dt);
-  st.pos.y=damp(st.pos.y,PV.y,10,dt);
+  st.pos.y=damp(st.pos.y,p.R&&p.R.inVil&&typeof NL!=='undefined'&&NL.on&&p.ch===knight?noeulGround(st.pos.x,st.pos.z):PV.y,10,dt);   // 노을 마을 새 지도는 언덕이 있어요: 펫도 발밑 땅 높이로
   // 방향: 움직이면 가는 쪽, 멈추면 주인과 같은 쪽(주인 쪽으로 살짝 고개) · 상점에서는 화면 쪽
   const tyaw=moving?Math.atan2(dx,dz):(shop||scr)?camYaw-.45:ownYaw+.3;
   st.yaw=angLerp(st.yaw,tyaw,Math.min(1,dt*(moving?8:3)));

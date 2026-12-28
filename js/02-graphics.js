@@ -53,7 +53,9 @@ canvas.addEventListener('webglcontextrestored',()=>{ GL_LOST=false; try{ if (typ
 function resize(){ const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();
   if (composer){ composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w,h); } syncCanvasRect(); }
 addEventListener('resize', resize); resize();
-function renderFrame(){ if (GL_LOST) return; if (typeof natCullTick==='function') natCullTick(); if (typeof guardTick==='function') guardTick(); if (typeof myMarkTick==='function') myMarkTick(); if (typeof petsTick==='function') petsTick(); if (typeof faceTick==='function') faceTick(); if (composer) composer.render(); else renderer.render(scene,camera); }
+function renderFrame(){ if (GL_LOST) return; if (typeof natCullTick==='function') natCullTick(); if (typeof guardTick==='function') guardTick(); if (typeof myMarkTick==='function') myMarkTick(); if (typeof petsTick==='function') petsTick(); if (typeof faceTick==='function') faceTick();
+  const SC=typeof NL!=='undefined'&&NL.on&&NL.api?NL.api.scene:scene;   // 노을 마을(새 지도)은 자기 장면을 그려요
+  if (composer){ composer.passes[0].scene=SC; composer.render(); } else renderer.render(SC,camera); }
 
 /* 하늘 */
 let SKY=null;

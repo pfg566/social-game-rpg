@@ -1147,3 +1147,65 @@ body.runner .gg-edge,body.stagemode .gg-edge,body.twmode .gg-edge{display:none!i
 .jobpick .jobs.five{grid-template-columns:repeat(5,1fr)}
 .jobpick .jobs.five button small{font-size:10px}
 .jobpick .jobs.five button b{font-size:14px}
+
+/* ---------- 노을 마을 새 지도 (04n-noeul): 지도 창 · 장소 이름표 · 단추 ---------- */
+.nm-bar{position:fixed;right:16px;top:252px;z-index:12;display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.nm-bar .btn{width:auto;margin:0;padding:6px 10px;font-size:13px;text-align:left;background:rgba(255,250,240,.94);color:#5a3a26;border:2px solid #8a6a48;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.nm-bar .btn:hover{background:#fff1d6}
+.nm-bar kbd{font-size:11px;padding:0 5px;margin-left:4px;border-radius:5px;background:#f1e1c6;color:#7a5a3a;border:1px solid #d2b68e}
+body.village #vlMini{cursor:pointer}
+#nm-pins{position:fixed;inset:0;pointer-events:none;z-index:11}
+#nm-pins .pin{position:absolute;top:0;left:0;padding:3px 4px 9px;white-space:nowrap;will-change:transform;font-size:13px;pointer-events:auto;background:none;border:0;cursor:pointer;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+#nm-pins .tag{background:#2d2120dc;color:#fff7df;display:flex;gap:5px;align-items:center;padding:5px 10px;border-radius:6px;border:1.5px solid #e3b967;box-shadow:0 3px 5px #311d1050;text-shadow:0 1px 2px #0007;font-weight:700}
+#nm-pins svg{width:15.5px;height:15.5px;color:#ffd788}
+#nm-pins .pin:after{content:"";position:absolute;bottom:3px;left:calc(50% - 5px);border:6px solid transparent;border-bottom:0;border-top-color:#ffd478}
+#nm-curtain{position:fixed;inset:0;display:grid;place-items:center;background:#0c1c2b78;z-index:60;padding:12px;--gold:#ffd788;--edge:#c7ac73;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;word-break:keep-all}
+#nm-curtain[hidden]{display:none}
+#nm-curtain *{box-sizing:border-box}
+#nm-curtain button,#nm-curtain select{font:inherit;color:inherit;appearance:none;border:0;background:none;cursor:pointer;font-weight:700;transition:background .15s,transform .16s;touch-action:manipulation;margin:0;box-shadow:none;text-shadow:none;min-width:0}
+#nm-curtain button:active{transform:translateY(1px)}
+#nm-curtain h2,#nm-curtain h3,#nm-curtain h4,#nm-curtain p{margin:0}
+#nm-curtain svg{width:22px;height:22px;flex:none;vertical-align:middle}
+#nm-curtain .flex{display:flex;align-items:center;gap:9px}
+#nm-modal{width:min(544px,100%);max-height:calc(100vh - 30px);max-height:calc(100dvh - 30px);overflow:auto;border-radius:21px;box-shadow:0 20px 85px #170e0a66;border:1.5px solid #cea866;background:linear-gradient(150deg,#223e49f5,#142433fa);color:#f9f5e5;padding:23px 26px 25px;font-size:15px;line-height:1.62;scrollbar-color:#b29563 #1b3540;user-select:text}
+#nm-modal:has(.atlas){width:min(966px,100%)}
+#nm-modal .head{justify-content:space-between;margin-bottom:13px}
+#nm-modal .head h2{font-size:26px;line-height:1.35;margin-top:3px;letter-spacing:-.05em;font-family:"Noto Serif KR","Batang",serif;color:#fff6dc}
+#nm-modal .head small{font-weight:700;color:var(--gold);letter-spacing:.015em;font-size:12px}
+#nm-close{border-radius:50%;width:36px;height:36px;background:#ffffff16!important;flex-shrink:0;display:grid;place-items:center;padding:0}
+#nm-body p{margin:8px 0 14px;color:#e0ece4}
+#nm-body .hint{font-size:12.5px;color:#bacbca;margin:10px 0 0}
+#nm-body b{color:#ffdb8d}
+#nm-body hr{height:1px;border:0;background:#86a6a242;margin:16px 0}
+#nm-body h3{font-size:18px;line-height:1.45;margin-bottom:7px;color:#fff6dc}
+#nm-body .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#nm-body .col3{grid-template-columns:repeat(3,minmax(0,1fr))}
+#nm-body .stack{display:grid;gap:8px}
+#nm-body .select,#nm-body .cta,#nm-body .subtle{display:flex;gap:8px;align-items:center;justify-content:center;padding:11px 14px;border-radius:10px;line-height:1.5;min-height:43px;font-size:14px;width:100%}
+#nm-body .select{border:1px solid #9abba94f;background:#ffffff0b}
+#nm-body .select:not(.active):hover,#nm-close:hover{background:#31595d!important}
+#nm-body .select:not(.active) svg{color:var(--gold)}
+#nm-body .cta,#nm-body .select.active{color:#38271b;background:linear-gradient(#ffe9aa,#f3ba62);box-shadow:inset 0 0 0 1px #fae29b}
+#nm-body .cta{margin-top:13px}
+#nm-body .subtle{color:#c8dedb}
+#nm-body .row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:13px 0;font-weight:600}
+#nm-body .row>div{display:flex;gap:6px;flex-wrap:wrap}
+#nm-body .row button{width:auto;padding:7px 11px;min-height:35px;font-size:13px}
+#nm-body .atlas{display:grid;grid-template-columns:minmax(0,1.52fr) minmax(0,1fr);gap:14px;align-items:center}
+#nm-body .chart{position:relative;aspect-ratio:1;border-radius:50%;background:#1e4747}
+#nm-body .chart canvas{width:100%;border-radius:50%;display:block}
+#nm-body .chart span{position:absolute;transform:translate(-50%,-50%)}
+#nm-body .spot{background:var(--area,#143a45);border:1px solid #ffdf9b;border-radius:50%;width:23px;height:23px;padding:0;font:700 12px system-ui;color:#fffeeb;box-shadow:0 2px 5px #0006}
+#nm-body .spot:hover{background:#fee1a1;color:#204441;transform:scale(1.18)}
+#nm-body .destinations{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+#nm-body .destinations section+section{margin-top:8px}
+#nm-body .destinations h4{font-size:13px;line-height:1.6;color:#f6d493;padding:0 0 3px 3px;font-weight:700}
+#nm-body .destinations button.pinRow{width:100%;padding:4px 5px;min-height:33px;border-radius:7px;border-color:transparent;gap:7px;margin-bottom:3px;font-weight:500;justify-content:start;text-align:left;font-size:13px}
+#nm-body .pinRow b{font-size:12px;line-height:21px;min-width:23px;text-align:center;background:var(--area);color:#fffae8;border-radius:50%;border:1px solid #f8de9482}
+#nm-body .journey{grid-template-columns:minmax(0,1.6fr) minmax(214px,1fr)}
+#nm-body .journey .chart{max-width:min(56vh,100%);margin:auto}
+#nm-body .itinerary .length{font-weight:700;font-size:22px}
+#nm-body .itinerary p.hint{padding:0 0 11px}
+@media(min-width:711px) and (max-height:770px){#nm-body .atlas .chart{width:min(100%,69vh);margin:auto}#nm-body .destinations button.pinRow{min-height:30px;margin-bottom:2px;padding:2px 5px}}
+@media(max-width:710px){#nm-body .atlas{display:block}#nm-body .chart{max-width:360px;margin:0 auto 14px}#nm-body .journey .chart{max-width:min(37vh,100%)}#nm-body .spot{font-size:10px;width:18px;height:18px}#nm-modal{padding:16px}}
+@media(max-width:535px){#nm-body .row{flex-direction:column;align-items:stretch}}
