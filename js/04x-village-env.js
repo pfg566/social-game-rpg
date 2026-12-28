@@ -2,7 +2,7 @@
    - 게임 속 시계: 선생님이 '자동으로 흐르기'(하루 길이를 분으로 정함) 또는 아침 · 낮 · 노을 · 밤 가운데 하나로 고정
    - 날씨: 자동(5분마다 바뀜) 또는 맑음 · 흐림 · 비 · 눈 · 안개 가운데 하나로 고정
    - 설정은 settings/villageEnv 에 저장해요. 모든 학생이 같은 서버 시각으로 계산하니까 모두 같은 하늘을 봐요. */
-const VL_ENV_DEF={time:'auto',speed:24,weather:'auto'};
+const VL_ENV_DEF={time:'day',speed:24,weather:'clear'};   // 선생님이 정하기 전에는 화창한 낮 (축제 날 분위기)
 let VL_ENV=Object.assign({},VL_ENV_DEF), VL_ENV_LOCAL=null;   // VL_ENV_LOCAL: 선생님이 마을 안에서 고른 값 (저장이 안 돼도 내 화면에는 바로 보여요)
 const VL_ENVU={uSnow:{value:0},uWet:{value:0},uPoolT:{value:null},uPoolK:{value:0}};   // uPoolT: 밤에 등불 아래가 밝아지는 빛 웅덩이 지도
 const VL_SUN0=VL_SUN.clone();   // 지금까지의 노을 해 방향 (17:40)

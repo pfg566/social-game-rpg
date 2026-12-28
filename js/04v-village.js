@@ -577,6 +577,7 @@ addEventListener('keydown',e=>{ if (MAPK!=='village'||W.state!=='play') return; 
   if (e.code==='ShiftLeft'||e.code==='ShiftRight') VL.run=true;
   if (typeof NL!=='undefined'&&NL.on&&NL.api&&NL.api.modalOpen()){ if (e.code!=='Escape'){ e.stopImmediatePropagation(); } return; }   // 지도 창이 열려 있으면 그 창이 키를 받아요
   if ((e.code==='KeyE'||e.code==='Enter')&&VL.door){ e.preventDefault(); e.stopImmediatePropagation(); vlEnterDoor(); return; }
+  if ((e.code==='KeyE'||e.code==='Enter')&&typeof NL!=='undefined'&&NL.on&&NL.npc){ e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) NL.npc.doIt(); return; }   // 주민과 이야기하기
   if (typeof NL!=='undefined'&&NL.on&&!e.repeat&&noeulKey(e)){ e.preventDefault(); e.stopImmediatePropagation(); return; }
   if (/^(Space|KeyE|KeyQ|KeyR|KeyF|ShiftLeft|ShiftRight|Digit\d|Enter)$/.test(e.code)){ e.preventDefault(); e.stopImmediatePropagation(); } },true);
 addEventListener('keyup',e=>{ if (e.code==='ShiftLeft'||e.code==='ShiftRight') VL.run=false; },true);

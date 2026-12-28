@@ -3,9 +3,10 @@
    - 마을에 들어오면 내 캐릭터(pg, 펫 포함)를 지도 장면으로 옮기고, 나가면 되돌려요
    - 시작: 시계탑 광장 · 던전 → 던전 입구 · 상점 → 역전 장터 · 내 집 → 강변 주택가
    - 같은 반 친구들이 마을에서 서로 보여요 (village/$반/pi · pl)
-   - 시간 · 날씨는 선생님만 바꿔요 (settings/villageEnv) */
+   - 시간 · 날씨는 선생님만 바꿔요 (settings/villageEnv)
+   - 축제 주민 6명 · 축제 조사 수업(중1 사회 인권)은 지도 모듈 안 Festival · 주민 모델은 마을에 들어온 뒤 따로 내려받아요 */
 const NL={api:null,loading:null,on:false,doors:[],rp:{},pi:{},refs:[],cid:'',sendT:0,lastSent:'',lastAt:0,zone:'',q:'',
-  back:null,shadowOff:[],pads:[],piWait:{},connRef:null,lastPi:''};
+  back:null,npc:null,npcKey:'',guests:'',shadowOff:[],pads:[],piWait:{},connRef:null,lastPi:''};
 const NL_DOORS=[
   {id:'dungeon',at:'던전 입구',sign:'⚔️ 던전 입구',col:'#ff9d5c'},
   {id:'shop',at:'역전 장터',sign:'🛒 상점',col:'#ffd56b'},
@@ -22,13 +23,20 @@ function noeulLoad(onPct){
   if (typeof window.noeulOpen!=='function') return Promise.reject(new Error('지도 파일이 없어요'));
   const gl={renderer,camera,canvas:renderer.domElement,onPct,
     speed:fast=>{ const r=VL.run; VL.run=!!fast; VL.slow=1; const s=vlMoveSp(); VL.run=r; return s; },
-    dragging:()=>!!VL.drag, isAdmin:()=>!!isAdmin, envSave:noeulEnvSave, zone:z=>{ NL.zone=z; } };
+    dragging:()=>!!VL.drag, isAdmin:()=>!!isAdmin, uid:()=>{ try{ return myUid()||''; }catch(e){ return ''; } }, envSave:noeulEnvSave, zone:z=>{ NL.zone=z; } };
   NL.loading=fetch('data/noeul-layout.json?v=20261228a').then(r=>{ if (!r.ok) throw new Error('지도 배치 파일을 읽지 못했어요'); return r.json(); })
     .then(layout=>window.noeulOpen({layout,gl}))
     .then(api=>{ NL.api=api; noeulDoors(); return api; })
     .catch(e=>{ console.error(e); NL.loading=null; throw e; });
   return NL.loading;
 }
+/* 축제 주민: 마을에 들어온 뒤 천천히 (못 받아도 마을은 그대로 쓸 수 있어요 · 다음에 들어올 때 다시 받아요) */
+function noeulGuests(){
+  if (NL.guests||!NL.api) return; NL.guests='loading';
+  new THREE.GLTFLoader().load('models/p2/NoeulVillagers.glb?v=20261228',g=>{ try{ NL.api.villagers(g); NL.guests='ok'; }catch(e){ console.error(e); NL.guests='bad'; } },undefined,()=>{ NL.guests=''; });
+}
+/* 메뉴 그림 단추: 지도 모듈의 선 그림을 써요 */
+function noeulIcons(){ document.querySelectorAll('[data-nmico]').forEach(e=>{ if (!e.firstChild) e.innerHTML=NL.api.ico(e.dataset.nmico); }); }
 /* 장소 발판: 바닥에 빛나는 고리 + 떠 있는 이름표 */
 function noeulLabel(text,col){
   const cv=document.createElement('canvas'); cv.width=512; cv.height=128; const g=cv.getContext('2d');
@@ -62,14 +70,15 @@ function noeulReset(){
   if (b){ const a=(b.yaw||0); A.spawnAt(b.x-Math.sin(a)*2.6,b.z-Math.cos(a)*2.6,a); } else A.spawn('시계탑 광장');
   if (VL.rays) VL.rays.enabled=false;
   const bar=$('#nmBar'); if (bar){ bar.hidden=false; const q=$('#nmQ'); if (q) q.hidden=!isAdmin; }
-  NL.q=''; noeulSync(); noeulNetOn();
+  hurtT=0; if (typeof EL_HURT!=='undefined'&&EL_HURT) EL_HURT.style.opacity='0';   // 마을에는 맞는 일이 없어요: 앞 판에서 남은 붉은 화면 지우기
+  NL.q=''; document.body.classList.add('nl'); noeulIcons(); noeulGuests(); NL.npc=null; NL.npcKey=''; NL.hudKey=''; noeulSync(); noeulNetOn();
 }
 function noeulRestore(){
   if (!NL.on) return; NL.on=false; const A=NL.api;
   noeulNetOff(); try{ A.leave(); }catch(e){}
   A.scene.remove(pg); scene.add(pg); pg.position.y=0;
   NL.shadowOff.forEach(o=>{ o.castShadow=true; }); NL.shadowOff=[]; if (pg.userData.nlBlob) pg.userData.nlBlob.visible=false;
-  const bar=$('#nmBar'); if (bar) bar.hidden=true;
+  const bar=$('#nmBar'); if (bar) bar.hidden=true; document.body.classList.remove('nl'); const qp=$('#nm-qpanel'); if (qp) qp.hidden=true; NL.npc=null; nlRenderFree();
 }
 /* 매 프레임 */
 function noeulSync(){ const A=NL.api, p=A.pos(), ry=A.yaw(); P.x=p.x; P.z=p.z; P.fx=Math.sin(ry); P.fz=Math.cos(ry); pg.position.set(p.x,p.y,p.z); pg.rotation.y=ry; }
@@ -97,11 +106,21 @@ function noeulFrame(dt,real,now){
   const pulse=1+.06*Math.sin(real*3.2);
   NL.doors.forEach(d=>{ d.ring.scale.setScalar(pulse); d.label.visible=Math.hypot(P.x-d.x,P.z-d.z)>4.5; });
   let near=null; for (const d of NL.doors) if (Math.hypot(P.x-d.x,P.z-d.z)<1.9) near=d;
-  if (near!==VL.door){ VL.door=near; const pe=$('#vlPrompt'); pe.hidden=!near; if (near){ const [a,b]=vlDoorText(near); pe.innerHTML=`<b>${a}</b><span>${esc(b)}</span><button class="btn small" id="vlGo">${near.id==='home'?'둘러보기':'들어가기'} (E)</button>`; $('#vlGo').onclick=vlEnterDoor; } }
+  // 아래쪽 안내: 발판 앞이면 들어가기, 주민 앞이면 이야기하기
+  VL.door=near; const npc=near||A.modalOpen()?null:A.near(); NL.npc=npc; const key=near?'d'+near.id+vlGameOpen():npc?'n'+npc.label:'';
+  if (key!==NL.npcKey){ NL.npcKey=key; const pe=$('#vlPrompt'); pe.hidden=!key; document.body.classList.toggle('nl-near',!!key);
+    if (near){ const [a,b]=vlDoorText(near); pe.innerHTML=`<button class="nm-enter" id="vlGo"><kbd>E</kbd><b>${a}</b><span>${esc(b)}</span></button>`; $('#vlGo').onclick=vlEnterDoor; }
+    else if (npc){ pe.innerHTML=`<button class="nm-enter" id="vlGo"><kbd>E</kbd><b>💬 ${esc(npc.label)}</b></button>`; $('#vlGo').onclick=()=>{ if (NL.npc) NL.npc.doIt(); }; } }
+  noeulHud();
   vlCallTick(dt);
   noeulRemoteTick(dt); noeulSend(dt);
   fx.update(dt); updateDreamy(real); qualityTick(now);
   renderFrame(); vlMini(real);
+}
+/* 왼쪽 위 이름표: 지금 있는 곳 · 같이 있는 우리 반 친구 수 */
+function noeulHud(){
+  const n=Object.keys(NL.rp).length, k=NL.zone+'|'+n+'|'+NL.cid; if (k===NL.hudKey) return; NL.hudKey=k;
+  const z=$('#nmZone'), c=$('#nmCount'); if (z) z.textContent=NL.zone||'마을 산책길'; if (c){ c.hidden=!NL.cid; c.lastElementChild.textContent=n?`우리 반 ${n+1}명이 함께 있어요`:'지금은 나 혼자예요'; }
 }
 function noeulWalkSp(){ const r=VL.run; VL.run=false; VL.slow=1; const s=vlMoveSp(); VL.run=r; return s; }
 function noeulMiniDraw(cv){
@@ -112,9 +131,8 @@ function noeulMiniDraw(cv){
   NL.doors.forEach(d=>{ const [x,y]=toM(d.x,d.z); g.font='15px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(d.sign.split(' ')[0],x,y); });
   for (const u in NL.rp){ const F=NL.rp[u]; if (!F||!F.st) continue; const [x,y]=toM(F.x,F.z); g.fillStyle='#4ade80'; g.strokeStyle='#14532d'; g.lineWidth=1.5; g.beginPath(); g.arc(x,y,3.6,0,7); g.fill(); g.stroke(); }
   g.restore();
-  g.lineWidth=7; g.strokeStyle='#f6ecd8'; g.beginPath(); g.arc(R,R,R-4.5,0,7); g.stroke(); g.lineWidth=2; g.strokeStyle='#8a6a48'; g.beginPath(); g.arc(R,R,R-1.2,0,7); g.stroke();
+  g.lineWidth=5; g.strokeStyle='#162e37'; g.beginPath(); g.arc(R,R,R-4,0,7); g.stroke(); g.lineWidth=2; g.strokeStyle='#f7d08a'; g.beginPath(); g.arc(R,R,R-1.2,0,7); g.stroke();
   g.save(); g.translate(R,R); g.rotate(Math.atan2(P.fx,P.fz)*-1+Math.PI); g.fillStyle='#ff4d6d'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.moveTo(0,-9); g.lineTo(6.5,7); g.lineTo(0,3.5); g.lineTo(-6.5,7); g.closePath(); g.fill(); g.stroke(); g.restore();
-  g.font='bold 11px sans-serif'; g.textAlign='center'; g.fillStyle='#fff6dc'; g.strokeStyle='rgba(20,36,46,.9)'; g.lineWidth=3; const z=NL.zone||''; g.strokeText(z,R,S-20); g.fillText(z,R,S-20);
 }
 
 /* ---------- 같은 반 친구들 (village/$반) ----------
@@ -199,11 +217,12 @@ function noeulKey(e){
   if (e.code==='KeyT'){ A.tour(); return true; }
   if (e.code==='KeyR'){ A.home(); vlToast('🕰️ 시계탑 광장으로 왔어요'); return true; }
   if (e.code==='KeyQ'){ A.scenery(); return true; }
+  if (e.code==='KeyJ'){ if (A.fest.ready()) A.quest(); else vlToast('축제 주민들이 오고 있어요. 잠시만요'); return true; }
   if (e.code==='Escape'){ if (A.view()) A.toggleView(); A.stop(); return true; }
   return false;
 }
 (()=>{ const on=(id,fn)=>{ const b=document.getElementById(id); if (b) b.addEventListener('click',e=>{ e.stopPropagation(); if (NL.on&&NL.api) fn(NL.api); }); };
-  on('nmMap',A=>A.openMap()); on('nmView',A=>A.toggleView()); on('nmTour',A=>A.tour()); on('nmHome',A=>{ A.home(); vlToast('🕰️ 시계탑 광장으로 왔어요'); }); on('nmQ',A=>A.scenery());
+  on('nmMap',A=>A.openMap()); on('nmView',A=>A.toggleView()); on('nmTour',A=>A.tour()); on('nmHome',A=>{ A.home(); vlToast('🕰️ 시계탑 광장으로 왔어요'); }); on('nmQ',A=>A.scenery()); on('nmQuest',A=>{ if (A.fest.ready()) A.quest(); else vlToast('축제 주민들이 오고 있어요. 잠시만요'); });
   const mini=document.getElementById('vlMini'); if (mini) mini.addEventListener('click',()=>{ if (NL.on&&NL.api) NL.api.openMap(); });
   // 손가락: 화면을 끌면 둘러보기 · 톡 누르면 그곳까지 걸어가요
   let tp=null; const cv=renderer.domElement;

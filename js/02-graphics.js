@@ -54,8 +54,24 @@ function resize(){ const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false)
   if (composer){ composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w,h); } syncCanvasRect(); }
 addEventListener('resize', resize); resize();
 function renderFrame(){ if (GL_LOST) return; if (typeof natCullTick==='function') natCullTick(); if (typeof guardTick==='function') guardTick(); if (typeof myMarkTick==='function') myMarkTick(); if (typeof petsTick==='function') petsTick(); if (typeof faceTick==='function') faceTick();
-  const SC=typeof NL!=='undefined'&&NL.on&&NL.api?NL.api.scene:scene;   // 노을 마을(새 지도)은 자기 장면을 그려요
-  if (composer){ composer.passes[0].scene=SC; composer.render(); } else renderer.render(SC,camera); }
+  if (typeof NL!=='undefined'&&NL.on&&NL.api){ nlRender(NL.api.scene); return; }   // 노을 마을(새 지도)은 자기 장면을 따로 그려요
+  if (composer) composer.render(); else renderer.render(scene,camera); }
+/* 노을 마을 그리기: 다른 맵의 후처리(빛 번짐 · 색보정)를 거치면 안개와 색이 뿌옇게 떠요 → 거치지 않고 원본 지도와 똑같은 색으로 바로 그려요
+   계단 현상은 다중 표본(가벼움 2배 · 보통부터 4배)으로 없애고, 화면이 크면 화질별 점 개수 안에서만 그려 느려지지 않게 해요 */
+const NLR={rt:null,q:null,cam:null,m:null,w:0,h:0,s:0};
+function nlRender(sc){
+  if (!renderer.capabilities.isWebGL2||!THREE.WebGLMultisampleRenderTarget){ renderer.render(sc,camera); return; }
+  const cw=innerWidth||1, ch=innerHeight||1, pr=Math.min(renderer.getPixelRatio(),Math.sqrt({low:700000,medium:1400000,high:3000000}[QCUR]/(cw*ch))), w=Math.max(2,Math.round(cw*pr)), h=Math.max(2,Math.round(ch*pr)), S=QCUR==='low'?2:4;
+  if (NLR.rt&&NLR.s!==S) nlRenderFree();
+  if (!NLR.rt){ NLR.rt=new THREE.WebGLMultisampleRenderTarget(w,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,encoding:THREE.sRGBEncoding,stencilBuffer:true}); NLR.rt.samples=NLR.s=S;   // stencilBuffer를 켜야 깊이가 24비트예요 (16비트면 배 · 깃발에 줄무늬가 생겨요)
+     NLR.w=w; NLR.h=h;
+    NLR.m=new THREE.ShaderMaterial({uniforms:{t:{value:NLR.rt.texture}},vertexShader:'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }',fragmentShader:'uniform sampler2D t; varying vec2 v; void main(){ gl_FragColor=vec4(texture2D(t,v).rgb,1.); }',depthTest:false,depthWrite:false,toneMapped:false});
+    NLR.q=new THREE.Scene(); const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),NLR.m); q.frustumCulled=false; NLR.q.add(q); NLR.cam=new THREE.OrthographicCamera(-1,1,1,-1,0,1); }
+  if (w!==NLR.w||h!==NLR.h){ NLR.w=w; NLR.h=h; NLR.rt.setSize(w,h); }
+  renderer.setRenderTarget(NLR.rt); renderer.render(sc,camera); renderer.setRenderTarget(null);
+  const su=renderer.shadowMap.needsUpdate, sa=renderer.shadowMap.autoUpdate; renderer.shadowMap.needsUpdate=renderer.shadowMap.autoUpdate=false; renderer.render(NLR.q,NLR.cam); renderer.shadowMap.needsUpdate=su; renderer.shadowMap.autoUpdate=sa;
+}
+function nlRenderFree(){ if (NLR.rt){ NLR.rt.dispose(); NLR.m.dispose(); NLR.rt=null; } }   // 마을에서 나가면 그림판 메모리를 돌려줘요
 
 /* 하늘 */
 let SKY=null;

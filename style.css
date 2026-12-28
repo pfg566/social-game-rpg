@@ -1174,7 +1174,7 @@ body.village #vlMini{cursor:pointer}
 #nm-modal .head small{font-weight:700;color:var(--gold);letter-spacing:.015em;font-size:12px}
 #nm-close{border-radius:50%;width:36px;height:36px;background:#ffffff16!important;flex-shrink:0;display:grid;place-items:center;padding:0}
 #nm-body p{margin:8px 0 14px;color:#e0ece4}
-#nm-body .hint{font-size:12.5px;color:#bacbca;margin:10px 0 0}
+#nm-body .hint{position:static;transform:none;inset:auto;width:auto;max-width:none;background:none;border:0;box-shadow:none;padding:0;text-align:left;white-space:normal;opacity:1;display:block;font-weight:500;font-size:12.5px;color:#bacbca;margin:10px 0 12px}
 #nm-body b{color:#ffdb8d}
 #nm-body hr{height:1px;border:0;background:#86a6a242;margin:16px 0}
 #nm-body h3{font-size:18px;line-height:1.45;margin-bottom:7px;color:#fff6dc}
@@ -1217,3 +1217,79 @@ body.village #vlMini{cursor:pointer}
 .jobpick .jobs.six button b{font-size:15px;white-space:nowrap;letter-spacing:-.03em}
 .jobpick .jobs.six button i{font-size:19px}
 .jobbar .jobpick .jobs.six button{padding:3px 4px}
+
+/* ---------- 노을 마을: 축제 지도(Noeul_Festival)와 같은 남색 · 금색 화면 (새 지도일 때만 body.nl) ---------- */
+.nm-guide,.nm-seal,.nm-count,#nmZone{display:none}
+.nm-emo{font-style:normal}
+body.nl{--nk:#fff6dc;--gold:#ffd788;--night:#112738ed;--edge:#c7ac73}
+body.nl .vl-hud,body.nl .nm-bar,body.nl .vl-clock,body.nl .nm-qpanel,body.nl .vl-prompt{background:var(--night);border:1px solid var(--edge);box-shadow:0 4px 14px #25130340,inset 0 0 0 3px #fbdb8c0b;color:var(--nk);font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+body.nl .vl-hud{left:18px;top:18px;padding:6px 8px 6px 7px;gap:12px;border-radius:35px 13px 13px 35px}
+body.nl .nm-seal{width:45px;height:45px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(#327176,#123c4b);color:var(--gold);border:1px solid #e4bc74;box-shadow:inset 0 0 0 3px #14363d}
+.nm-seal svg{width:32px;height:32px}
+body.nl .nm-emo,body.nl .vl-keys{display:none}
+body.nl .vl-hud b{display:block;font-family:"Noto Serif KR","Batang",serif;font-size:19px;line-height:1.25;color:var(--nk);letter-spacing:-.04em}
+body.nl #nmZone{display:block;font-size:11.5px;font-weight:600;color:#ffdc95;margin-top:2px;min-width:84px}
+body.nl .vl-hud .btn{background:#ffffff12;border:1px solid #9abba94f;color:var(--nk);box-shadow:none;border-radius:9px;font-size:13px;padding:7px 12px}
+body.nl .vl-hud .btn:hover{background:#31595d}
+body.nl .nm-count:not([hidden]){display:flex;align-items:center;gap:6px;position:fixed;left:28px;top:88px;z-index:12;background:#132a33cc;color:var(--nk);border-radius:22px;padding:5px 12px;font-size:12px;box-shadow:0 2px 6px #54300029}
+.nm-count i,.nm-bar i{display:inline-grid}.nm-count svg{width:15px;height:15px;color:#ffd788}
+body.nl #vlMini{right:18px;top:18px;width:144px;height:144px;filter:drop-shadow(0 4px 8px #35241566)}
+body.nl .vl-clock{right:22px;top:172px;width:136px;padding:5px 8px 6px;font-size:12.5px;border-radius:12px}
+body.nl .vl-clock b{display:none}
+body.nl .vl-clock small{color:#bacbca;font-size:11px}
+body.nl .nm-bar{flex-direction:row;top:18px;right:178px;border-radius:13px;padding:4px;gap:2px}
+.nm-bar[hidden]{display:none!important}
+body.nl .nm-bar button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:9px 12px;border-radius:9px;font-size:13px;font-weight:700;line-height:1.2;color:var(--nk);cursor:pointer;white-space:nowrap}
+body.nl .nm-bar button[hidden]{display:none}
+body.nl .nm-bar button:hover{background:#26535b}
+body.nl .nm-bar button:focus-visible{outline:2px solid var(--gold)}
+body.nl .nm-bar svg{width:17px;height:17px;color:#f5cf81}
+body.nl .nm-bar kbd{background:none;border:0;color:#c9d6d1;padding:0;margin:0;font:700 11.5px system-ui}
+body.nl #nmQuest{color:#38271b;background:linear-gradient(#ffe9aa,#f3ba62);box-shadow:inset 0 0 0 1px #fae29b}
+body.nl #nmQuest:hover{background:linear-gradient(#fff0c0,#f8c878)}
+body.nl #nmQuest svg{color:#65412a}body.nl #nmQuest kbd{color:#7a5a35}
+body.nl .nm-qpanel{position:fixed;left:18px;top:122px;width:225px;z-index:12;padding:13px 14px;border-radius:15px;box-sizing:border-box}
+.nm-qpanel[hidden]{display:none!important}
+.nm-qpanel button{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%}
+#nm-qtask{line-height:1.5}#nm-qcounter{color:#ffda92;font-size:12px;display:block}#nm-qtitle{color:#fff6dc;font-size:16px;display:block}
+.nm-qpanel .qmeter{display:block;background:#ffffff24;height:4px;border-radius:8px;margin-top:9px}#nm-qtrack{display:block;background:#8fdbb3;height:100%;border-radius:inherit;width:0}
+.nm-qpanel #nm-qwalk{background:#ffdc90;color:#2e2619;text-align:center;padding:8px;border-radius:8px;margin-top:9px;font-size:13px;font-weight:700}
+.nm-qpanel button:focus-visible{outline:2px solid #ffd788}
+body.nl .nm-guide{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:11;display:flex;gap:14px;font-size:12px;border-radius:28px;white-space:nowrap;padding:10px 16px;background:#102532da;color:#f5f3e2;pointer-events:none;font-family:"Malgun Gothic","Noto Sans KR",sans-serif}
+.nm-guide i{font-style:normal;font-weight:700;color:#ffd788;margin-right:4px}
+body.nl.nl-near .nm-guide{display:none}
+body.nl .vl-prompt{bottom:22px;padding:0;border-radius:30px;background:#173f42f7;border-color:#f2ca7f}
+body.nl .nm-enter{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;padding:7px 18px 7px 8px;border-radius:30px;max-width:78vw}
+body.nl .nm-enter:hover{background:#224655}
+body.nl .nm-enter kbd{width:32px;height:32px;color:#392820;background:#ffdd91;display:grid;place-items:center;border-radius:50%;font:bold 18px system-ui;flex:none;border:0;padding:0}
+body.nl .nm-enter b{font-family:inherit;font-size:15px;color:var(--nk)}
+body.nl .nm-enter span{color:#ffdc95;font-size:13px}
+body.nl .vl-toast{background:#142b35ec;color:#ffedbd;border-radius:12px;top:auto;bottom:15%;font-family:"Malgun Gothic","Noto Sans KR",sans-serif}
+body.nl .vl-call{top:78px}
+#nm-pins .pin.aim .tag{background:#145551;color:#fff;border-color:#ffe6a8}
+#nm-pins .qpin{z-index:1}#nm-pins .qpin .tag{border-radius:14px;padding:6px 12px}
+#nm-modal{width:min(640px,100%);background:linear-gradient(145deg,#193f43fa,#142b39fc);border-color:#dfbd7d}
+#nm-modal:has(.qgrid){width:min(910px,100%)}
+#nm-curtain{background:linear-gradient(110deg,#0a232657,#13291e69)}
+#nm-body .qtalk{background:#fbf2d9;color:#243f3d;padding:18px 21px;border-radius:6px 19px 19px 19px;font-size:clamp(16px,1.38vw,19px);line-height:1.72;margin:2px 0 20px;font-weight:600;box-shadow:0 4px 0 #0f222b44}
+#nm-body .qtalk b{display:inline-block;margin-bottom:4px;color:#99522f;font-size:14px}
+#nm-body .qclue{padding:14px 17px;background:#132c35;border-radius:13px;font-size:16px;line-height:1.75;margin:15px 0}
+#nm-body .qclue p{margin:3px 0}#nm-body .qnote{font-size:15px;line-height:1.6;background:#ffffff11;border-left:3px solid #eac18d;border-radius:4px 10px 10px 4px;padding:10px 15px}
+#nm-body .qgrid{display:grid;grid-template-columns:1.5fr 1fr;gap:21px;align-items:center}
+#nm-body .qroute{display:grid;gap:6px}
+#nm-body .qdest{display:grid;grid-template-columns:28px 1fr auto;gap:9px;align-items:center;font-size:15px;font-weight:700;padding:9px 12px;border:1px solid #accaba4a;background:#ffffff0b;line-height:1.4;text-align:left;border-radius:12px;width:100%}
+#nm-body .qdest>span:first-child{display:grid;place-items:center;height:28px;background:#102b2f;color:#ffdb8d;border-radius:50%;font:700 14px system-ui}
+#nm-body .qdest small,#nm-body .qteam small{display:block;font-size:12px;line-height:1.5;font-weight:500;color:#cfdfd7}
+#nm-body .qdest em{color:#b8ffe1;font-size:12px;font-style:normal}#nm-body .qdest:hover,#nm-body .qteam:hover{background:#33585c}
+#nm-body .qdest.qa{border-color:#edca85;background:#27544d}#nm-body .qdest.qa em{color:#ffde99}
+#nm-body .qfield{position:relative;background:#215b55;border:2px solid #c6b282;border-radius:15px;overflow:hidden}
+#nm-questMap{width:100%;display:block}#nm-body .qdot{position:absolute;transform:translate(-50%,-50%)}
+#nm-body .qpoint{border-radius:50%;width:29px;height:29px;padding:0;display:grid;place-content:center;font:800 14px system-ui;background:#19383e;border:2px solid #fff0bd;box-shadow:0 3px 7px #15292c66}
+#nm-body .qpoint.qs{background:#337963}#nm-body .qpoint.qa{background:#ffce69;border-color:#fff;color:#402b1b}
+#nm-body .qextra{display:flex;flex-wrap:wrap;justify-content:space-between;margin-top:10px}#nm-body .qextra .subtle{width:auto;padding-inline:8px}
+#nm-body .qpick{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:15px 0}
+#nm-body .qteam{padding:14px 2px;border:1px solid #f8d08999;border-radius:11px;background:#ffffff0a;line-height:1.28;text-align:center}
+#nm-body .qteam strong{color:#ffdb8d;font-size:17px;display:block;margin:0 0 6px}
+@media(max-width:1240px){body.nl .nm-guide{display:none}}
+@media(max-width:1080px){body.nl .nm-bar button{padding:9px 9px}body.nl .nm-bar kbd,body.nl .nm-bar svg{display:none}}
+@media(max-width:820px){body.nl .nm-bar{top:auto;right:12px;bottom:84px;flex-direction:column}body.nl #vlMini{width:104px;height:104px}body.nl .vl-clock{top:128px;right:12px;width:112px;font-size:11px}#nm-body .qgrid{grid-template-columns:1fr}#nm-body .qpick{grid-template-columns:repeat(2,1fr)}body.nl .nm-qpanel{width:176px}}

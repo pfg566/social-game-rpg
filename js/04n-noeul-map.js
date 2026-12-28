@@ -5938,7 +5938,7 @@ function findRoute(x,z,X,Z){
  return result;
 }
 function stopPath(){
- route.path.length=0;route.goal=null;
+ route.path.length=0;route.goal=null;route.interaction=null;
  if(route.mark)route.mark.visible=false;
 }
 const drive={v:0,walk:false,angle:0};
@@ -6016,7 +6016,8 @@ function step(dt,inp){
   if(len<dt*cruise+.015){
    route.path.shift();
    if(!route.path.length){
-    const item=route.goal;stopPath();
+    const item=route.goal,pending=route.interaction;stopPath();
+    if(pending&&flatDist(p.x,p.z,pending.x,pending.z)<pending.radius){pending.doIt();return 0}
 
     if(item&&flatDist(p.x,p.z,item.x,item.z)<2.45){arrive(item)}
    }
@@ -6063,6 +6064,8 @@ function walkHere(e){
 
 // Map controls, destination panels, and landscape settings.
 const glyphs={
+ users:'<circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 5 0 0 1 14 0v2M16 4a4 4 0 0 1 0 8m2 3q5 1 4 6"/>',
+ book:'<path d="M12 6Q7 2 2 4v15q5-2 10 1 5-3 10-1V4q-5-2-10 2v14M6 9l3 1m6 0 3-1"/>',
  compass:'<circle cx="12" cy="12" r="9"/><path d="m15.5 5-1.4 8.8L8 19l1.8-9Z" fill="currentColor"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/>',
  house:'<path d="M2 11 12 2l10 9M5 9v12h5v-7h4v7h5V9"/>',
  leaf:'<path d="M20 3C10 6 1 4 4 18c8 4 17 1 16-15ZM3 22 16 9m-6 6-1-5m1 5 5 1"/>',
@@ -6346,6 +6349,356 @@ function atmosphere(dt,t){
  for(const f of updates)f(t,dt);
  natCullTick();
 }
+// ---------- 축제 주민 6명 · 축제 조사(중1 사회 12단원 인권과 기본권) ----------
+// 받은 Noeul_Festival.html의 축제 코드를 게임에 맞게 고쳤어요:
+//  - 주민은 늘 마을에 있고 말을 걸 수 있어요. 조사는 한결(시계탑 광장)이나 '축제 조사' 단추에서 시작한 학생만 해요 (안내판 · 수첩도 그때부터 보여요)
+//  - 진행은 이 탭에만, 학생마다 따로 기억해요. 점수 · 기록에는 영향이 없어요. 선생님 진행 안내는 선생님에게만 보여요
+const Festival=(()=>{
+ const S=[
+ {name:'별이',role:'공연을 보러 온 손님',place:'세계 탐험역',pos:[-78,6,1,0],body:'A',size:.77,tint:0xffbea9,tag:'축제 입장권',pair:2,
+ line:'공연을 보러 먼 길을 왔는데, 입구에서 돌아가래. 내 키가 139cm거든.',
+ ask:['어디에서 막혔어?','열차를 타려던 거야?'],
+ answer:['광장으로 들어가는 입구야. 표지판에는 “140cm 미만 축제장 입장 금지”라고 쓰여 있었어.','아니, 친구가 광장에서 연주해. 열차를 타지 않아도 축제장 입구에서 키를 잰대.'],
+ note:'별이는 열차를 탈 생각이 없었지만 키 때문에 광장 공연도 볼 수 없었다.',
+ after:'이제 공연을 보러 갈 수 있어. 친구한테 첫 곡부터 듣겠다고 말해야지!'},
+ {name:'누리',role:'축제 기록원',place:'마을 게시판',pos:[-19,3,0,1],body:'B',size:.97,tint:0xc1deff,tag:'순위표 초안',pair:-1,
+ line:'축제 퀴즈가 끝나면 이 게시판에 순위를 올릴 거야. 열심히 참여한 기록을 남기고 싶어.',
+ ask:['누구나 볼 수 있어?','참가자들한테 물어봤어?'],
+ answer:['응. 지나가는 누구나 참가자 전원의 실제 이름, 점수, 등수를 볼 수 있어. 동의는 아직 받지 않았어.','아직이야. 자기 이름과 낮은 점수가 모두에게 알려지는 게 걱정된다는 편지가 왔어.'],
+ note:'기록원은 동의 없이 전원의 실명과 점수, 등수를 공개하려 한다.',
+ after:'개인 점수는 각자 확인하게 했어. 여기에는 우리가 함께 푼 문제 수를 적었지!'},
+ {name:'지후',role:'바람 열차 정비사',place:'연못 놀이터',pos:[23,3,0,1],body:'C',size:1.015,tint:0xffbd84,tag:'안전 점검표',pair:0,
+ line:'바람 열차의 안전바를 점검했어. 그런데 내가 쓴 탑승 안내가 축제장 입구에 붙어 있더라.',
+ ask:['왜 140cm가 기준이야?','그 안내는 어디에 붙여야 해?'],
+ answer:['이 열차는 키가 140cm보다 작으면 안전바가 몸을 잡아 주지 못해. 내가 점검한 건 열차뿐이야.','바람 열차 탑승장에 붙이라고 했지. 이 열차의 안전바는 140cm 미만이면 몸을 잡아 주지 못하거든.'],
+ note:'안전바가 맞지 않는 문제는 바람 열차에 탈 때만 생긴다.',
+ after:'탑승장에 안내를 다시 붙였어. 광장에 가는 사람은 키를 재지 않아도 돼.'},
+ {name:'단비',role:'항구 식당 주인',place:'항구 식당',pos:[31,41,0,1],body:'D',size:1.01,tint:0xadf9e9,tag:'식당 안내문',pair:4,
+ line:'점심 예약 손님 한 분이 그냥 돌아가셨어. 우리 식당은 동물과 함께 들어올 수 없거든.',
+ ask:['어떤 동물이었나요?','손님은 뭐라고 하셨나요?'],
+ answer:['안내견이라고 했어. 하지만 모든 손님께 같은 규칙을 적용하는 게 공평하다고 생각했지.','함께 길을 찾는 안내견이래. 나는 식당 밖에 두고 들어오시라고 했어.'],
+ note:'식당 주인은 같은 규칙이 공평하다고 생각해 안내견까지 막았다.',
+ after:'“안내견과 함께 들어오세요”라고 바꿨어. 예약한 손님도 친구들과 한자리에 모였어.'},
+ {name:'솔',role:'친구를 기다리는 여행자',place:'노을 나루',pos:[22,47,0,-1],body:'A',size:1,tint:0xe8cbff,tag:'빈자리의 이유',pair:3,
+ line:'친구들과 항구 식당에서 만나기로 했는데, 지금은 여기에서 기다리고 있어. 난 시각장애가 있어.',
+ ask:['왜 들어가지 못했어?','곁에 있는 안내견은 어떤 일을 해?'],
+ answer:['안내견을 밖에 두고 오라고 했어. 이 친구는 내가 장애물을 피해 안전하게 길을 찾도록 도와줘.','길에서 장애물을 피하고 안전하게 이동하도록 도와줘. 안내견이 못 들어가면 나도 식당을 이용하기 어려워.'],
+ note:'솔이 안전하게 이동하려면 안내견의 도움이 필요하다.',
+ after:'안내견과 함께 들어갔어. 친구들과 식사하며 여행 이야기를 나눴지.'},
+ {name:'한결',role:'축제 준비위원장',place:'시계탑 광장',pos:[3,14,0,1],body:'C',size:1.05,tint:0xffdbac,tag:'마을 회의',pair:-1}
+ ];
+ const tasks=[
+ {name:'사라진 관객',clues:[0,2],prompt:'별이도 공연을 보고, 열차 승객도 안전하려면 어느 안내가 좋을까?',
+ choices:['축제장 입구에서 키를 계속 잰다.','바람 열차 탑승장에만 키 제한을 둔다.','광장과 열차의 키 제한을 모두 없앤다.'],yes:1,
+ hints:['열차를 타지 않는 별이도 입장을 거절당해. 안전바가 필요한 곳은 어디일까?','','열차의 안전바가 몸을 잡아 주지 못할 수 있어. 필요한 안전 기준은 어디에 남겨야 할까?'],
+ win:'광장에 별이가 들어왔어. 안전상 필요한 기준은 열차 탑승장에 남았지. 같은 제한도 적용하는 범위에 따라 결과가 달라져.'},
+ {name:'식당의 빈자리',clues:[3,4],prompt:'솔도 친구들과 같은 자리에서 식사하려면 어떻게 바꿔야 할까?',
+ choices:['안내견과 함께 들어오도록 안내한다.','안내견은 밖에 두고 들어오도록 한다.','솔에게만 포장한 음식을 건네고 돌려보낸다.'],yes:0,
+ hints:['','솔은 안내견의 도움을 받아 이동해. 실제로 식당을 이용할 수 있게 됐을까?','친구들과 함께 식사하려던 솔의 자리는 여전히 비어 있어.'],
+ win:'식당에 안내견과 함께 들어올 수 있다는 안내가 생겼어. 같은 규칙이 누군가의 참여를 막는다면 무엇이 필요한지 먼저 살펴봐야 해.'},
+ {name:'모두가 보는 게시판',clues:[1],prompt:'참가자들의 사생활을 지키면서 축제의 성과를 알릴 방법은?',
+ choices:['전원의 실명과 점수를 올린다.','실명 대신 다 아는 별명으로 등수를 올린다.','점수는 본인에게 알리고 전체가 푼 문제 수만 올린다.'],yes:2,
+ hints:['다른 사람에게 점수를 알리고 싶지 않은 참가자의 입장에서 생각해 보자.','별명만 보고도 누구인지 알 수 있다면 걱정이 사라질까?',''],
+ win:'개인 점수는 각자 확인하고, 게시판에는 모두가 힘을 합쳐 푼 문제 수를 남겼어. 참여의 기쁨과 사생활을 함께 지킬 수 있겠지.'}
+ ];
+ const key=()=>'noeul.lesson12.festival.v1.'+(gl.uid?gl.uid():'');
+ const fresh=()=>({start:-1,seen:[],done:0,plan:-1,stars:[]});
+ let state=fresh(),target=-1,ready=false,owner=null,active=null,turn=0,npcs=[],props=[],starItems=[],mapPic=null;
+ function load(){
+  owner=key();state=fresh();target=-1;
+  try{
+   const a=JSON.parse(sessionStorage.getItem(key()));
+   if(a&&Number.isInteger(a.start)&&a.start>=0&&a.start<5&&Array.isArray(a.seen)&&a.seen.every(i=>Number.isInteger(i)&&i>=0&&i<5)&&new Set(a.seen).size===a.seen.length&&[0,1,2,3].includes(a.done)&&[-1,0,1].includes(a.plan)&&(a.done===0||a.seen.length===5)&&(a.plan<0||a.done===3))state={...a,stars:Array.isArray(a.stars)?[...new Set(a.stars.filter(j=>Number.isInteger(j)&&j>=0&&j<6))]:[]};
+  }catch(e){}
+  target=state.start<0?-1:next();refresh()
+ }
+ const seen=i=>state.seen.includes(i);
+ const solved=i=>i===5?state.plan>=0:state.done>tasks.findIndex(t=>t.clues.includes(i));
+ const sorted=()=>Array.from({length:5},(_,i)=>(i+Math.max(state.start,0))%5);
+ const next=()=>sorted().find(i=>!seen(i))??5;
+ function save(){try{sessionStorage.setItem(key(),JSON.stringify(state))}catch(e){} refresh()}
+ const action=(label,fn,cls='select',symbol)=>button(label,fn,cls,symbol);
+ const message=t=>'<div class="qtalk">'+t+'</div>';
+ const caption=t=>'<p class="hint">'+t+'</p>';
+ const main=(t,fn,s='arrow')=>action(t,fn,'cta',s);
+ function qmodal(cat,title,body){modal('노을 축제　 /　'+cat,title,body)}
+ function intro(){
+  qmodal('중1 사회　·　인권과 기본권','축제에 오지 못한 사람들',()=>
+   message('<b>준비위원장 한결</b><br>“열차는 안전하다는데 공연장에 못 들어온 손님이 있어. 식당에는 예약한 자리도 비어 있고. 마을을 돌며 무슨 일이 있었는지 알아봐 줘.”')+
+   '<p>주민 <b>5명</b>에게 질문하고 시계탑 광장으로 돌아오자. 모둠 안에서 한 명씩 맡을 주민을 정하고, 우리 모둠 번호를 골라 시작해.</p>'+
+   '<div class="qpick">'+S.slice(0,5).map((s,i)=>action('<strong>'+(i+1)+'모둠</strong><small>'+s.place+'</small>',()=>start(i),'qteam')).join('')+'</div>'+
+   caption('혼자라면 1모둠을 선택해. WASD로 걷고 가까이에서 E로 대화해. 수첩(J)에서도 걸어갈 곳을 고를 수 있어.')+
+   '<div class="qextra">'+(teacher()?action('선생님 진행 안내',()=>guide(intro),'subtle','book'):'')+action('다음에 할게',dismiss,'subtle')+'</div>')
+ }
+ const teacher=()=>!!(gl.isAdmin&&gl.isAdmin());
+ function guide(back){
+  qmodal('교사용　·　202~203쪽 응용','오늘의 현장 조사',()=>
+   '<p><b>0~5분</b>　“누구에게나 똑같은 규칙은 공평할까?” 25명이면 5명씩 5모둠을 정하고 같은 모둠은 같은 번호로 시작합니다. 모둠원은 주민을 한 명씩 맡아 그 주민의 말을 기억합니다.</p>'+
+   '<p><b>5~20분</b>　다섯 주민에게 질문합니다. 수첩의 이름을 누르면 그쪽으로 걸어갑니다.  마지막에는 시계탑 광장의 한결과 만납니다.</p>'+
+   '<p><b>20~30분</b>　모둠원은 “누가, 무엇을 못 했고, 왜 그랬나?”를 한 명씩 이야기합니다. 근거를 대고 세 가지 규칙을 고칩니다.</p>'+
+   '<p><b>30~40분</b>　인권은 인간답게 살아가기 위해 누구나 마땅히 누려야 할 권리입니다. 권리를 보장한 뒤, 추가할 사업 한 가지를 교실에서 투표하고 같은 결과를 각자 선택합니다.</p>'+
+   '<p><b>40~45분</b>　공책에 처음 생각과 달라진 점, 그 근거가 된 주민의 말을 적습니다.</p>'+
+   caption('교과서 사례를 각색한 가상 축제입니다. 각 기기에서 따로 진행하며 서버 전송과 투표 자동 집계는 없습니다. 같은 탭을 새로고침하면 브라우저가 허용하는 경우 진행이 남습니다.')+
+   main('돌아가기',back))
+ }
+ function start(i){
+  state=fresh();state.start=i;target=i;save();
+  const p=S[i].stand;dismiss();positionAt(p.x,p.z,p.yaw,.16,6.3);showHint(i)
+ }
+ function showHint(i){toast(S[i].name+' 앞에서 E를 누르거나 이름표를 눌러 대화해 보자.',3400)}
+ function refresh(){
+   $('qpanel').hidden=!ready||state.start<0;
+   if(!ready)return;
+   if(state.start>=0&&target<0)target=next();
+   const i=Math.max(0,target),s=S[i],done=state.plan>=0;
+   $('qwalk').textContent=state.start<0?'모둠 선택':done?'결말과 공책 활동':i===5?'광장 회의로 걸어가기':'다음 주민에게 걸어가기';
+   $('qtitle').textContent=state.start<0?'모둠 선택하기':done?'우리 반 축제 열림':i===5?'시계탑 광장 · 한결':s.place+' · '+s.name;
+   $('qcounter').textContent=state.start<0?'축제 조사 시작':done?(state.plan===0?'길 안내소 가까이에서 E':'찾은 별 '+state.stars.length+' / 6'):state.seen.length<5?'주민 단서 '+state.seen.length+' / 5':'규칙 수정 '+state.done+' / 3';
+   $('qtrack').style.width=(done?100:(state.seen.length+state.done)/9*100)+'%';
+   for(const [j,e] of npcs.entries()){
+    const a=S[j];e.pin.innerHTML='<span class="tag">'+(seen(j)||solved(j)?'✓ ':state.start>=0&&j===target?'◆ ':'')+a.name+' · '+a.role+'</span>';
+    e.pin.className='pin qpin'+(state.start>=0&&j===target?' aim':'');
+    e.halo.material=paint(seen(j)||solved(j)?'!#7ff0bd':amber)
+   }
+   props.forEach(a=>a.g.visible=a.on());
+ }
+ function stop(){state=fresh();target=-1;save();dismiss();toast('축제 조사를 그만뒀어. 한결에게 말을 걸면 다시 시작할 수 있어')}
+ function reset(){
+  qmodal('진행 초기화','이 기기에서 새로 시작할까?',()=>'<p>이번 탭의 주민 단서, 바꾼 규칙과 사업 선택을 모두 지워. 다른 기기의 진행은 그대로야.</p>'+
+   action('계속 조사하기',journal)+main('초기화하고 모둠 다시 고르기',()=>{state=fresh();target=-1;save();intro()}))
+ }
+ function journal(){
+  if(state.start<0){intro();return}
+  const finished=state.plan>=0,all=state.seen.length===5;
+  qmodal((state.start+1)+'모둠　·　주민 단서 '+state.seen.length+'/5','축제 조사 수첩',()=>
+   '<div class="qgrid"><div><div class="qfield">'+
+   '<canvas id="nm-questMap" width="676" height="420"></canvas>'+
+   S.map((s,i)=>{const x=(s.pos[0]+102)/158*100,y=(s.pos[1]+20)/98*100;
+    return '<div class="qdot" style="left:'+x+'%;top:'+y+'%">'+action(i===5?'★':String(i+1),()=>go(i),i===target?'qpoint qa':seen(i)?'qpoint qs':'qpoint')+'</div>'}).join('')+
+   '</div>'+caption('빨간 점은 내 위치, 별은 시계탑 광장이야. 이름을 누르면 그곳으로 걸어가. 도착하면 E로 말을 걸어 봐.')+
+   '</div><div class="qroute">'+S.map((s,i)=>action('<span>'+(i===5?'★':i+1)+'</span><span>'+s.place+'<small>'+s.name+' · '+s.role+'</small></span><em>'+(seen(i)||solved(i)?'✓':i===target?'추천':'')+'</em>',()=>go(i),'qdest'+(i===target?' qa':''))).join('')+'</div></div>'+
+   (finished?main('축제 결과와 공책 활동 보기',conclusion,'book'):all?main('시계탑 광장으로 걸어가기',()=>go(5),'flag'):'')+
+   (state.seen.length?'<hr><h3>발견한 단서</h3>'+state.seen.map(i=>'<p class="qnote"><b>'+S[i].name+'</b>　'+S[i].note+'</p>').join(''):'')+
+   '<div class="qextra">'+(teacher()?action('선생님 진행 안내',()=>guide(journal),'subtle'):'')+action('조사 그만하기',stop,'subtle')+action('처음부터',reset,'subtle')+'</div>');
+  drawJournal()
+ }
+ function drawJournal(){
+  const el=$('questMap');if(!el||!el.getContext)return;
+  const c=el.getContext('2d'),w=676,h=420;
+  const source=mapBg;
+  if(source&&source.width>0)c.drawImage(source,104,432,632,392,0,0,w,h);
+  if(P.x>=-102&&P.x<=56&&P.z>=-20&&P.z<=78){const x=w*(P.x+102)/158,y=h*(P.z+20)/98;disc(c,x,y,11,'#fff3d2');disc(c,x,y,8,'#c62d16')}
+ }
+ function walkNear(i){   // 조사를 시작하지 않았을 때 이름표를 누르면: 가까우면 인사, 멀면 걸어가요
+  const s=S[i];if(flatDist(P.x,P.z,s.pos[0],s.pos[1])<3.65)return talk(i);
+  walkTo(s.stand.x,s.stand.z);if(route.path.length)route.interaction={x:s.stand.x,z:s.stand.z,radius:2.7,doIt:()=>talk(i)}
+ }
+ function go(i){
+  if(state.start<0)return intro();
+  target=i;refresh();
+  const s=S[i],d=flatDist(P.x,P.z,s.pos[0],s.pos[1]);
+  if(d<3.65)return talk(i);
+  walkTo(s.stand.x,s.stand.z);
+  if(route.path.length){route.interaction={x:s.stand.x,z:s.stand.z,radius:2.7,doIt:()=>{ctl.view=false;ctl.yaw=s.stand.yaw;ctl.pitch=.17;ctl.dist=6.6;resize();showHint(i)}};toast(s.place+' · '+s.name+'에게 가는 중　/　이동 키로 멈추기')}
+  else qmodal('길 안내',s.place,()=>'<p>여기서 연결되는 길을 찾지 못했어. 가까운 길목으로 다시 가 보자.</p>'+main('주민 앞으로 이동',()=>{dismiss();positionAt(s.stand.x,s.stand.z,s.stand.yaw,.16,6.5);showHint(i)}))
+ }
+ const HELLO=['안녕! 광장 공연을 보러 기차를 타고 왔어. 그런데 축제 안내가 조금 이상하더라.','이 게시판에 마을 소식을 붙이고 있어. 축제 이야기도 곧 올릴 거야.','바람 열차의 안전바를 점검하는 중이야. 안전은 꼼꼼할수록 좋지!','어서 와! 오늘은 갓 잡은 생선으로 끓인 수프가 맛있어.','이 친구는 내 안내견이야. 일하는 중이니까 눈으로만 인사해 줘.'];
+ function hello(i){
+  const s=S[i];qmodal(s.place,s.name+' · '+s.role,()=>message('“'+HELLO[i]+'”')+caption('마을에서 축제를 준비하고 있어. 준비위원장 한결이 도와줄 친구를 찾고 있대.')+main('축제 조사 돕기',intro,'book')+action('계속 걷기',dismiss,'subtle'))
+ }
+ function talk(i){
+  if(state.start<0)return i===5?intro():hello(i);
+  if(i===5)return council();
+  const s=S[i];
+  if(solved(i))return qmodal(s.place,s.name+' · '+s.role,()=>message(s.after)+main('조사 수첩',journal,'book')+action('계속 걷기',dismiss,'subtle'));
+  qmodal(s.place+'　·　'+s.tag,s.name+' · '+s.role,()=>
+   message('“'+s.line+'”')+'<h3>어떤 질문을 할까?</h3><div class="stack">'+s.ask.map((a,j)=>action(a,()=>reply(i,j),'select','arrow')).join('')+'</div>'+
+   (seen(i)?caption('이 주민의 단서는 이미 수첩에 있어.'):'')+action('조사 수첩',journal,'subtle','book'))
+ }
+ function reply(i,j){
+  const s=S[i];if(!seen(i))state.seen.push(i);target=next();save();
+  const n=S[target],paired=s.pair>=0&&seen(s.pair);
+  qmodal(s.place+'　·　단서 '+state.seen.length+' / 5',s.name+'의 대답',()=>
+   message('“'+s.answer[j]+'”')+'<div class="qclue"><b>수첩에 기록했어</b><p>'+s.note+'</p></div>'+
+   (paired?caption(S[s.pair].name+'의 말과 연결해 보자. 두 사람의 이야기를 함께 들으니 무엇이 보일까?'):'')+
+   main('걸어가기　'+n.place+' · '+n.name,()=>go(target),'flag')+
+   gridButtons([action('다른 질문',()=>reply(i,1-j)),action('수첩 열기',journal)])+action('직접 찾아갈게',dismiss,'subtle'))
+ }
+ function council(){
+  if(state.plan>=0)return conclusion();
+  if(state.seen.length<5)return qmodal('시계탑 광장','준비위원장 한결',()=>message('“축제에 오지 못한 사람들의 이야기를 아직 다 듣지 못했어. '+S[next()].place+'에 있는 '+S[next()].name+'에게도 물어봐 줘.”')+main('조사 수첩',journal,'book'));
+  if(state.done===3)return vote();
+  const t=tasks[state.done];
+  qmodal('시계탑 광장　·　마을 회의 '+(state.done+1)+'/3',t.name,()=>
+   t.clues.map(i=>'<p class="qnote"><b>'+S[i].name+'</b>　'+S[i].note+'</p>').join('')+
+   '<h3>'+t.prompt+'</h3>'+caption('모둠 친구들에게 판단 근거를 한 문장으로 말한 뒤 골라 봐.')+
+   '<div class="stack">'+t.choices.map((a,j)=>action(a,()=>decide(j))).join('')+'</div>')
+ }
+ function decide(j){
+  const t=tasks[state.done];if(!t)return council();
+  if(j!==t.yes)return qmodal('현장에 미칠 영향','다시 생각해 볼까?',()=>message(t.hints[j])+main('근거를 보고 다시 고르기',council)+action('주민들의 말 다시 보기',journal,'subtle'));
+  state.done++;save();
+  qmodal('마을 규칙　·　'+state.done+' / 3','바뀐 마을 소식',()=>message(t.win)+
+   caption('수첩에서 주민에게 다시 찾아가면 바뀐 소식을 들을 수 있어.')+
+   main(state.done===3?'우리 반 축제 회의로':'다음 안건 살펴보기',council)+action('마을 둘러보기',dismiss,'subtle'))
+ }
+ function vote(){
+  qmodal('마을 회의　·　추가 사업','광장에 무엇을 더할까?',()=>
+   '<p><b>인권</b>은 인간답게 살아가기 위해 누구나 마땅히 누리는 기본적인 권리야. 누군가의 어려움을 인권 문제로 알아차리는 힘을 <b>인권 감수성</b>이라고 해.</p>'+
+   '<p>식당과 광장의 문을 열고 점수도 보호했어. 남은 예산으로 할 수 있는 사업은 하나야. <b>교실에서 손들어 투표한 뒤</b> 선생님이 알려 주는 결과를 선택하자.</p>'+
+   action('A　길 안내소 · 안전한 길과 탑승 조건 안내',()=>pick(0),'select','view')+
+   action('B　별빛 보물찾기 · 키에 상관없이 참여',()=>pick(1),'select','stage')+
+   caption('투표는 교실에서 직접 집계해. 선택은 이 화면에만 적용돼.'))
+ }
+ function pick(k){
+  if(state.plan!==k)state.stars=[];state.plan=k;save();
+  dismiss();positionAt(3,17.9,0,.22,8.5);toast(k===0?'광장의 안내소에 다가가 E를 눌러 봐. 마무리는 ‘결말과 공책 활동’이야.':'광장에 별 6개가 나타났어. 별까지 걸어가서 모아 봐!')
+ }
+ function conclusion(){
+  const a=state.plan===0;
+  qmodal('축제 개장　·　'+(state.start+1)+'모둠',a?'광장에 길 안내소가 생겼어!':'광장에 별빛 보물이 나타났어!',()=>
+   message(a?'“공연을 보러 가는 길을 바로 찾았어!” 글을 읽기 어려운 손님에게는 어떤 안내가 필요할까?':'“동생과 함께 별을 찾을 수 있어!” 보물을 전부 높은 곳에 숨긴다면 어떤 일이 생길까?')+
+   '<h3>공책에 두 문장 남기기</h3><div class="qclue">① 인권은 누구나 ______ 권리이다.<br>② 처음엔 ______라고 생각했지만, ______의 말을 듣고 ______ 규칙을 ______로 바꿔야 한다고 생각했다. 그 까닭은 ______이다.</div>'+
+   main('주민들의 뒷이야기 찾아가기',journal,'book')+action('우리 반 사업 다시 선택',vote,'subtle')+action('마을로 돌아가기',dismiss,'subtle'))
+ }
+
+ function prop(x,z,ry,on){
+  const g=group(scene,x,groundY(x,z),z,ry);props.push({g,on});g.visible=!!on();return g
+ }
+ function tagAt(x,z,a,b,t,angle=0){
+  [a,b].forEach((words,k)=>{
+   const g=prop(x,z,angle,()=>state.start>=0&&Number(solved(t))===k);
+   post(g,0,.59,0,.075,1.18,wood,8);sign(g,0,1.22,0,words,2.76,.60,k?'#1c624e':'#8d392b')
+  })
+ }
+ function makeDog(g){
+  const d=group(g,1.02,0,.12,.18),fur='#eeb768',pale='#ffe3af',ear='#bc763a',nose='#33261d';
+  ball(d,0,.415,-.08,.196,.216,.394,fur,1);ball(d,0,.51,.16,.172,.225,.165,pale,1);
+  ball(d,0,.71,.24,.207,.197,.19,fur,1);ball(d,0,.65,.411,.124,.10,.131,pale,1);ball(d,0,.704,.502,.065,.05,.046,nose);
+  for(const n of [-1,1]){
+   for(const j of [-1,1]){post(d,n*.114,.223,j*.225-.068,.064,.367,fur,8);ball(d,n*.114,.071,j*.225-.034,.073,.074,.097,pale)}
+   ball(d,n*.202,.684,.194,.062,.135,.107,ear,1);ball(d,n*.092,.759,.391,.023,.029,.025,nose);
+   rod(d,n*.16,.55,-.05,n*.16,.85,-.08,.017,wood)
+  }
+  rod(d,-.16,.85,-.08,.16,.85,-.08,.022,wood);
+  tube(d,0,.416,-.056,.22,.22,.26,'#e28f1a',12,PI/2);rod(d,0,.37,-.335,.01,.54,-.63,.051,fur);rod(d,.01,.54,-.63,.061,.71,-.706,.04,pale);
+  plane(d,0,.026,0,.82,1.26,artCache.shadow,-PI/2)
+ }
+ function scenery(){
+  tagAt(6.2,13.3,'140cm 미만 입장 금지','축제장 모두 환영',0);
+  tagAt(29.13,40.6,'동물 출입 금지','안내견 동반 환영',3);
+  tagAt(-16.93,2.14,'순위표 게시 예정','개인 점수 비공개',1);
+  const g=prop(0,11.93,.21,()=>state.plan===0);
+  for(const x of [-1.42,1.42])for(const z of [-.54,.54])post(g,x,1.19,z,.078,2.38,wood,8);
+  for(let i=-3;i<=3;i++){
+    const col=i%2?'#288780':cream;
+    for(const k of [-1,1])box(g,i*.49,2.53,k*.47,.49,.092,1.057,col,k*.34);
+    box(g,i*.49,2.238,.952,.489,.287,.093,col)
+  }
+  box(g,0,.53,0,2.99,1.06,1.13,oak);box(g,0,1.08,0,3.21,.083,1.29,wood);
+  sign(g,0,.626,.6,'축제 길 안내소',2.67,.63);
+  box(g,0,1.15,0,1.21,.026,.72,cream);
+  for(const x of [-1.22,1.22])ball(g,x,1.364,0,.155,.25,.155,amber,1);
+  for(const [x,z]of [[-.18,13.5],[-1.43,11.42],[1.39,11.62],[5.01,11.5],[6.35,15.9],[.07,17.3]]){
+   const index=starItems.length,g=prop(x,z,0,()=>state.plan===1&&!state.stars.includes(index));
+   const path=new T.Shape();
+   for(let a=0;a<10;a++){
+    const t=a*PI/5,r=a%2?.217:.463;path[a?'lineTo':'moveTo'](r*Math.sin(t),r*Math.cos(t));
+   }
+   path.closePath();
+   const obj=shape(g,new T.ExtrudeGeometry(path,{depth:.081,bevelEnabled:true,bevelSegments:1,bevelSize:.028,bevelThickness:.033}),'!#ffdb55',0,1,0);
+   starItems.push(obj);ring(g,0,.033,0,.52,.046,amber)
+  }
+ }
+ function spawn(src){
+  if(!artCache.shadow)artCache.shadow=picture(64,64,c=>{const fill=c.createRadialGradient(32,32,0,32,32,32);fill.addColorStop(0,'#321d18a1');fill.addColorStop(1,'#29121800');disc(c,32,32,32,fill)},true);
+  // 빛을 부드럽게 받는 가벼운 재질로 (마을의 다른 물건과 같은 방식)
+  src.scene.traverse(o=>{if(!o.isMesh)return;const m=o.material;o.material=new T.MeshLambertMaterial({name:m.name,color:m.color,map:m.map,side:m.side,skinning:!!o.isSkinnedMesh,vertexColors:!!o.geometry.attributes.color})});
+  S.forEach((s,i)=>{
+   const [x,z,u,v]=s.pos;
+   s.stand={x:x+2.77*u,z:z+2.77*v,yaw:Math.atan2(u,v)};
+   const o=group(scene,x,groundY(x,z),z,s.stand.yaw);
+   const m=T.SkeletonUtils.clone(src.scene);m.traverse(a=>{const h=/Hair_([A-D])$/.exec(a.name);if(h)a.visible=h[1]===s.body});m.scale.setScalar(s.size);o.add(m);
+   m.traverse(a=>{if(!a.isMesh)return;
+    if(a.name==='Mesh_Top'||a.material.name==='Mat_Top'){
+     a.material=a.material.clone();a.material.color.setHex(s.tint)
+    }
+    a.frustumCulled=false;a.castShadow=a.receiveShadow=false;
+   });
+   const mx=new T.AnimationMixer(m),idle=T.AnimationClip.findByName(src.animations,'Idle');
+   if(idle){mx.clipAction(idle).play();mx.setTime(i*.438)}
+   if(i===4)makeDog(o);
+   if(i===5){
+    const hat=group(o,0,1.814,0,.16);
+    tube(hat,0,.005,0,.217,.211,.029,'#633a29',16);tube(hat,0,.069,0,.132,.157,.133,'#59321f',14);
+    post(hat,0,.044,0,.156,.041,'#efb348',14);
+   }
+   if(i===3){
+    const hat=group(o,0,1.702,.01);post(hat,0,.055,0,.132,.125,ivory,14);
+    for(let j=0;j<6;j++)ball(hat,.087*Math.sin(j*PI/3),.136,.087*Math.cos(j*PI/3),.084,.08,.083,ivory,1)
+   }
+   const halo=ring(o,0,.034,0,.747,.026,amber);plane(o,0,.018,0,1.47,1.19,artCache.shadow,-PI/2);
+   const pin=document.createElement('button');pin.hidden=true;pin.onclick=()=>state.start<0?walkNear(i):go(i);$('pins').appendChild(pin);
+   npcs.push({o,mx,pin,halo,clock:0})
+  });scenery();ready=true;load()
+ }
+ function nearest(){
+  if(!ready)return null;
+  if(state.plan===0&&flatDist(P.x,P.z,0,11.93)<2.15)return {label:'길 안내소 · 길 찾기',doIt:()=>qmodal('시계탑 광장','축제 길 안내소',()=>
+    message('“광장 공연은 누구나 볼 수 있어요. 바람 열차는 안전바 때문에 키 140cm 이상만 탈 수 있어요. 어디로 가시겠어요?”')+
+    '<div class="stack">'+action('열차가 있는 놀이터로',()=>go(2))+action('안내견과 함께 갈 수 있는 식당으로',()=>go(3))+action('축제 소식이 있는 게시판으로',()=>go(1))+'</div>'+main('결말과 공책 활동',conclusion))};
+  const i=S.findIndex(s=>flatDist(P.x,P.z,s.pos[0],s.pos[1])<3.65);
+  if(i<0)return null;
+  return {label:S[i].name+' · 대화하기',doIt:()=>talk(i)}
+ }
+ function tick(dt){
+  if(!ready)return;
+  const blocked=false,tgt=state.start>=0?target:-1;
+  const drawn=[];
+  for(const i of [tgt,...S.map((_,j)=>j).filter(j=>j!==tgt)]){
+   const e=npcs[i];if(!e)continue;
+   const {o,pin}=e,[x,z]=S[i].pos,dist=flatDist(P.x,P.z,x,z);
+   o.visible=!blocked&&(ctl.view||dist<38);
+   if(o.visible){
+    if(dist<7&&dist>.64){const ang=Math.atan2(P.x-x,P.z-z)-o.rotation.y;o.rotation.y+=Math.atan2(Math.sin(ang),Math.cos(ang))*Math.min(1,dt*5)}
+    e.clock+=dt;
+    if(e.clock>(dist<9?.04:.123)){e.mx.update(e.clock);e.clock=0}
+   }
+   if(!o.visible||(!ctl.view&&dist>26&&i!==tgt)){pin.hidden=true;continue}
+   const v=new V(x,o.position.y+S[i].size*2.15,z).project(camera);
+   const u=(v.x+1)*innerWidth*.5,w=(1-v.y)*innerHeight*.5;
+   pin.hidden=v.z<0||v.z>1||u<70||u>innerWidth-70||w<91||w>innerHeight-68||drawn.some(p=>Math.abs(u-p[0])<154&&Math.abs(w-p[1])<38);
+   if(!pin.hidden){pin.style.transform='translate('+Math.round(u)+'px,'+Math.round(w)+'px) translate(-50%,-100%)';drawn.push([u,w])}
+  }
+  for(const p of props)p.g.visible=!blocked&&p.on()&&(ctl.view||flatDist(P.x,P.z,p.g.position.x,p.g.position.z)<47);
+  if(state.plan===1&&!blocked)starItems.forEach((obj,j)=>{
+    if(state.stars.includes(j))return;
+    obj.position.y=.93+.11*Math.sin(worldClock*2.2+j);obj.rotation.y=worldClock*1.58+j*.86;
+    const p=obj.parent.position;
+    if(pop.hidden&&!ctl.view&&flatDist(P.x,P.z,p.x,p.z)<1.12){
+     state.stars.push(j);save();const z=state.stars.length;
+     toast(z===6?'별을 다 모았어! ‘결말과 공책 활동’을 열어 보자.':'별을 찾았어!　'+z+' / 6',z===6?4100:1600)
+    }
+  });
+ }
+ function wireQ(){
+  $('qtask').onclick=journal;$('qwalk').onclick=()=>state.start<0?intro():state.plan>=0?conclusion():go(target)
+ }
+ function dot(c){
+  if(!ready)return;
+  for(let i=0;i<6;i++){
+   const [x,z]=S[i].pos;
+   disc(c,x,z,2.54,'#302d27');disc(c,x,z,1.86,seen(i)?'#82e6b6':'#ffe68c')
+  }
+  if(state.start<0||target<0)return;
+  const [x,z]=S[target].pos,dx=x-P.x,dz=z-P.z,t=Math.min(1,44/(Math.hypot(dx,dz)||1));
+  const a=P.x+dx*t,b=P.z+dz*t;
+  disc(c,a,b,4.14,'#fff8ba');disc(c,a,b,3.39,'#863d1c');disc(c,a,b,2.12,'#ffcd44');
+ }
+ // 학생이 바뀌면(같은 탭에서 다른 계정) 그 학생의 진행을 다시 읽어요
+ function check(){if(!ready)return;if(owner!==key())load();else refresh()}
+ return {spawn,nearest,tick,wireQ,check,journal,dot,on:()=>state.start>=0,ready:()=>ready,state:()=>state,reply,decide,pick,start,talk}
+})();
 let lastUI=0;
 const KEEP={};
 function enter(){
@@ -6354,6 +6707,7 @@ function enter(){
  renderer.shadowMap.autoUpdate=false;camera.near=.088;camera.far=445;
  quality();VL.envSnap=true;shadowX=999;lastUI=0;
  for(const el of pinEls)el.hidden=true;$('pins').hidden=false;
+ Festival.check();
  resize();camTick(.016);atmosphere(.016,worldClock);
 }
 function leave(){
@@ -6368,7 +6722,7 @@ function tick(dt,inp){
  dt=Math.min(.06,Math.max(0,dt));worldClock+=dt;
  if(gQual()!==lastQ){lastQ=gQual();quality()}
  const sp=inp&&!inp.hold&&pop.hidden?step(dt,inp):(stopInput(),0);
- camTick(dt);atmosphere(dt,worldClock);updateHud(performance.now());
+ camTick(dt);atmosphere(dt,worldClock);updateHud(performance.now());Festival.tick(dt);
  return sp||0;
 }
 function mini(g,S,span){
@@ -6376,6 +6730,7 @@ function mini(g,S,span){
  g.drawImage(mapBg,-128,-128,256,256);
  if(route.path.length)routeInk(g,[[P.x,P.z],...route.path],1.2);
  for(const s of pois){disc(g,s.x,s.z,1.6,'#25392e');disc(g,s.x,s.z,.95,'#ffda7c')}
+ Festival.dot(g);
  g.restore();
 }
 function drag(dx,dy){if(ctl.view){ctl.view=false;resize()}ctl.yaw-=dx*.006;ctl.pitch=clamp(ctl.pitch+dy*.004,-.12,1.1)}
@@ -6408,6 +6763,7 @@ async function init(){
   openMap:()=>mapPanel(),toggleView,tour:()=>visitLookout(),scenery:()=>landscape(),home:()=>jump(pois[0]),
   spawn:name=>{const s=pois.find(q=>q.name===name)||pois[0];positionAt(s.x,s.z,s.yaw,s.pitch,s.dist);camTick(.016)},
   groundY,busyAt,routeOn:()=>route.path.length>0,stop:()=>{stopPath();stopInput()},
+  villagers:src=>{Festival.spawn(src);Festival.wireQ()},near:()=>Festival.nearest(),quest:()=>Festival.journal(),fest:Festival,ico,
   modalOpen:()=>!pop.hidden,dismiss,view:()=>ctl.view,ctl,
   addRing:(x,z,r,c)=>{const m=ring(scene,x,groundY(x,z)+.07,z,r,.09,c);m.castShadow=false;return m}
  };
