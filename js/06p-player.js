@@ -28,16 +28,20 @@ const P2={
   rsk:{model:'p_rsk',own:true,base:'knight',h:2.19,vh:2.15,spd:.75,fitSkin:true,runRef:4.91,walkRef:2.64,runMax:2.0,walkH:.44,
     map:{idle:'Knight_Idle',run:'Knight_Sprint',walk:'Knight_Run',slashH:'Knight_Attack_1',slashD:'Knight_Attack_2',chop:'Knight_Attack_3',block:'Knight_Block',blocking:'Knight_Block',
          blockAtk:'Knight_Attack_2',stab:'Knight_Attack_3',whirl:'Knight_Attack_1',death:'Knight_Kneel'}},
-  // '캐릭터 1'(임시 이름 · 학생도 쓸 수 있어요, Adventurer2.glb = adventurer_B_near / 친구 화면용 Adventurer2_mid.glb = adventurer_B_mid): 싸우는 방법은 기사
+  // '캐릭터 1'(임시 이름 · 학생도 쓸 수 있어요, Adventurer3.glb = adventurer_B_near / 친구 화면용 Adventurer3_mid.glb = adventurer_B_mid): 싸우는 방법은 기사
   //  원본 동작은 서 있기 · 걷기 · 달리기 · 베기 하나 → 올려 베기 · 내려찍기 · 찌르기 · 막기 · 맞기 · 쓰러지기 · 만세 · 회오리는 원본 뼈대로 새로 만들어 넣었어요
   //  달리기(Adv_Run)도 새로 만든 전력 질주예요: 발이 1초에 6.91씩 밀어요 · 카페에서는 원래의 가벼운 달리기(crun, 발 빠르기 crunRef)
+  //  v로 시작하는 동작은 노을 마을용(칼은 등에): 서 있기 · 걷기 · 달리기 · 칼 넣기 · 기지개 · 멀리 보기 · 칼끈 고쳐 메기 · 손 흔들기 (04n-noeul.js가 틀어요)
+  //  stow: 등에 메는 칼집 · 끈 · 칼 (모델의 Stow_ 조각, 마을에서만 보여요) · at: 넣는 동작에서 손의 칼이 칼집에 맞는 시각 · end: 다 들어간 시각 · off: 그때 덜 들어간 길이 · axis: 칼날 방향
   //  open: 학생도 골라요(여럿이 하는 판에서 친구 화면에도 보여요) · lite: 친구 화면용 가벼운 모델 · hold: 카페에서 숨길 무기 · bones: 카페 쟁반 자세에 쓰는 뼈 이름 · friendRun: 친구 화면 달리기 배속
   //  ribbon: 칼이 지나간 자리에 남는 빛 띠 (함께 받은 swordfx.js 방식) · base/tip: 칼날 밑 · 끝 위치 · clips: 동작마다 띠가 나오는 시각(초)
   adv:{model:'p_adv',lite:'p_advm',open:true,own:true,base:'knight',label:'캐릭터 1',h:2.5,spd:.75,runRef:6.91,crunRef:4.33,walkRef:2.14,runMax:1.6,walkH:.95,friendRun:.92,hold:'Sword',
     bones:{upperarml:'LeftArm',lowerarml:'LeftForeArm',wristl:'LeftHand',upperarmr:'RightArm',lowerarmr:'RightForeArm',wristr:'RightHand'},
     ribbon:{node:'Sword',base:[-.1177,-.0286,.191],tip:[-.2111,-.0291,.72],clips:{Adv_SlashA:[.205,.35],Adv_SlashB:[.09,.27],Adv_Chop:[.22,.42],Adv_Thrust:[.17,.31],Adv_Spin:[.2,3.8]}},
     map:{idle:'SwordIdle',walk:'SwordWalk',run:'Adv_Run',slashH:'Adv_SlashA',slashD:'Adv_SlashB',chop:'Adv_Chop',stab:'Adv_Thrust',blockAtk:'Adv_Thrust',block:'Adv_Guard',blocking:'Adv_GuardHold',
-         whirl:'Adv_Spin',hit:'Adv_Hit',death:'Adv_Fall',cheer:'Adv_Cheer',cidle:'Idle',crun:'Run'}}
+         whirl:'Adv_Spin',hit:'Adv_Hit',death:'Adv_Fall',cheer:'Adv_Cheer',cidle:'Idle',crun:'Run',
+         vidle:'Adv_VIdle',vwalk:'Walk',vrun:'Adv_VRun',vsheathe:'Adv_Sheathe',vstretch:'Adv_Stretch',vlook:'Adv_Look',vstrap:'Adv_Strap',vwave:'Adv_Wave'},
+    stow:{at:.575,end:.76,off:.125,axis:[-.1739,-.0009,.9848]}}
 };
 /* 다른 모델의 동작이 원래 마법사 동작보다 길거나 짧으면, 같은 시간에 끝나도록 빠르기를 맞춰요 (너무 빠르거나 느리지 않게 0.35~2.2배) */
 function ownSpeeds(D,clips){ const M=P2[D.base||'mage'].map, out={};
@@ -47,7 +51,7 @@ function ownSpeeds(D,clips){ const M=P2[D.base||'mage'].map, out={};
 function makePlayerChar(job,lite){   // lite: 친구 화면용 가벼운 모델 (있는 캐릭터만)
   const D=P2[job], src=lite&&D.lite&&GL[D.lite]||GL[D.model]; let root=THREE.SkeletonUtils.clone(src.scene);
   if (D.own){ const bb=src.userData.bb||(src.userData.bb=(()=>{ const b=new THREE.Box3(); src.scene.updateMatrixWorld(true);   // 칼 궤적처럼 보이지 않는 효과 조각은 키 재기에서 빼요
-      const skip=o=>/Trail|afterimage/i.test(o.name+' '+(o.material&&o.material.name||''));
+      const skip=o=>/^Stow/.test(o.name)||/Trail|afterimage/i.test(o.name+' '+(o.material&&o.material.name||''));
       if (D.fitSkin){ const v=new THREE.Vector3();   // fitSkin: 뼈 크기까지 반영한 실제 모습으로 재요 (머리 뼈를 줄인 모델은 상자로 재면 실제보다 크게 나와요)
         src.scene.traverse(o=>{ if (!o.isMesh||skip(o)) return; const n=o.geometry.attributes.position.count;
           for (let i=0;i<n;i+=3){ if (o.isSkinnedMesh) o.boneTransform(i,v); else v.fromBufferAttribute(o.geometry.attributes.position,i); v.applyMatrix4(o.matrixWorld); b.expandByPoint(v); } }); return b; }
@@ -68,7 +72,19 @@ function makePlayerChar(job,lite){   // lite: 친구 화면용 가벼운 모델 
     anim:new Anim(mixer,clips,D.map,D.own?ownSpeeds(D,clips):null)};
   if (lite&&D.friendRun&&ch.anim.actions.run) ch.anim.actions.run.timeScale=D.friendRun;
   if (D.ribbon) ribbonAdd(ch,D,src);
+  if (D.stow) swordStow(ch,0);
   return ch;
+}
+/* ---------- 칼을 등에 메기 (캐릭터 1 · 노을 마을) ----------
+   how 0: 손에 (칼집도 숨겨요 · 전투) · 1: 등에 · 2: 넣는 중 (칼집은 보이고 칼은 아직 손에, u: 넣는 동작의 시각) */
+const _stV=new THREE.Vector3();
+function swordStow(ch,how,u){
+  const D=ch&&P2[ch.pkey]; if (!D||!D.stow) return false; let S=ch.stow;
+  if (!S||S.root!==ch.root){ S=ch.stow={root:ch.root,gear:[]}; ch.root.traverse(o=>{ if (o.name===D.hold) S.hand=o; else if (o.name==='Stow_Sword'){ S.back=o; S.p0=o.position.clone(); } else if (/^Stow_/.test(o.name)) S.gear.push(o); }); }
+  if (!S.hand||!S.back) return false;
+  const T=D.stow, inn=how===1||how===2&&u>=T.at; S.hand.visible=!inn; S.back.visible=inn; S.gear.forEach(o=>{ o.visible=how>0; }); S.back.position.copy(S.p0);
+  if (how===2&&inn&&u<T.end){ const k=(u-T.at)/(T.end-T.at); S.back.position.addScaledVector(_stV.fromArray(T.axis).applyQuaternion(S.back.quaternion),-T.off*(1-k*k)*S.back.scale.x); }   // 손을 따라 끝까지 밀려 들어가요
+  return true;
 }
 /* ---------- 칼 빛 띠 (캐릭터 1) ----------
    칼이 지나는 길은 동작마다 늘 같아서, 동작을 한 번 미리 돌려 칼날 밑 · 끝 자리를 모아 띠를 만들어 두고 (모두가 함께 써요) 지금 어디까지 휘둘렀는지만 사람마다 정해요 */
@@ -137,7 +153,7 @@ function rskLoad(){ if (GL.p_rsk||RSK.loading||RSK.err) return; RSK.loading=true
 const ADV={loading:false,err:false};
 function advOn(){ return typeof advPicked==='function'&&advPicked()&&!(typeof SHOP!=='undefined'&&SHOP.open); }
 function advLoad(){ if (GL.p_adv||ADV.loading||ADV.err) return; ADV.loading=true; if (typeof renderJobPick==='function') renderJobPick();
-  new THREE.GLTFLoader().load('models/p2/Adventurer2.glb?v=20261229',g=>{ GL.p_adv=g; ADV.loading=false;
+  new THREE.GLTFLoader().load('models/p2/Adventurer3.glb?v=20261229',g=>{ GL.p_adv=g; ADV.loading=false;
     if (typeof lobbyAddSkin==='function') lobbyAddSkin('adv');
     if (typeof renderJobPick==='function') renderJobPick();
     if (WORLD_READY && W.state!=='play') applyLook(); },
@@ -146,7 +162,7 @@ function pkeyFor(job){ if (job==='mage'&&lumiOn()){ if (GL.p_lumi) return 'lumi'
   if (job==='knight'&&advOn()){ if (GL.p_adv) return 'adv'; advLoad(); } return job; }
 /* ---------- 여럿이 하는 판에서 친구가 고른 캐릭터 ----------
    차림(look)에 skin 이름을 같이 실어 보내요 → 받는 화면은 friendChar로 만들어요. 모델을 받는 동안은 원래 직업 모습으로 서 있다가, 다 받으면 그 자리에서 바뀌어요 */
-const LITE_WAIT={}, LITE_URL={adv:'models/p2/Adventurer2_mid.glb?v=20261229'};
+const LITE_WAIT={}, LITE_URL={adv:'models/p2/Adventurer3_mid.glb?v=20261229'};
 function shareLook(job){ const L=equippedLook(job); return job==='knight'&&typeof advPicked==='function'&&advPicked()?{...L,skin:'adv'}:L; }
 function friendSkin(job,look){ const s=look&&look.skin, D=typeof s==='string'&&Object.prototype.hasOwnProperty.call(P2,s)?P2[s]:null; return D&&D.open&&D.base===job?s:''; }
 function liteLoad(s){ const D=P2[s]; if (GL[D.lite]) return Promise.resolve();

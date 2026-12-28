@@ -6,6 +6,7 @@
    - 시간 · 날씨는 선생님만 바꿔요 (settings/villageEnv)
    - 축제 주민 6명 · 축제 조사 수업(중1 사회 인권)은 지도 모듈 안 Festival · 주민 모델은 마을에 들어온 뒤 따로 내려받아요 */
 const NL={api:null,loading:null,on:false,doors:[],rp:{},pi:{},refs:[],cid:'',sendT:0,lastSent:'',lastAt:0,zone:'',q:'',
+  me:null,act:'',actT:0,wave:0,arrive:0,   // 마을 동작: 내 캐릭터 · 지금 하는 동작 · 다음 심심풀이까지 · 인사 남은 시간 · 도착한 뒤 시간
   back:null,npc:null,npcKey:'',guests:'',shadowOff:[],pads:[],piWait:{},connRef:null,lastPi:''};
 const NL_DOORS=[
   {id:'dungeon',at:'던전 입구',sign:'⚔️ 던전 입구',col:'#ff6a1a'},
@@ -74,12 +75,14 @@ function noeulReset(){
   if (b){ const a=(b.yaw||0); A.spawnAt(b.x-Math.sin(a)*2.6,b.z-Math.cos(a)*2.6,a); } else A.spawn('시계탑 광장');
   if (VL.rays) VL.rays.enabled=false;
   const bar=$('#nmBar'); if (bar){ bar.hidden=false; const q=$('#nmQ'); if (q) q.hidden=!isAdmin; }
+  NL.me=null; NL.act=''; NL.wave=0; NL.arrive=.9; NL.actT=6;
   hurtT=0; if (typeof EL_HURT!=='undefined'&&EL_HURT) EL_HURT.style.opacity='0';   // 마을에는 맞는 일이 없어요: 앞 판에서 남은 붉은 화면 지우기
   NL.q=''; document.body.classList.add('nl'); noeulIcons(); noeulGuests(); NL.npc=null; NL.npcKey=''; NL.hudKey=''; noeulSync(); noeulNetOn();
 }
 function noeulRestore(){
   if (!NL.on) return; NL.on=false; const A=NL.api;
   noeulNetOff(); try{ A.leave(); }catch(e){}
+  noeulPutDown(knight);
   A.scene.remove(pg); scene.add(pg); pg.position.y=0;
   NL.shadowOff.forEach(o=>{ o.castShadow=true; }); NL.shadowOff=[]; if (pg.userData.nlBlob) pg.userData.nlBlob.visible=false;
   const bar=$('#nmBar'); if (bar) bar.hidden=true; document.body.classList.remove('nl'); const qp=$('#nm-qpanel'); if (qp) qp.hidden=true; NL.npc=null; nlRenderFree();
@@ -104,8 +107,8 @@ function noeulFrame(dt,real,now){
   if (knight){ const own=knight.runRef&&knight.own, jog=own&&!runNow&&knight.walkRef&&knight.anim.actions.walk;
     const slowRun=own&&!jog&&!runNow&&knight.walkH;
     const ts=own?Math.min(knight.runMax||2,Math.max(slowRun||(jog&&knight.walkH)?.3:.8,sp/((jog?knight.walkRef:knight.runRef)*(VL.ks||1)))):(runNow?1.25:.9);
-    setBaseSynced(knight.anim,moving?(jog?'walk':'run'):'idle',moving?ts:1); knight.mixer.update(W.paused?0:dt); charBob(knight,W.paused?0:dt,moving); }
-  NL.anim=moving?(runNow?2:1):0;
+    noeulAct(moving,W.paused?0:dt); setBaseSynced(knight.anim,!moving&&NL.arrive>0?'idle':noeulClip(knight,moving?(jog?'walk':'run'):'idle'),moving?ts:1); knight.mixer.update(W.paused?0:dt); charBob(knight,W.paused?0:dt,moving); }
+  NL.anim=NL.wave>0?3:moving?(runNow?2:1):0;
   // 장소 발판
   const pulse=1+.06*Math.sin(real*3.2);
   NL.doors.forEach(d=>{ d.ring.scale.setScalar(pulse); d.label.visible=Math.hypot(P.x-d.x,P.z-d.z)>4.5; });
@@ -125,6 +128,36 @@ function noeulFrame(dt,real,now){
 function noeulHud(){
   const n=Object.keys(NL.rp).length, k=NL.zone+'|'+n+'|'+NL.cid; if (k===NL.hudKey) return; NL.hudKey=k;
   const z=$('#nmZone'), c=$('#nmCount'); if (z) z.textContent=NL.zone||'마을 산책길'; if (c){ c.hidden=!NL.cid; c.lastElementChild.textContent=n?`우리 반 ${n+1}명이 함께 있어요`:'지금은 나 혼자예요'; }
+}
+/* ---------- 마을에서 쉬는 동작 ----------
+   칼은 등에 메고, 가만히 있으면 기지개 · 멀리 보기 · 칼끈 고쳐 메기를 가끔 해요. 움직이기 시작하면 바로 그만둬요
+   마을용 동작이 없는 캐릭터는 원래 동작 그대로예요 (인사는 만세로) */
+const NL_FID=['vlook','vstretch','vstrap'];
+function noeulClip(c,k){ const v='v'+k; return c.anim.actions[v]?v:k; }
+function noeulStop(c){ const A=c.anim; if (A.lock&&!A.dead){ A.lock=false; A.baseKey=null; } }
+function noeulPutDown(c){ if (!c) return; noeulStop(c); if (!c.anim.dead) c.anim.setBase('idle',1); swordStow(c,0); }   // 마을을 나가면 칼은 다시 손에
+function noeulOnce(c,k,f){ const A=c.anim, p=A.cur; if (!A.once(k,1,true)) return false; if (p&&p!==A.cur) p.fadeOut(f); A.cur.fadeIn(f); return true; }   // 부드럽게 넘어가는 한 번짜리 동작
+function noeulFidget(c,last){ const L=NL_FID.filter(k=>c.anim.actions[k]&&k!==last); if (!L.length) return ''; const k=L[Math.random()*L.length|0]; return noeulOnce(c,k,.35)?k:''; }
+function noeulAct(moving,dt){
+  const k=knight, A=k.anim;
+  if (NL.me!==k){ NL.me=k; NL.act=''; if (NL.arrive>0) swordStow(k,2,0); else swordStow(k,1); }   // 마을에 있는 동안 캐릭터가 바뀌어도
+  if (NL.act&&!A.lock) NL.act='';
+  if (NL.wave>0){ NL.wave-=dt; if (moving||NL.wave<=0) NL.wave=0; }
+  if (moving){ if (A.lock) noeulStop(k); if (NL.act==='vsheathe'||NL.arrive>0) swordStow(k,1); NL.act=''; NL.arrive=0; NL.actT=7+Math.random()*6; return; }
+  if (NL.arrive>0){ NL.arrive-=dt; if (NL.arrive<=0){ if (k.stow&&noeulOnce(k,'vsheathe',.15)) NL.act='vsheathe'; else swordStow(k,1); } return; }   // 도착: 칼을 등에 넣어요
+  if (NL.act==='vsheathe'){ const a=A.actions.vsheathe; swordStow(k,2,a.time); return; }
+  if (k.stow&&k.stow.gear.length&&k.stow.hand.visible) swordStow(k,1);
+  if (A.lock||NL.api.modalOpen()) return;
+  if ((NL.actT-=dt)<=0){ NL.actT=9+Math.random()*8; NL.fid=NL.act=noeulFidget(k,NL.fid); }
+}
+/* 인사: 손을 흔들고 머리 위에 👋 (같은 반 친구 화면에도 보여요) */
+let NL_HI=null;
+function noeulHi(par,y){ if (!NL_HI){ const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d'); g.font='96px "Segoe UI Emoji","Noto Color Emoji","Apple Color Emoji",sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('👋',64,70); NL_HI=new THREE.CanvasTexture(c); NL_HI.encoding=THREE.sRGBEncoding; }
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:NL_HI,transparent:true,depthWrite:false,fog:false,toneMapped:false})); s.position.y=y/par.scale.y; s.scale.setScalar(.46/par.scale.x); s.renderOrder=9; par.add(s); setTimeout(()=>{ if (s.parent) s.parent.remove(s); s.material.dispose(); },1900); }
+function noeulWave(){
+  if (!knight||NL.wave>0||W.paused||NL.api.modalOpen()) return; const A=knight.anim;
+  if (NL.anim===1||NL.anim===2){ if (NL.api.routeOn()) NL.api.stop(); else return; }   // 자동 이동 중이면 멈춰서 인사해요
+  noeulStop(knight); swordStow(knight,1); NL.arrive=0; NL.act=A.actions.vwave?'vwave':'cheer'; if (!noeulOnce(knight,NL.act,.2)) NL.act=''; NL.wave=1.9; NL.actT=8; noeulHi(pg,2.45);
 }
 function noeulWalkSp(){ const r=VL.run; VL.run=false; VL.slow=1; const s=vlMoveSp(); VL.run=r; return s; }
 function noeulMiniDraw(cv){
@@ -184,12 +217,12 @@ function noeulMakeRemote(u,info,st){
   const job=JOBS[info.job]?info.job:'knight', look={...DEFAULTS[job],...(info.look||{})}, own=typeof info.pk==='string'&&Object.prototype.hasOwnProperty.call(P2,info.pk)&&P2[info.pk].own&&P2[info.pk].base===job; let pk=own?info.pk:job, ch=null, R=null;
   const g=new THREE.Group(), body=new THREE.Group(), fit=()=>{ const D=P2[pk], h=D.own?(D.vh||D.h):charHeight(ch.root), k=h>.3?1.75/h:1; body.scale.setScalar(k); return k; };
   if (own&&P2[pk].open){ look.skin=pk; const want=pk; if (!GL[P2[pk].lite]) pk=job;   // 학생도 쓰는 캐릭터: 가벼운 모델로 (받는 동안은 기본 모습)
-    try{ ch=friendChar(job,look,()=>{ pk=want; const k=fit(); if (R){ R.pk=pk; R.ks=k; } }); }catch(e){ return null; } }
+    try{ ch=friendChar(job,look,()=>{ pk=want; swordStow(ch,1); const k=fit(); if (R){ R.pk=pk; R.ks=k; } }); }catch(e){ return null; } }
   else { if (own&&!GL[P2[pk].model]){ try{ if (pk==='lumi') lumiLoad(); else if (pk==='rsk') rskLoad(); }catch(e){} pk=job; NL.reTry=NL.reTry||{}; NL.reTry[u]=performance.now()+2500; }   // 친구 캐릭터 모델을 받는 동안은 기본 모습 → 받으면 바꿔요
     try{ ch=makePlayerChar(pk); }catch(e){ try{ ch=makePlayerChar(job); pk=job; }catch(e2){ return null; } } }
   body.add(ch.root); g.add(body); NL.api.scene.add(g); remoteLite(ch,g);
   dressP2(ch,look).catch(()=>{});   // 따로 만든 캐릭터는 펫만 붙어요
-  const ks=fit();
+  const ks=fit(); swordStow(ch,1);
   const tag=twTag(info.n||'친구',null); tag.position.y=1.75*1.18+.35; g.add(tag);
   ch.anim.setBase('idle'); g.position.set(st.x,NL.api.groundY(st.x,st.z),st.z);
   return R={u,info,job,pk,ch,g,body,ks,tag,st:null,raw:null,x:st.x,z:st.z,f:st.f,vx:0,vz:0,netAt:0};
@@ -205,9 +238,12 @@ function noeulRemoteTick(dt){
     R.g.position.set(R.x,NL.api.groundY(R.x,R.z),R.z); R.ch.root.rotation.y=R.f;
     R.g.visible=Math.hypot(R.x-P.x,R.z-P.z)<70;
     if (!R.g.visible) continue;
-    const an=mv<.25&&s.an===0?0:(s.an||1), D=P2[R.pk], own=D&&D.own, jog=an===1&&own&&D.walkRef&&R.ch.anim.actions&&R.ch.anim.actions.walk;
+    const hi=s.an===3; if (hi&&!R.hi&&mv<.6){ noeulOnce(R.ch,R.ch.anim.actions.vwave?'vwave':'cheer',.2); noeulHi(R.g,2.45); } R.hi=hi;
+    const an=hi||mv<.25&&s.an===0?0:(s.an||1), D=P2[R.pk], own=D&&D.own, jog=an===1&&own&&D.walkRef&&R.ch.anim.actions&&R.ch.anim.actions.walk;
     const ref=own?((jog?D.walkRef:D.runRef)*R.ks):0, ts=own&&ref?Math.min(D.runMax||2,Math.max(.3,Math.max(mv,.5)/ref)):(an===2?1.25:.9);
-    setBaseSynced(R.ch.anim,an?(jog?'walk':'run'):'idle',an?ts:1);
+    if (an){ if (R.ch.anim.lock) noeulStop(R.ch); R.fT=5+Math.random()*9; }
+    else if (!R.ch.anim.lock&&(R.fT=(R.fT==null?8:R.fT)-dt)<=0){ R.fT=9+Math.random()*10; R.fid=noeulFidget(R.ch,R.fid); }   // 친구도 가만히 있으면 가끔 움직여요
+    setBaseSynced(R.ch.anim,noeulClip(R.ch,an?(jog?'walk':'run'):'idle'),an?ts:1);
     R.ch.mixer.update(dt);
   }
 }
@@ -220,13 +256,14 @@ function noeulKey(e){
   if (e.code==='KeyV'){ A.toggleView(); return true; }
   if (e.code==='KeyT'){ A.tour(); return true; }
   if (e.code==='KeyR'){ A.home(); vlToast('🕰️ 시계탑 광장으로 왔어요'); return true; }
+  if (e.code==='KeyG'){ if (!e.repeat) noeulWave(); return true; }
   if (e.code==='KeyQ'){ A.scenery(); return true; }
   if (e.code==='KeyJ'){ if (A.fest.ready()) A.quest(); else vlToast('축제 주민들이 오고 있어요. 잠시만요'); return true; }
   if (e.code==='Escape'){ if (A.view()) A.toggleView(); A.stop(); return true; }
   return false;
 }
 (()=>{ const on=(id,fn)=>{ const b=document.getElementById(id); if (b) b.addEventListener('click',e=>{ e.stopPropagation(); if (NL.on&&NL.api) fn(NL.api); }); };
-  on('nmMap',A=>A.openMap()); on('nmView',A=>A.toggleView()); on('nmTour',A=>A.tour()); on('nmHome',A=>{ A.home(); vlToast('🕰️ 시계탑 광장으로 왔어요'); }); on('nmQ',A=>A.scenery()); on('nmQuest',A=>{ if (A.fest.ready()) A.quest(); else vlToast('축제 주민들이 오고 있어요. 잠시만요'); });
+  on('nmMap',A=>A.openMap()); on('nmView',A=>A.toggleView()); on('nmTour',A=>A.tour()); on('nmHome',A=>{ A.home(); vlToast('🕰️ 시계탑 광장으로 왔어요'); }); on('nmHi',()=>noeulWave()); on('nmQ',A=>A.scenery()); on('nmQuest',A=>{ if (A.fest.ready()) A.quest(); else vlToast('축제 주민들이 오고 있어요. 잠시만요'); });
   const mini=document.getElementById('vlMini'); if (mini) mini.addEventListener('click',()=>{ if (NL.on&&NL.api) NL.api.openMap(); });
   // 손가락: 화면을 끌면 둘러보기 · 톡 누르면 그곳까지 걸어가요
   let tp=null; const cv=renderer.domElement;

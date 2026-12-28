@@ -6300,6 +6300,7 @@ function walkHere(e){
 
 // Map controls, destination panels, and landscape settings.
 const glyphs={
+ hand:'<path d="M7 12V5.5a1.5 1.5 0 0 1 3 0V11m0-1V3.5a1.5 1.5 0 0 1 3 0V11m0-6a1.5 1.5 0 0 1 3 0v7m0-4.5a1.5 1.5 0 0 1 3 0V15a7 7 0 0 1-7 7c-3 0-5-1.5-6.5-4L3 13.5c-.8-1.5 1-2.6 2-1.5l2 2.5"/>',
  users:'<circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 5 0 0 1 14 0v2M16 4a4 4 0 0 1 0 8m2 3q5 1 4 6"/>',
  book:'<path d="M12 6Q7 2 2 4v15q5-2 10 1 5-3 10-1V4q-5-2-10 2v14M6 9l3 1m6 0 3-1"/>',
  compass:'<circle cx="12" cy="12" r="9"/><path d="m15.5 5-1.4 8.8L8 19l1.8-9Z" fill="currentColor"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/>',

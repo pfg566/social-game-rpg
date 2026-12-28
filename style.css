@@ -1291,5 +1291,6 @@ body.nl .vl-call{top:78px}
 #nm-body .qteam{padding:14px 2px;border:1px solid #f8d08999;border-radius:11px;background:#ffffff0a;line-height:1.28;text-align:center}
 #nm-body .qteam strong{color:#ffdb8d;font-size:17px;display:block;margin:0 0 6px}
 @media(max-width:1240px){body.nl .nm-guide{display:none}}
-@media(max-width:1080px){body.nl .nm-bar button{padding:9px 9px}body.nl .nm-bar kbd,body.nl .nm-bar svg{display:none}}
+@media(max-width:1180px){body.nl .nm-bar button{padding:9px 9px}body.nl .nm-bar kbd,body.nl .nm-bar svg{display:none}}
 @media(max-width:820px){body.nl .nm-bar{top:auto;right:12px;bottom:84px;flex-direction:column}body.nl #vlMini{width:104px;height:104px}body.nl .vl-clock{top:128px;right:12px;width:112px;font-size:11px}#nm-body .qgrid{grid-template-columns:1fr}#nm-body .qpick{grid-template-columns:repeat(2,1fr)}body.nl .nm-qpanel{width:176px}}
+@media(max-width:820px) and (max-height:620px){body.nl .nm-bar{display:grid;grid-template-columns:auto auto}}
