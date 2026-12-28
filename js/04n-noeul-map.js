@@ -374,7 +374,10 @@ function vlInst(name,P,opt){
       if (pt.tint) im.setColorAt(i,p.c||VL_BUSHC[Math.abs(Math.round(p.x*7.3+p.z*13.7))%VL_BUSHC.length]); });
     const sh=!opt||opt.shadow!==false; im.castShadow=sh; im.receiveShadow=true; im.frustumCulled=false;
     if (pt.leaf&&sh) im.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:pt.mat.map,alphaTest:.45,side:THREE.DoubleSide});
-    if (!opt||opt.cull!==false){ const r=natCullReg(im,sh,natQKind(name,opt));r.kind=name; if (opt&&opt.lod) r.lodM=true; }   // 화면 밖 나무·풀은 안 그려요 (러너는 본마다 따로 거르니 빼요)
+    if (!opt||opt.cull!==false){ const r=natCullReg(im,sh,natQKind(name,opt));r.kind=name; if (opt&&opt.lod) r.lodM=true;
+      const lite=pt.leaf&&/^(CommonTree|TwistedTree|Bush)/.test(name)&&leafLite(pt.geo);
+      if (lite){ const far=new THREE.InstancedMesh(lite,mat,P.length); if (im.instanceColor) far.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(P.length*3),3);
+        far.count=0; far.visible=false; far.castShadow=sh; far.receiveShadow=true; far.frustumCulled=false; far.customDepthMaterial=im.customDepthMaterial; scene.add(far); r.far=far; } }   // 화면 밖 나무·풀은 안 그려요 (러너는 본마다 따로 거르니 빼요)
     if (opt&&opt.lod){ (VL.lod=VL.lod||[]).push({im,n:P.length}); }
     scene.add(im); out.push(im); });
   natQApply();
@@ -399,6 +402,18 @@ function natQApply(){
 /* ---------- 화면 밖 자연물 거르기 ----------
    나무 · 풀 뭉치 · 꽃 · 바위를 한 묶음(InstancedMesh)으로 그리면 three.js는 묶음 전체를 늘 그려요 (맵 반대편 것까지).
    매 프레임 카메라에 보이는 것(+ 그림자가 화면에 드리울 것)만 앞으로 모아 개수를 줄여요. 보이는 목록이 바뀔 때만 다시 올려요. */
+// 잎 카드(점 4개짜리 네모) 다섯 장 중 두 장만 남기고 1.55배로 키워요: 멀리서는 거의 같아 보이고 삼각형은 40%
+function leafLite(g){
+  if (g.userData.lite!==undefined) return g.userData.lite; const p=g.attributes.position, n=p.count, ix=g.index&&g.index.array; g.userData.lite=null;
+  if (!ix||n%4||ix.length!==n*1.5||n<400) return null; for (let i=0;i<ix.length;i+=6) for (let k=1;k<6;k++) if ((ix[i+k]>>2)!==(ix[i]>>2)) return null;   // 네모가 아닌 모양은 그대로
+  const pick=[]; for (let q=0;q<n/4;q++) if ((q*2)%5<2) pick.push(q); const o=new THREE.BufferGeometry(), at={};
+  for (const k in g.attributes){ const a=g.attributes[k]; at[k]=new THREE.BufferAttribute(new a.array.constructor(pick.length*4*a.itemSize),a.itemSize,a.normalized); }
+  const quad=new Map(); for (let i=0;i<ix.length;i+=6) quad.set(ix[i]>>2,i); const out=[], c=[0,0,0];
+  pick.forEach((q,j)=>{ for (const k in at){ const a=g.attributes[k], b=at[k], w=a.itemSize; for (let v=0;v<4;v++) for (let e=0;e<w;e++) b.array[(j*4+v)*w+e]=a.isInterleavedBufferAttribute?[a.getX,a.getY,a.getZ,a.getW][e].call(a,q*4+v):a.array[(q*4+v)*w+e]; }
+    const b=at.position.array; for (let e=0;e<3;e++) c[e]=(b[j*12+e]+b[j*12+3+e]+b[j*12+6+e]+b[j*12+9+e])/4; for (let v=0;v<4;v++) for (let e=0;e<3;e++) b[j*12+v*3+e]=c[e]+(b[j*12+v*3+e]-c[e])*1.55;
+    const s=quad.get(q); for (let k=0;k<6;k++) out.push(ix[s+k]-q*4+j*4); });
+  for (const k in at) o.setAttribute(k,at[k]); o.setIndex(out); o.boundingSphere=(g.boundingSphere||(g.computeBoundingSphere(),g.boundingSphere)).clone(); return g.userData.lite=o;
+}
 const NATC={list:[],fr:new THREE.Frustum(),pm:new THREE.Matrix4()};
 function natCullReg(im,cast,qk){
   const g=im.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
@@ -424,6 +439,7 @@ function natCullTick(){
   const inF=(x,y,z,r)=>ax*x+ay*y+az*z+ad>-r&&bx*x+by*y+bz*z+bd>-r&&cx*x+cy*y+cz*z+cd>-r&&dx*x+dy*y+dz*z+dd>-r&&ex*x+ey*y+ez*z+ed>-r&&fx2*x+fy*y+fz2*z+fd>-r;
   // 그림자: 키 h인 물체의 그림자는 땅 위 (해 반대쪽으로) h·(sx,sz)만큼 뻗어요 → 그 중간에 커진 구로 한 번 더 확인
   const lx=sun.position.x-sun.target.position.x, ly=Math.max(.2,sun.position.y-sun.target.position.y), lz=sun.position.z-sun.target.position.z, sx=-lx/ly, sz=-lz/ly, sl=Math.hypot(sx,sz), shOn=sun.castShadow&&renderer.shadowMap.enabled&&!SH_PAUSED;
+  const cx0=camera.position.x, cy0=camera.position.y, cz0=camera.position.z, farD={high:40,medium:27,low:15}[QCUR]||27, far1=(farD+1.5)**2, far0=(farD-1.5)**2;   // 이 거리부터 가벼운 잎 (경계에서 깜빡이지 않게 3m 여유)
   for (const r of L){
     const im=r.im; if (!natSeen(im)) continue;
     const n=Math.min(r.n,r.lim), s=r.sph, vis=r.vis, e=im.matrixWorld.elements; let ch=n!==r.last;
@@ -431,10 +447,14 @@ function natCullTick(){
     for (let i=0;i<n;i++){ const j=i*4; let x=s[j], y=s[j+1], z=s[j+2], rad=s[j+3];
       if (!id){ const X=x,Y=y,Z=z; x=e[0]*X+e[4]*Y+e[8]*Z+e[12]; y=e[1]*X+e[5]*Y+e[9]*Z+e[13]; z=e[2]*X+e[6]*Y+e[10]*Z+e[14]; rad*=sc; }
       if(!withinRange(x,z,r,rad)){if(vis[i]){vis[i]=0;ch=true}continue} let v=inF(x,y,z,rad); if (!v&&r.cast&&shOn){ const h=(y+rad)*.5; v=inF(x+sx*h,0,z+sz*h,rad+h*sl); }
-      const b=v?1:0; if (vis[i]!==b){ vis[i]=b; ch=true; } }
+      let b=v?1:0; if (b&&r.far){ const D=(x-cx0)**2+(y-cy0)**2+(z-cz0)**2; b=D>(vis[i]===2?far0:far1)?2:1; } if (vis[i]!==b){ vis[i]=b; ch=true; } }
     if (!ch) continue;
-    r.last=n; const A=im.instanceMatrix, dst=A.array, full=r.full, C=im.instanceColor, cdst=C&&r.col?C.array:null, cf=r.col; let k=0;
-    for (let i=0;i<n;i++){ if (!vis[i]) continue; dst.set(full.subarray(i*16,i*16+16),k*16);
+    r.last=n; natFill(r,im,n,1); if (r.far) natFill(r,r.far,n,2);
+  }
+}
+function natFill(r,im,n,want){
+  { const vis=r.vis, A=im.instanceMatrix, dst=A.array, full=r.full, C=im.instanceColor, cdst=C&&r.col?C.array:null, cf=r.col; let k=0;
+    for (let i=0;i<n;i++){ if (vis[i]!==want) continue; dst.set(full.subarray(i*16,i*16+16),k*16);
       if (cdst){ cdst[k*3]=cf[i*3]; cdst[k*3+1]=cf[i*3+1]; cdst[k*3+2]=cf[i*3+2]; } k++; }
     im.count=k; im.visible=k>0;
     A.updateRange.offset=0; A.updateRange.count=Math.max(16,k*16); A.needsUpdate=true;
@@ -1450,6 +1470,8 @@ const air=(()=>{
  }
  const skyFragment=common+skyColor+`
  uniform sampler2D aSheet;
+ // 방위각이 한 바퀴 돌아 만나는 곳에서도 값이 이어지게 (안 그러면 그 자리만 흐린 그림이 읽혀 세로줄이 보여요)
+ float lap(float a){float b=fract(a+.5)-.5;return fwidth(a)<=fwidth(b)+.0001?a:b;}
  varying vec3 vD;
  float hash(vec2 p){
   vec3 z=fract(p.xyx*vec3(.1031,.1030,.0973)); z+=dot(z,z.yzx+33.33); return fract((z.x+z.y)*z.z);
@@ -1469,7 +1491,7 @@ const air=(()=>{
   float disc=1.-smoothstep(.037,.04,off);
   col=mix(col,vec3(1.,1.,.937),disc*aClear);
   if(h>.003&&h<.94){
-   vec2 uv=vec2(atan(d.z,d.x)*.15915494+.498-.00111*aClock,h*(1.-.057*h));
+   vec2 uv=vec2(lap(atan(d.z,d.x)*.15915494+.498-.00111*aClock),h*(1.-.057*h));
    vec4 cloud=texture2D(aSheet,uv);
    vec3 cotton=mix(aPearl,aWhite,smoothstep(.065,.89,cloud.r));
    cotton+=smoothstep(.826,.986,cloud.r)*aGlow*(.048+.177*br)*aDay;
@@ -1487,7 +1509,7 @@ const air=(()=>{
  function sky(){
   U.aSheet.value=alto();
   const m=VL.sky.material;Object.assign(m.uniforms,U);
-  m.fragmentShader=skyFragment;
+  m.fragmentShader=skyFragment;m.extensions.derivatives=true;
   m.vertexShader=`varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=.999999*gl_Position.w;}`;
   VL.sky.renderOrder=5;m.depthWrite=false;
  }
@@ -1734,9 +1756,12 @@ const brush=(()=>{
 function paintCurrent(){
  const m=VL.waterMaterial;
  Object.assign(m.uniforms,air.U);
+ m.extensions.derivatives=true;
  m.fragmentShader=air.common+air.skyColor+`
  uniform float uTime,uFogN,uFogF;
  uniform sampler2D aSheet;
+ // 방위각이 한 바퀴 돌아 만나는 곳에서도 값이 이어지게 (안 그러면 그 자리만 흐린 그림이 읽혀 세로줄이 보여요)
+ float lap(float a){float b=fract(a+.5)-.5;return fwidth(a)<=fwidth(b)+.0001?a:b;}
  varying float vE; varying vec3 vW;
  float ripple(vec2 p){
   vec2 grid=floor(p), t=fract(p);t=t*t*(3.-2.*t);
@@ -1758,7 +1783,7 @@ function paintCurrent(){
   float sun=max(dot(R,aBeam),0.);
   float fres=pow(1.-clamp(dot(V,N),0.,1.),3.5);
   vec3 cloud=skyTone(h,sun);
-  vec4 skyCard=texture2D(aSheet,vec2(atan(R.z,R.x)*.15915494+.498-.00111*aClock,h*(1.-.057*h)));
+  vec4 skyCard=texture2D(aSheet,vec2(lap(atan(R.z,R.x)*.15915494+.498-.00111*aClock),h*(1.-.057*h)));
   cloud=mix(cloud,mix(aPearl,aWhite,skyCard.r),skyCard.a*.34);
   float e=vE+.094*(flow-.52);
   float g=smoothstep(.3,.94,e);
@@ -2112,6 +2137,8 @@ const breeze=(()=>{
 // One coordinate system for ground, walking, water, the compass and vegetation.
 const RADIUS=120, plaza={x:3,z:6}, origin={x:3,z:17.9};
 const heading=(x,z)=>Math.atan2(x,z);
+// 안내 문구: 폰 · 태블릿에는 자판이 없으니 누르는 곳으로 알려 줘요
+const TOUCH=(()=>{try{return matchMedia('(pointer:coarse)').matches}catch(e){return false}})(),how=(keys,touch)=>TOUCH?touch:keys;
 const flatDist=(x,z,u,v)=>Math.hypot(x-u,z-v);
 const smooth=(x,a,b)=>{const k=clamp((x-a)/(b-a),0,1);return k*k*(3-2*k)};
 const riverZ=x=>63+3.35*Math.cos(x*.065)+1.8*Math.sin(x*.119);
@@ -2339,8 +2366,9 @@ function obstruction(x,z,pad,eye=-99){
  }
  return false;
 }
+const folkSpots=[];   // 주민이 서 있는 자리 {x,z,r} (마을을 다 지은 뒤에 채워요)
 function busyAt(x,z,r=.316){
-
+ for(const f of folkSpots)if((x-f.x)**2+(z-f.z)**2<(f.r+r)**2)return true;
  return x*x+z*z>RADIUS**2||obstruction(x,z,r)||vlInPond(x,z,r+.1)||
   (z>44&&riverEdge(x,z)<1.47&&!bridgeAt(x,z)&&!(x>15.3&&x<28.7&&z<54.2))||
   (x>16&&x<36&&z<-6.8&&inStream(x,z,r+.18)&&!bridgeOfCreek(x,z));
@@ -2573,6 +2601,25 @@ function grove(){
  }
 if(cutTrees.size){const keep=forest.filter(t=>!cutTrees.has(t));forest.length=0;forest.push(...keep)}
 }
+// 바짝 붙은 두 나무가 주황 · 초록이면 한 나무가 칼로 잘린 듯 보여요 → 가까운 둘씩 짝지어 비슷한 색으로 (셋 넷씩 이어지지 않게 해서 가로수 색은 그대로 다양해요)
+function blendCrowns(){
+ const list=[],box=new T.Box3();
+ for(const [k,pos] of nature){
+  if(!/^(Common|Twisted)Tree/.test(k))continue;
+  const leaf=VL.nat[k].find(t=>t.tint);if(!leaf)continue;
+  leaf.geo.computeBoundingBox();box.copy(leaf.geo.boundingBox).applyMatrix4(leaf.m);
+  const r=Math.max(-box.min.x,box.max.x,-box.min.z,box.max.z);
+  for(const p of pos)if(p.c)list.push({p,r:r*(p.s||1)})
+ }
+ list.forEach((a,i)=>{
+  if(a.pair)return;let best=null,near=Infinity;
+  for(let j=0;j<list.length;j++){
+   const b=list[j],d=flatDist(a.p.x,a.p.z,b.p.x,b.p.z);
+   if(j!==i&&!b.pair&&d<near&&d<Math.max(6.3,(a.r+b.r)*.85)){near=d;best=b}
+  }
+  if(best){a.pair=best.pair=true;best.p.c=a.p.c.clone().multiplyScalar(.93+.14*((i*7)%5)/4)}
+ });
+}
 function addFlora(){
  for(let j=0;j<18;j++){
   const x=3+6.35*Math.cos(j*2.4), z=-16.62+.82*Math.sin(j*2.4)+.026*sq(x-3);
@@ -2599,12 +2646,13 @@ function addFlora(){
    if(!onRoad(u,v,.73)&&!newReserve(u,v,.38))plant(i%5?'Bush_Common':'Bush_Common_Flowers',u,v,.53);
   }
  }
+ blendCrowns();
  for(const [k,pos] of nature)vlInst(k,pos,{shadow:!/^Grass|Clover|Pebble|Flower|Fern|Plant|Mushroom/.test(k)});
  VL_TREES.push(...forest.filter(t=>!t[4]&&t[0]**2+t[1]**2<14400));
 }
 function withinRange(x,z,r,rad){
  const d=ctl.view?102:settings.detail===2?96:settings.detail===1?74:52;
- const lim=ctl.view?d:r.qk==='small'?d*.48:d;
+ const lim=ctl.view?d:r.qk==='small'?d*.48:r.kind?.startsWith('Bush')?d*.75:d;
  return (x-P.x)**2+(z-P.z)**2<(lim+rad)**2;
 }
 function section(x,z,a=0,r=10,y=terrain(x,z)){
@@ -2928,6 +2976,8 @@ function placeWindow(g,x,y,z,w,h,a=0,shut=false,flowers=false){
  const o=vlWindow(w,h,{box:flowers,shut});g.add(o);o.position.set(x,y,z);o.rotation.y=a;return o;
 }
 function animated(o,f){o.userData.keep=true;updates.push(f);return o}
+// 크게 움직이는 것(열차 · 풍차 날개)은 가끔 다시 그리는 그림자가 뚝뚝 끊겨 보여서 그림자를 뺐어요
+function still(o){o.traverse(m=>{if(m.isMesh)m.castShadow=false})}
 function shingled(g,x,y,z,w,d,h,col,axis=0){
  const a=group(g,x,y,z,axis),M=vlMats(),pitch=Math.atan2(h,d*.5);
  const s=new T.Shape();s.moveTo(-d*.5,0);s.lineTo(0,h);s.lineTo(d*.5,0);s.closePath();
@@ -4576,7 +4626,7 @@ function station(){
    post(train,x+k,-.14,d*1.06,.25,.05,red,10,PI/2);
   }
  }
- batch(train);animated(train,t=>train.position.x=((t*5.6+90)%191)-84);
+ batch(train);still(train);animated(train,t=>train.position.x=((t*5.6+90)%191)-84);
  for(let j=0;j<10;j++){const puff=ball(rail,0,0,0,1,1,1,'#fff4ea');
   animated(puff,t=>{const f=(j*.1+t*.48)%1;puff.position.set(train.position.x+1.4-f*4.7,9.39+f*3.8,.25*Math.cos(t+j));puff.scale.setScalar(.1+.68*Math.sin(f*PI))})}
  finish(rail);
@@ -4755,7 +4805,7 @@ function countryside(){
   box(a,1.49,4.87,.08,.13,5.59,.19,wood);
   for(let n=0;n<2;n++)box(a,.8,6.86+n*.34,.085,1.34,.17,.126,red)
  }
- post(rotor,0,0,2.5,.65,.22,gold,16,PI/2);batch(rotor);animated(rotor,t=>rotor.rotation.z=t*.31+.43);finish(g);
+ post(rotor,0,0,2.5,.65,.22,gold,16,PI/2);batch(rotor);still(rotor);animated(rotor,t=>rotor.rotation.z=t*.31+.43);finish(g);
  for(const [x,z,w,d] of fieldBeds){
   const v=section(x,z,0,12,0),crop=group(v),Y=(u,r)=>terrain(x+u,z+r);
   for(let a=-w/2;a<=w/2;a+=.55)for(let b=-d/2;b<d/2;b+=.38){
@@ -6181,12 +6231,13 @@ const drive={v:0,walk:false,angle:0};
 function stopInput(){drive.v=0;for(const k in input)input[k]=false;ctl.stickX=ctl.stickY=0;}
 function walkTo(x,z,point=null){
  dismiss();stopInput();stopPath();const pos=pivot.position;
+ if(point){point=landing(point);x=point.x;z=point.z}
  if(point&&flatDist(x,z,pos.x,pos.z)<2.34){arrive(point);return}
  const list=findRoute(pos.x,pos.z,x,z);
  if(!list.length){toast('그곳까지 걸어갈 길이 없어요. 지도에서 장소를 골라 주세요.');return}
  route.goal=point;route.path=list;
  const end=list[list.length-1];route.mark.visible=true;route.mark.position.set(end[0],groundY(...end)+.06,end[1]);
- if(point)toast(point.name+'까지 걸어가는 중 · 이동 키로 취소');
+ if(point)toast(point.name+'까지 걸어가는 중'+how(' · 이동 키로 취소',''));
 }
 
 function positionAt(x,z,a=0,pitch=.167,dist=9.4){
@@ -6196,7 +6247,18 @@ function positionAt(x,z,a=0,pitch=.167,dist=9.4){
  const v=ctl.view;Object.assign(ctl,{yaw:a,pitch,dist,camD:dist,view:false});if(v)resize();
  P.x=x;P.z=z;renderer.shadowMap.needsUpdate=true;
 }
-function arrive(s){positionAt(s.x,s.z,s.yaw,s.pitch,s.dist);toast(s.name+'에 도착했어요.')}
+// 도착할 자리에 주민이 서 있으면 살짝 비켜 앞에 서요 (몸이 겹치지 않고, 주민이 내 등에 가리지 않게)
+function landing(s){
+ const hid=f=>{const d=flatDist(s.x,s.z,f.x,f.z),a=Math.atan2(s.x-f.x,s.z-f.z)-s.yaw;return d<2.45||d<3.6&&Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))<.3};
+ const f=folkSpots.find(hid);
+ if(!f)return s;
+ for(const r of [2.7,3.1,2.5])for(const a of [.55,-.55,.85,-.85,.35,-.35,1.2,-1.2,1.7,-1.7,2.4,-2.4,PI]){
+  const x=f.x+Math.sin(s.yaw+a)*r,z=f.z+Math.cos(s.yaw+a)*r;
+  if(!busyAt(x,z,.5))return {...s,x,z}
+ }
+ return s;
+}
+function arrive(s){s=landing(s);positionAt(s.x,s.z,s.yaw,s.pitch,s.dist);toast(s.name+'에 도착했어요.')}
 function jump(s){dismiss();arrive(s)}
 
 function move(o,dx,dz,dt,face=true){
@@ -6388,8 +6450,8 @@ function routePreview(c,pts,s){
  c.restore()
 }
 function travelPanel(s){
- const steps=findRoute(P.x,P.z,s.x,s.z);
- const here=flatDist(P.x,P.z,s.x,s.z)<2.34;
+ const at=landing(s),steps=findRoute(P.x,P.z,at.x,at.z);
+ const here=flatDist(P.x,P.z,at.x,at.z)<2.34;
  const pts=[[P.x,P.z],...(here?[[s.x,s.z]]:steps)];
  let dist=0;for(let i=1;i<pts.length;i++)dist+=flatDist(...pts[i-1],...pts[i]);
  const arrival=here?'바로 옆에 있어요.':steps.length?'걸어서 약 <b>'+Math.round(dist)+'m</b>':'가까운 길을 찾지 못했어요.';
@@ -6397,10 +6459,10 @@ function travelPanel(s){
   '<div class="chart"><canvas id="nm-routeMap" width="1024" height="1024" aria-label="현재 위치부터 '+s.name+'까지 가는 길"></canvas></div>'+
   '<div class="itinerary"><div class="length">'+arrival+'</div><p class="hint">빨간 점에서 깃발까지 가는 길이에요.</p><div class="nmstack">'+
   button('걸어가기',()=>walkTo(s.x,s.z,s),'cta','flag')+button('바로 이동',()=>jump(s),'select','arrow')+
-  button('다른 목적지 고르기',mapPanel,'subtle','view')+'</div><p class="hint">이동 키를 누르면 자동 걷기를 멈춰요.</p></div></div>');
+  button('다른 목적지 고르기',mapPanel,'subtle','view')+'</div><p class="hint">'+how('이동 키를 누르면','왼쪽 아래 조이스틱을 움직이면')+' 자동 걷기를 멈춰요.</p></div></div>');
  const target=$('routeMap');if(target.getContext)routePreview(target.getContext('2d'),pts,s)
 }
-function toggleView(){ctl.view=!ctl.view;resize();toast(ctl.view?'🔭 위에서 내려다보기 · V 키로 돌아가기':'🚶 마을 산책 시점')}
+function toggleView(){ctl.view=!ctl.view;resize();toast(ctl.view?'🔭 위에서 내려다보기 · '+how('V 키로','‘위에서’를 한 번 더 누르면')+' 돌아가기':'🚶 마을 산책 시점')}
 function photo(){
  photograph=!photograph;$('game').hidden=photograph;
  if(!photograph)$('screen').focus();
@@ -6411,7 +6473,7 @@ function row(caption,opts,current,set){
 function changeRoom(n){
  if(room!==n){room=n;mapBg=cartography()}
  renderer.shadowMap.needsUpdate=true;
- if(started)toast(gardenVariants[n]+' · M 지도에서 노을뜰을 찾아보세요.')
+ if(started)toast(gardenVariants[n]+' · '+how('M ','')+'지도에서 노을뜰을 찾아보세요.')
 }
 const lookouts=[
  ['장터 불빛 거리','sunset',['역전 장터',-22.4,5.91,1.52,.159,7.62]],
@@ -6435,7 +6497,7 @@ function visitLookout(i=nextLookout){
  const [title,time,[name,x,z,yaw,pitch,dist]]=lookouts[i];
  jump({name,x,z,yaw,pitch,dist});
  nextLookout=(i+1)%lookouts.length;
- toast('🔭 '+(i+1)+' / '+lookouts.length+' '+title+' · T 다음 풍경')
+ toast('🔭 '+(i+1)+' / '+lookouts.length+' '+title+how(' · T 다음 풍경',''))
 }
 function landscape(){
  const teach=!!(gl.isAdmin&&gl.isAdmin()), cur=gEnvCur()||{time:'auto',weather:'auto',speed:24};
@@ -6445,7 +6507,7 @@ function landscape(){
    row('날씨',[['clear','맑음'],['cloudy','흐림'],['rain','비'],['snow','눈'],['fog','안개'],['auto','자동']],cur.weather,change('weather'))+
    '<p class="hint">선생님이 고르면 모든 학생 화면도 같이 바뀌어요.</p><hr>'
    :'<p class="hint">시간과 날씨는 선생님이 정해요.</p><hr>')+
-  '<h3>풍경 산책</h3><p>마을의 멋진 곳으로 바로 가 봐요. T 키로 다음 풍경을 볼 수 있어요.</p>'+
+  '<h3>풍경 산책</h3><p>마을의 멋진 곳으로 바로 가 봐요. '+how('T 키로','‘풍경’을 누르면')+' 다음 풍경을 볼 수 있어요.</p>'+
   gridButtons(lookouts.map(([label],i)=>button(label,()=>visitLookout(i))),3)+
   '<hr><h3>노을뜰</h3><p>모습을 고르면 강변의 노을뜰로 이동해요. (내 화면에서만 바뀌어요)</p>'+
   gridButtons(gardenVariants.map((s,i)=>button(s,()=>{changeRoom(i);jump(pois[8])},activeClass(i===room),['flag','leaf','market','stage'][i]))))
@@ -6459,6 +6521,13 @@ function pref(){
  row('지명',onOff,settings.pins,toggle('pins'))+
  '<p class="hint">화면이 끊기면 절약 모드를 선택해 보세요. H 화면 숨김과 복귀 · R 광장 · V 전경 · M 지도</p><hr>'+button('계속 걷기',dismiss,'cta'))
 }
+// 화면 가장자리의 창들(지도 · 시계 · 단추 줄 …)이 차지한 자리. 이름표가 그 뒤로 들어가면 잠깐 숨겨요
+let hudBoxes=[],hudAt=-1e9;
+function hudHides(x,y,w){
+ const now=performance.now();
+ if(now-hudAt>400){hudAt=now;hudBoxes=['vlHud','vlMini','vlClock','nmBar','nmCount','nm-qpanel','joy'].map(id=>document.getElementById(id)).filter(e=>e&&!e.hidden).map(e=>e.getBoundingClientRect()).filter(r=>r.width>0)}
+ return hudBoxes.some(r=>x+w/2>r.left+6&&x-w/2<r.right-6&&y>r.top+4&&y-36<r.bottom-4);
+}
 function updateHud(now){
  if(now-lastUI<98)return;lastUI=now;
  let distance=Infinity,zone='마을 산책길';const used=[];
@@ -6469,7 +6538,7 @@ function updateHud(now){
   if(!(ctl.view||settings.pins)||(!ctl.view&&(d<10||d>38))){el.hidden=true;continue}
   const p=new V(q.x,groundY(q.x,q.z)+(ctl.view?2:3.34),q.z).project(camera);
   const x=(p.x+1)*W0*.5,y=(1-p.y)*H0*.5;
-  el.hidden=p.z<0||p.z>1||x<80||x>W0-83||y<103||y>H0-95||used.some(a=>Math.abs(x-a[0])<123&&Math.abs(y-a[1])<38);
+  el.hidden=p.z<0||p.z>1||x<80||x>W0-83||y<103||y>H0-95||used.some(a=>Math.abs(x-a[0])<123&&Math.abs(y-a[1])<38)||hudHides(x,y,q.name.length*13+50);
   if(!el.hidden){el.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-100%)';used.push([x,y])}
  }
  if(gl.zone)gl.zone(zone);
@@ -6536,7 +6605,10 @@ function resize(){
  if (!active) return;
  const w=innerWidth||1,h=innerHeight||1;
  camera.fov=ctl.view?59:clamp(54+(1.41-w/h)*16,54,78);camera.updateProjectionMatrix();
- renderer.shadowMap.enabled=settings.detail>0&&!ctl.view;renderer.shadowMap.needsUpdate=true;
+ renderer.shadowMap.enabled=settings.detail>0;
+ // 위에서 보기(V)에서는 그림자를 안 써요. 기능을 끄면 셰이더를 모두 다시 만들어 멈칫해서, 그림자 카메라만 멀리 치워 빈 그림자를 그려요
+ const c=sun.shadow.camera,l=ctl.view?1e5:-34;if(c.left!==l){c.left=l;c.right=l+(ctl.view?1:68);c.updateProjectionMatrix()}
+ shadowX=999;
 }
 function quality(){
  settings.detail={low:0,medium:1,high:2}[gQual()]??1;
@@ -6570,6 +6642,8 @@ function atmosphere(dt,t){
  VL.torches.forEach((p,i)=>p.scale.y=1+.08*Math.sin(t*12+i));
  vlParticlesTick(dt,t);
  if(VL.snowU)VL.snowU.uScale.value=renderer.domElement.height*.95;
+ // 마을의 큰 그림자는 9m쯤 걷거나 해가 움직일 때만 다시 그려요. 게임의 공통 코드가 '매 프레임 다시 그리기'를 켜 두면 그리기 양이 두 배가 넘어서 늘 꺼 둬요
+ if(renderer.shadowMap.autoUpdate)renderer.shadowMap.autoUpdate=false;
  if(renderer.shadowMap.needsUpdate||Math.hypot(P.x-shadowX,P.z-shadowZ)>9||VL_ENV.time==='auto'&&t-shadowAt>2){
   shadowX=P.x;shadowZ=P.z;shadowAt=t;const off=sun.userData.off;
   sun.position.set(P.x+off[0],pivot.position.y+Math.max(25,off[1]),P.z+off[2]);
@@ -6639,7 +6713,7 @@ const Festival=(()=>{
  ];
  const key=()=>'noeul.lesson12.festival.v1.'+(gl.uid?gl.uid():'');
  const fresh=()=>({start:-1,seen:[],done:0,plan:-1,stars:[]});
- let state=fresh(),target=-1,ready=false,owner=null,active=null,turn=0,npcs=[],props=[],starItems=[],mapPic=null;
+ let state=fresh(),target=-1,ready=false,owner=null,active=null,turn=0,npcs=[],props=[],starItems=[],mapPic=null,turnAt=0;
  function load(){
   owner=key();state=fresh();target=-1;
   try{
@@ -6663,7 +6737,7 @@ const Festival=(()=>{
    message('<b>준비위원장 한결</b><br>“열차는 안전하다는데 공연장에 못 들어온 손님이 있어. 식당에는 예약한 자리도 비어 있고. 마을을 돌며 무슨 일이 있었는지 알아봐 줘.”')+
    '<p>주민 <b>5명</b>에게 질문하고 시계탑 광장으로 돌아오자. 모둠 안에서 한 명씩 맡을 주민을 정하고, 우리 모둠 번호를 골라 시작해.</p>'+
    '<div class="qpick">'+S.slice(0,5).map((s,i)=>action('<strong>'+(i+1)+'모둠</strong><small>'+s.place+'</small>',()=>start(i),'qteam')).join('')+'</div>'+
-   caption('혼자라면 1모둠을 선택해. WASD로 걷고 가까이에서 E로 대화해. 수첩(J)에서도 걸어갈 곳을 고를 수 있어.')+
+   caption('혼자라면 1모둠을 선택해. '+how('WASD로 걷고 가까이에서 E로 대화해. 수첩(J)','조이스틱으로 걷고 가까이에서 ‘대화하기’를 눌러. 수첩')+'에서도 걸어갈 곳을 고를 수 있어.')+
    '<div class="qextra">'+(teacher()?action('선생님 진행 안내',()=>guide(intro),'subtle','book'):'')+action('다음에 할게',dismiss,'subtle')+'</div>')
  }
  const teacher=()=>!!(gl.isAdmin&&gl.isAdmin());
@@ -6681,7 +6755,7 @@ const Festival=(()=>{
   state=fresh();state.start=i;target=i;save();
   const p=S[i].stand;dismiss();positionAt(p.x,p.z,p.yaw,.16,6.3);showHint(i)
  }
- function showHint(i){toast(S[i].name+' 앞에서 E를 누르거나 이름표를 눌러 대화해 보자.',3400)}
+ function showHint(i){toast(S[i].name+' 앞에서 '+how('E를','‘대화하기’를')+' 누르거나 이름표를 눌러 대화해 보자.',3400)}
  function refresh(){
    $('qpanel').hidden=!ready||state.start<0;
    if(!ready)return;
@@ -6689,14 +6763,14 @@ const Festival=(()=>{
    const i=Math.max(0,target),s=S[i],done=state.plan>=0;
    $('qwalk').textContent=state.start<0?'모둠 선택':done?'결말과 공책 활동':i===5?'광장 회의로 걸어가기':'다음 주민에게 걸어가기';
    $('qtitle').textContent=state.start<0?'모둠 선택하기':done?'우리 반 축제 열림':i===5?'시계탑 광장 · 한결':s.place+' · '+s.name;
-   $('qcounter').textContent=state.start<0?'축제 조사 시작':done?(state.plan===0?'길 안내소 가까이에서 E':'찾은 별 '+state.stars.length+' / 6'):state.seen.length<5?'주민 단서 '+state.seen.length+' / 5':'규칙 수정 '+state.done+' / 3';
+   $('qcounter').textContent=state.start<0?'축제 조사 시작':done?(state.plan===0?how('길 안내소 가까이에서 E','길 안내소에 다가가기'):'찾은 별 '+state.stars.length+' / 6'):state.seen.length<5?'주민 단서 '+state.seen.length+' / 5':'규칙 수정 '+state.done+' / 3';
    $('qtrack').style.width=(done?100:(state.seen.length+state.done)/9*100)+'%';
    for(const [j,e] of npcs.entries()){
     const a=S[j];e.pin.innerHTML='<span class="tag">'+(seen(j)||solved(j)?'✓ ':state.start>=0&&j===target?'◆ ':'')+a.name+' · '+a.role+'</span>';
     e.pin.className='pin qpin'+(state.start>=0&&j===target?' aim':'');
     e.halo.material=paint(seen(j)||solved(j)?'!#7ff0bd':amber)
    }
-   props.forEach(a=>a.g.visible=a.on());
+   props.forEach(a=>a.g.visible=a.on());shadowX=999;   // 바뀐 안내판의 그림자도 다시
  }
  function stop(){state=fresh();target=-1;save();dismiss();toast('축제 조사를 그만뒀어. 한결에게 말을 걸면 다시 시작할 수 있어')}
  function reset(){
@@ -6711,7 +6785,7 @@ const Festival=(()=>{
    '<canvas id="nm-questMap" width="676" height="420"></canvas>'+
    S.map((s,i)=>{const x=(s.pos[0]+102)/158*100,y=(s.pos[1]+20)/98*100;
     return '<div class="qdot" style="left:'+x+'%;top:'+y+'%">'+action(i===5?'★':String(i+1),()=>go(i),i===target?'qpoint qa':seen(i)?'qpoint qs':'qpoint')+'</div>'}).join('')+
-   '</div>'+caption('빨간 점은 내 위치, 별은 시계탑 광장이야. 이름을 누르면 그곳으로 걸어가. 도착하면 E로 말을 걸어 봐.')+
+   '</div>'+caption('빨간 점은 내 위치, 별은 시계탑 광장이야. 이름을 누르면 그곳으로 걸어가. 도착하면 '+how('E로','‘대화하기’로')+' 말을 걸어 봐.')+
    '</div><div class="qroute">'+S.map((s,i)=>action('<span>'+(i===5?'★':i+1)+'</span><span>'+s.place+'<small>'+s.name+' · '+s.role+'</small></span><em>'+(seen(i)||solved(i)?'✓':i===target?'추천':'')+'</em>',()=>go(i),'qdest'+(i===target?' qa':''))).join('')+'</div></div>'+
    (finished?main('축제 결과와 공책 활동 보기',conclusion,'book'):all?main('시계탑 광장으로 걸어가기',()=>go(5),'flag'):'')+
    (state.seen.length?'<hr><h3>발견한 단서</h3>'+state.seen.map(i=>'<p class="qnote"><b>'+S[i].name+'</b>　'+S[i].note+'</p>').join(''):'')+
@@ -6735,7 +6809,7 @@ const Festival=(()=>{
   const s=S[i],d=flatDist(P.x,P.z,s.pos[0],s.pos[1]);
   if(d<3.65)return talk(i);
   walkTo(s.stand.x,s.stand.z);
-  if(route.path.length){route.interaction={x:s.stand.x,z:s.stand.z,radius:2.7,doIt:()=>{ctl.view=false;ctl.yaw=s.stand.yaw;ctl.pitch=.17;ctl.dist=6.6;resize();showHint(i)}};toast(s.place+' · '+s.name+'에게 가는 중　/　이동 키로 멈추기')}
+  if(route.path.length){route.interaction={x:s.stand.x,z:s.stand.z,radius:2.7,doIt:()=>{ctl.view=false;ctl.yaw=s.stand.yaw;ctl.pitch=.17;ctl.dist=6.6;resize();showHint(i)}};toast(s.place+' · '+s.name+'에게 가는 중'+how('　/　이동 키로 멈추기',''))}
   else qmodal('길 안내',s.place,()=>'<p>여기서 연결되는 길을 찾지 못했어. 가까운 길목으로 다시 가 보자.</p>'+main('주민 앞으로 이동',()=>{dismiss();positionAt(s.stand.x,s.stand.z,s.stand.yaw,.16,6.5);showHint(i)}))
  }
  const HELLO=['안녕! 광장 공연을 보러 기차를 타고 왔어. 그런데 축제 안내가 조금 이상하더라.','이 게시판에 마을 소식을 붙이고 있어. 축제 이야기도 곧 올릴 거야.','바람 열차의 안전바를 점검하는 중이야. 안전은 꼼꼼할수록 좋지!','어서 와! 오늘은 갓 잡은 생선으로 끓인 수프가 맛있어.','이 친구는 내 안내견이야. 일하는 중이니까 눈으로만 인사해 줘.'];
@@ -6788,7 +6862,7 @@ const Festival=(()=>{
  }
  function pick(k){
   if(state.plan!==k)state.stars=[];state.plan=k;save();
-  dismiss();positionAt(3,17.9,0,.22,8.5);toast(k===0?'광장의 안내소에 다가가 E를 눌러 봐. 마무리는 ‘결말과 공책 활동’이야.':'광장에 별 6개가 나타났어. 별까지 걸어가서 모아 봐!')
+  dismiss();positionAt(3,17.9,0,.22,8.5);toast(k===0?'광장의 안내소에 다가가 '+how('E를','‘길 찾기’를')+' 눌러 봐. 마무리는 ‘결말과 공책 활동’이야.':'광장에 별 6개가 나타났어. 별까지 걸어가서 모아 봐!')
  }
  function conclusion(){
   const a=state.plan===0;
@@ -6817,7 +6891,7 @@ const Festival=(()=>{
    rod(d,n*.16,.55,-.05,n*.16,.85,-.08,.017,wood)
   }
   rod(d,-.16,.85,-.08,.16,.85,-.08,.022,wood);
-  tube(d,0,.416,-.056,.22,.22,.26,'#e28f1a',12,PI/2);rod(d,0,.37,-.335,.01,.54,-.63,.051,fur);rod(d,.01,.54,-.63,.061,.71,-.706,.04,pale);
+  tube(d,0,.416,-.056,.22,.22,.26,'#e28f1a',12,PI/2);rod(d,0,.37,-.335,.01,.54,-.63,.051,fur);rod(d,.01,.54,-.63,.061,.71,-.706,.04,pale);batch(d);
   plane(d,0,.026,0,.82,1.26,artCache.shadow,-PI/2)
  }
  function scenery(){
@@ -6850,7 +6924,9 @@ const Festival=(()=>{
   if(!artCache.shadow)artCache.shadow=picture(64,64,c=>{const fill=c.createRadialGradient(32,32,0,32,32,32);fill.addColorStop(0,'#321d18a1');fill.addColorStop(1,'#29121800');disc(c,32,32,32,fill)},true);
   S.forEach((s,i)=>{
    const [x,z,u,v]=s.pos;
-   s.stand={x:x+2.77*u,z:z+2.77*v,yaw:Math.atan2(u,v)};
+   // 말을 걸 자리: 주민 앞에서 살짝 비켜 서요 (정면에 서면 주민이 내 등에 가려요)
+   const yaw=Math.atan2(u,v),off=[.5,-.5,.3,-.3,0].find(a=>!busyAt(x+2.77*Math.sin(yaw+a),z+2.77*Math.cos(yaw+a),.5))??0;
+   s.stand={x:x+2.77*Math.sin(yaw+off),z:z+2.77*Math.cos(yaw+off),yaw};
    const o=group(scene,x,groundY(x,z),z,s.stand.yaw),f=folk[i];
    f.g.scale.multiplyScalar(s.size);o.add(f.g);f.update(i*.438);
    if(i===4)makeDog(o);
@@ -6879,13 +6955,15 @@ const Festival=(()=>{
    o.visible=!blocked&&(ctl.view||dist<38);
    if(o.visible){
     if(dist<7&&dist>.64){const ang=Math.atan2(P.x-x,P.z-z)-o.rotation.y;o.rotation.y+=Math.atan2(Math.sin(ang),Math.cos(ang))*Math.min(1,dt*5)}
+    // 돌아선 만큼 그림자도 다시 그려요 (0.25초에 한 번까지)
+    if(Math.abs(o.rotation.y-(e.shY??(e.shY=o.rotation.y)))>.3&&worldClock-turnAt>.25){turnAt=worldClock;e.shY=o.rotation.y;shadowX=999}
     e.clock+=dt;
     if(e.clock>(dist<9?.04:.123)){e.mx.update(e.clock);e.clock=0}
    }
    if(!o.visible||(!ctl.view&&dist>26&&i!==tgt)){pin.hidden=true;continue}
    const v=new V(x,o.position.y+e.top,z).project(camera);
    const u=(v.x+1)*innerWidth*.5,w=(1-v.y)*innerHeight*.5;
-   pin.hidden=v.z<0||v.z>1||u<70||u>innerWidth-70||w<91||w>innerHeight-68||drawn.some(p=>Math.abs(u-p[0])<154&&Math.abs(w-p[1])<38);
+   pin.hidden=v.z<0||v.z>1||u<70||u>innerWidth-70||w<91||w>innerHeight-68||drawn.some(p=>Math.abs(u-p[0])<154&&Math.abs(w-p[1])<38)||hudHides(u,w,(S[i].name+S[i].role).length*11+50);
    if(!pin.hidden){pin.style.transform='translate('+Math.round(u)+'px,'+Math.round(w)+'px) translate(-50%,-100%)';drawn.push([u,w])}
   }
   for(const p of props)p.g.visible=!blocked&&p.on()&&(ctl.view||flatDist(P.x,P.z,p.g.position.x,p.g.position.z)<47);
@@ -6915,7 +6993,8 @@ const Festival=(()=>{
  }
  // 학생이 바뀌면(같은 탭에서 다른 계정) 그 학생의 진행을 다시 읽어요
  function check(){if(!ready)return;if(owner!==key())load();else refresh()}
- return {spawn,nearest,tick,wireQ,check,journal,dot,on:()=>state.start>=0,ready:()=>ready,state:()=>state,reply,decide,pick,start,talk}
+ const spots=()=>S.map(({pos:[x,z]},i)=>({x,z,r:i===4?.92:.42}));   // 솔은 안내견 자리까지
+ return {spots,spawn,nearest,tick,wireQ,check,journal,dot,on:()=>state.start>=0,ready:()=>ready,state:()=>state,reply,decide,pick,start,talk}
 })();
 let lastUI=0;
 const KEEP={};
@@ -6953,8 +7032,38 @@ function mini(g,S,span){
 }
 function drag(dx,dy){if(ctl.view){ctl.view=false;resize()}ctl.yaw-=dx*.006;ctl.pitch=clamp(ctl.pitch+dy*.004,-.12,1.1)}
 function wheel(s){if(ctl.view){ctl.view=false;resize()}ctl.dist=clamp(ctl.dist+s*.8,2.4,16)}
+// 두 손가락을 벌리면 가까이 · 오므리면 멀리
+function zoom(k){if(ctl.view){ctl.view=false;resize()}ctl.dist=clamp(ctl.dist*k,2.4,16)}
 function spawnAt(x,z,yaw){positionAt(x,z,yaw,.25,8.4);camTick(.016)}
 function errorScreen(e){ console.error(e); }
+
+// 들어가기 전에 미리 준비: 셰이더 · 그림 · 모양을 로딩 중에 그래픽 카드에 올려 두면, 들어간 직후나 순간이동 때 멈칫하지 않아요.
+// 로비가 같은 렌더러 · 카메라를 쓰고 있어서, 작은 그림에 한 장 그릴 때마다 원래대로 돌려놓고 로비에 차례를 넘겨요
+async function warm(step,go,first){
+ const rt=new T.WebGLRenderTarget(64,36,{format:T.RGBAFormat,encoding:T.sRGBEncoding,stencilBuffer:true});
+ const shot=prep=>{
+  const cp=camera.position.clone(),cq=camera.quaternion.clone(),old=renderer.getRenderTarget();let undo=null;
+  enter();
+  try{undo=prep();renderer.setRenderTarget(rt);renderer.render(scene,camera)}
+  finally{renderer.setRenderTarget(old);if(undo)undo();leave();camera.position.copy(cp);camera.quaternion.copy(cq);camera.updateMatrixWorld(true)}
+ };
+ const all=[...VL.root.children],N=12,n=Math.ceil(all.length/N);
+ try{
+  shot(first);
+  for(let i=0;i<n;i++){
+   step((i+1)/(n+1));await new Promise(ok=>setTimeout(ok,0));if(!go())return;
+   shot(()=>{
+    const keep=[];
+    all.forEach((g,j)=>{
+     keep.push([g,g.visible,g.frustumCulled]);
+     if((j/N|0)!==i){g.visible=false;return}
+     g.traverse(o=>{if(o!==g)keep.push([o,o.visible,o.frustumCulled]);if(!o.isLight)o.visible=true;o.frustumCulled=false})
+    });
+    return ()=>keep.forEach(([o,v,f])=>{o.visible=v;o.frustumCulled=f})
+   })
+  }
+ }finally{rt.dispose()}
+}
 
 async function init(){
  makeScene();
@@ -6967,19 +7076,19 @@ async function init(){
  shareNatureTextures();brush.palette();newLeaf();prepareLand();grove();buildVillage();VL.root.updateMatrixWorld(true);
  await stage(79,'골목과 다리를 잇고 있어요.');
  hillPortal();vlGlowBuild(VL.root);paintCurrent();meadow.plant();breeze.add();
- setupRoutes();
+ folkSpots.push(...Festival.spots());setupRoutes();
  const start=pois[0];
  positionAt(start.x,start.z,start.yaw,start.pitch,start.dist);
  brush.survey(scene);wire();changeRoom(0);
  await stage(100,'노을 마을에 도착했어요.');
  started=true;
  return {
-  scene,pois,doors:VL_DOORS.map(d=>({id:d.id,x:d.x,z:d.z})),
-  enter,leave,tick,mini,drag,wheel,spawnAt,
+  warm,scene,pois,doors:VL_DOORS.map(d=>({id:d.id,x:d.x,z:d.z})),
+  enter,leave,tick,mini,drag,wheel,zoom,spawnAt,
   pos:()=>pivot.position,yaw:()=>pivot.rotation.y,
   click:e=>walkHere(e),walkTo:(x,z)=>walkTo(x,z),
   openMap:()=>mapPanel(),toggleView,tour:()=>visitLookout(),scenery:()=>landscape(),home:()=>jump(pois[0]),
-  spawn:name=>{const s=pois.find(q=>q.name===name)||pois[0];positionAt(s.x,s.z,s.yaw,s.pitch,s.dist);camTick(.016)},
+  spawn:name=>{const s=landing(pois.find(q=>q.name===name)||pois[0]);positionAt(s.x,s.z,s.yaw,s.pitch,s.dist);camTick(.016)},
   groundY,busyAt,routeOn:()=>route.path.length>0,stop:()=>{stopPath();stopInput()},
   villagers:folk=>{Festival.spawn(folk);Festival.wireQ()},near:()=>Festival.nearest(),quest:()=>Festival.journal(),fest:Festival,ico,
   modalOpen:()=>!pop.hidden,dismiss,view:()=>ctl.view,ctl,

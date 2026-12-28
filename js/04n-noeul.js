@@ -22,14 +22,44 @@ function noeulEnvSave(v){
 function noeulLoad(onPct){
   if (NL.loading) return NL.loading;
   if (typeof window.noeulOpen!=='function') return Promise.reject(new Error('지도 파일이 없어요'));
-  const gl={renderer,camera,canvas:renderer.domElement,onPct,
+  const gl={renderer,camera,canvas:renderer.domElement,onPct:p=>{ if (onPct) onPct(p*.75); },
     speed:fast=>{ const r=VL.run; VL.run=!!fast; VL.slow=1; const s=vlMoveSp(); VL.run=r; return s; },
     dragging:()=>!!VL.drag, isAdmin:()=>!!isAdmin, uid:()=>{ try{ return myUid()||''; }catch(e){ return ''; } }, envSave:noeulEnvSave, zone:z=>{ NL.zone=z; } };
   NL.loading=fetch('data/noeul-layout.json?v=20261228a').then(r=>{ if (!r.ok) throw new Error('지도 배치 파일을 읽지 못했어요'); return r.json(); })
     .then(layout=>window.noeulOpen({layout,gl}))
-    .then(api=>{ NL.api=api; noeulDoors(); return api; })
+    .then(async api=>{ NL.api=api; noeulDoors();
+      try{ await api.warm(k=>{ if (onPct) onPct(75+k*25); },()=>W.state!=='play',noeulWarmMe); }catch(e){ console.error(e); }   // 미리 준비하지 못해도 마을은 그대로 써요
+      return api; })
     .catch(e=>{ console.error(e); NL.loading=null; throw e; });
   return NL.loading;
+}
+/* 미리 준비할 때 내 캐릭터도 마을 빛 아래에 한 번 세워 봐요 (돌려주는 함수가 로비로 되돌려요) */
+function noeulWarmMe(){
+  const par=pg.parent; if (!par) return null; const A=NL.api, p=pg.position.clone(), q=A.pos();
+  par.remove(pg); A.scene.add(pg); pg.position.set(q.x,q.y,q.z); try{ noeulShade(A.scene); }catch(e){}
+  return ()=>{ noeulShadeOff(); A.scene.remove(pg); par.add(pg); pg.position.copy(p); pg.updateMatrixWorld(true); };
+}
+/* 조각 합치기: 캐릭터는 머리 · 몸 · 팔 · 다리가 따로인데, 뼈대와 재질이 같으면 하나로 합쳐 한 번에 그려요 (친구 25명이면 그리기 횟수가 크게 줄어요)
+   원래 조각은 지우지 않고 카메라에만 안 보이게(layers) 해 둬서, 옷을 갈아입으면 다시 합칠 수 있어요 */
+const NL_FUSE=new Map(), NL_RIG=new WeakMap();
+function noeulRig(k){ let v=NL_RIG.get(k); if (!v){ v=k.bones.map(b=>b.uuid).join()+k.boneInverses.map(m=>m.elements.map(x=>Math.round(x*1e3)).join()).join(';'); NL_RIG.set(k,v); } return v; }
+function noeulFuse(root,box){
+  const L=[]; (function see(o){ if (!o.visible) return; if (o.isSkinnedMesh&&!o.userData.fused&&!Array.isArray(o.material)&&!o.morphTargetInfluences) L.push(o); o.children.forEach(see); })(root);
+  const sig=L.map(o=>o.id+':'+o.material.id).join(); if (sig===box.sig) return; box.sig=sig;
+  (box.parts||[]).forEach(o=>o.layers.enable(0)); (box.made||[]).forEach(m=>{ if (m.parent) m.parent.remove(m); }); box.parts=[]; box.made=[];
+  const G=new Map(); L.forEach(o=>{ const k=[o.material.id,noeulRig(o.skeleton),o.bindMatrix.elements.map(x=>Math.round(x*1e3)).join(),Object.keys(o.geometry.attributes).sort().join(),o.castShadow,o.renderOrder,!!o.userData.noFlash].join('|'); (G.get(k)||G.set(k,[]).get(k)).push(o); });
+  G.forEach(P=>{ if (P.length<2) return; const gk=P.map(o=>o.geometry.uuid).join(); let g=NL_FUSE.get(gk); if (g===undefined){ g=noeulFuseGeo(P.map(o=>o.geometry)); NL_FUSE.set(gk,g); } if (!g) return;
+    const a=P[0], m=new THREE.SkinnedMesh(g,a.material); m.name='fused'; m.userData.fused=true; m.userData.noFlash=a.userData.noFlash; m.position.copy(a.position); m.quaternion.copy(a.quaternion); m.scale.copy(a.scale);
+    m.bind(a.skeleton,a.bindMatrix); m.castShadow=a.castShadow; m.receiveShadow=a.receiveShadow; m.renderOrder=a.renderOrder; m.frustumCulled=false; a.parent.add(m); box.made.push(m); P.forEach(o=>{ o.layers.disable(0); box.parts.push(o); }); });
+}
+function noeulFuseGeo(L){
+  const o=new THREE.BufferGeometry(), n=L.reduce((s,g)=>s+g.attributes.position.count,0), ix=[];
+  for (const k in L[0].attributes){ const a0=L[0].attributes[k], w=a0.itemSize, C=a0.isInterleavedBufferAttribute?a0.data.array.constructor:a0.array.constructor, b=new C(n*w); let at=0;
+    for (const g of L){ const a=g.attributes[k]; if (a.itemSize!==w||!!a.normalized!==!!a0.normalized||(a.isInterleavedBufferAttribute?a.data.array:a.array).constructor!==C) return null;
+      if (a.isInterleavedBufferAttribute){ const st=a.data.stride, src=a.data.array; for (let i=0;i<a.count;i++) for (let e=0;e<w;e++) b[at+i*w+e]=src[i*st+a.offset+e]; } else b.set(a.array.subarray(0,a.count*w),at); at+=a.count*w; }
+    o.setAttribute(k,new THREE.BufferAttribute(b,w,a0.normalized)); }
+  let base=0; for (const g of L){ const c=g.attributes.position.count; if (g.index) for (let i=0;i<g.index.count;i++) ix.push(g.index.getX(i)+base); else for (let i=0;i<c;i++) ix.push(i+base); base+=c; }
+  o.setIndex(ix); o.computeBoundingSphere(); return o;
 }
 /* 축제 주민: 마을에 들어온 뒤 천천히 (못 받아도 마을은 그대로 쓸 수 있어요 · 다음에 들어올 때 다시 받아요) */
 function noeulGuests(){
@@ -70,7 +100,7 @@ function noeulFolkMake(F,src){
   if (F.wrench) add(F.wrench,noeulWrench());
   if (F.chef) H=Math.max(H,noeulChef(g,bone('head'),top)*k);
   if (F.gl==='p_mage') H=2.2;
-  m.scale.multiplyScalar(k);
+  m.scale.multiplyScalar(k); noeulFuse(m,{});
   return {g,top:H,mx,bone,update(dt){ mx.update(dt); for (const [b,r] of pose) b.quaternion.copy(r); }};
 }
 /* 스패너: 칼을 쥐던 손에 (칼날이 향하던 쪽으로) */
@@ -130,6 +160,7 @@ function noeulReset(){
 function noeulRestore(){
   if (!NL.on) return; NL.on=false; const A=NL.api;
   noeulNetOff(); try{ A.leave(); }catch(e){}
+  if (!SH_PAUSED) renderer.shadowMap.autoUpdate=!IDLE_SH.on;   // 마을에서 꺼 둔 '매 프레임 그림자'를 다른 모드에서 다시 쓰게
   noeulPutDown(knight);
   A.scene.remove(pg); scene.add(pg); pg.position.y=0;
   NL.shadowOff.forEach(o=>{ o.castShadow=true; }); NL.shadowOff=[]; if (pg.userData.nlBlob) pg.userData.nlBlob.visible=false;
@@ -221,12 +252,12 @@ function noeulMiniDraw(cv){
 }
 
 /* ---------- 같은 반 친구들 (village/$반) ----------
-   pi: 이름 · 직업 · 캐릭터 · 옷 (들어올 때 한 번) · pl: "시각,x,z,방향,동작" (0.15초마다, 가만히 있으면 2초마다) */
+   pi: 이름 · 직업 · 캐릭터 · 옷 (들어올 때 한 번) · pl: "시각,x,z,방향,동작" (꼭 필요할 때만 · noeulSend) */
 function noeulCid(){ return typeof stgCidNow==='function'?stgCidNow():''; }
 function noeulPi(){ const k=knight&&knight.pkey||JOB; return {n:myName().slice(0,12),job:JOB,pk:String(k||JOB).slice(0,12),look:equippedLook(JOB)||{}}; }
 function noeulNetOn(){
   noeulNetOff(); const c=noeulCid(), me=myUid(); if (!fbDb||!c||!me) return;
-  NL.cid=c; NL.lastSent=''; NL.sendT=0; NL.piWait={};
+  NL.cid=c; NL.lastSent=''; NL.sent=null; NL.sendT=0; NL.piWait={};
   const L=(path,ev,cb)=>{ const r=fbDb.ref(path); r.on(ev,cb,()=>{}); NL.refs.push([r,ev,cb]); };
   const pi=noeulPi(); NL.lastPi=JSON.stringify(pi);
   fbDb.ref(`village/${c}/pi/${me}`).set(pi).catch(()=>{});
@@ -236,7 +267,7 @@ function noeulNetOn(){
   L(`village/${c}/pi`,'child_added',onPi); L(`village/${c}/pi`,'child_changed',onPi);
   const onP=s=>{ if (s.key===me) return; noeulRemoteNet(s.key,s.val()); };
   L(`village/${c}/pl`,'child_added',onP); L(`village/${c}/pl`,'child_changed',onP); L(`village/${c}/pl`,'child_removed',s=>noeulRemoveOne(s.key));
-  const cr=fbDb.ref('.info/connected'), ccb=s=>{ if (s.val()===true&&NL.on&&NL.cid===c){ try{ fbDb.ref(`village/${c}/pl/${me}`).onDisconnect().remove(); fbDb.ref(`village/${c}/pi/${me}`).onDisconnect().remove(); fbDb.ref(`village/${c}/pi/${me}`).set(noeulPi()).catch(()=>{}); }catch(e){} NL.lastSent=''; } };
+  const cr=fbDb.ref('.info/connected'), ccb=s=>{ if (s.val()===true&&NL.on&&NL.cid===c){ try{ fbDb.ref(`village/${c}/pl/${me}`).onDisconnect().remove(); fbDb.ref(`village/${c}/pi/${me}`).onDisconnect().remove(); fbDb.ref(`village/${c}/pi/${me}`).set(noeulPi()).catch(()=>{}); }catch(e){} NL.lastSent=''; NL.sent=null; } };
   cr.on('value',ccb,()=>{}); NL.connRef=[cr,ccb,c,me];
 }
 function noeulNetOff(){
@@ -245,12 +276,30 @@ function noeulNetOff(){
     try{ ['pl','pi'].forEach(k=>{ const r=fbDb.ref(`village/${c}/${k}/${me}`); r.onDisconnect().cancel(); r.remove().catch(()=>{}); }); }catch(e){} }
   for (const u in NL.rp) noeulRemoveOne(u); NL.rp={}; NL.pi={}; NL.cid='';
 }
+/* 위치 보내기: 0.15초마다 살펴보되, 꼭 필요할 때만 보내요 (데이터 아끼기)
+   - 똑바로 가는 동안은 친구 화면이 스스로 이어서 그려요(noeulGuess) → 어긋나기 시작할 때만, 늦어도 0.6초에 한 번
+   - 가까이(30m)에 친구가 없으면 0.6초에 한 번 · 마을에 나 혼자면 2초에 한 번 · 가만히 있으면 10초에 한 번 */
+const NL_GUESS=.75;   // 새 소식이 없어도 이만큼(초)은 가던 대로 이어 그려요
+function noeulGuess(s,v,age,o){ const k=Math.max(0,Math.min(NL_GUESS,age)); o.x=s.x+v.vx*k; o.z=s.z+v.vz*k; return o; }
+function noeulVel(a,b,o){   // 받은 두 소식 a → b 로 빠르기 짐작하기 (받는 쪽과 보내는 쪽이 같은 셈을 써요)
+  let dts=a?(b.t-a.t)/100:9; if (dts<0) dts+=600; if (b.an===0||b.an===3||!(dts>.03&&dts<1.5)){ o.vx=o.vz=0; return o; }
+  o.vx=(b.x-a.x)/dts; o.vz=(b.z-a.z)/dts; const sp=Math.hypot(o.vx,o.vz); if (sp>12){ o.vx*=12/sp; o.vz*=12/sp; } return o; }
+const _nlG={x:0,z:0};
 function noeulSend(dt){
   if (!NL.cid||!fbDb) return; NL.sendT-=dt; if (NL.sendT>0) return; NL.sendT=.15;
-  const now=performance.now(), f=Math.round(Math.atan2(P.fx,P.fz)*100), body=[Math.round(P.x*10),Math.round(P.z*10),f,NL.anim|0].join(',');
-  if (body===NL.lastSent && now-NL.lastAt<2000) return;
+  const now=performance.now(), f=Math.round(Math.atan2(P.fx,P.fz)*100), an=NL.anim|0, body=[Math.round(P.x*10),Math.round(P.z*10),f,an].join(','), S=NL.sent, age=(now-NL.lastAt)/1000;
+  if (NL.lastSent&&S){
+    if (body===NL.lastSent&&age<10) return;
+    if (an===S.an){
+      let d=1e9, n=0; for (const u in NL.rp){ const R=NL.rp[u]; if (!R) continue; n++; d=Math.min(d,Math.hypot(R.x-P.x,R.z-P.z)); }
+      const slow=!n?2:d>30?.6:0; if (age<slow-.02) return;
+      let df=(f-Math.round(S.f*100))/100; df=Math.abs(Math.atan2(Math.sin(df),Math.cos(df))); const g=noeulGuess(S,S,age,_nlG);
+      if (age<.58&&df<.16&&Math.hypot(g.x-P.x,g.z-P.z)<.16) return;   // 친구 화면에서도 거의 같은 자리예요
+    }
+  }
+  const t=Math.round(now/10)%60000, b=noeulDec(t+','+body); noeulVel(S,b,b); NL.sent=b;
   NL.lastSent=body; NL.lastAt=now;
-  fbDb.ref(`village/${NL.cid}/pl/${myUid()}`).set(Math.round(now/10)%60000+','+body).catch(()=>{});
+  fbDb.ref(`village/${NL.cid}/pl/${myUid()}`).set(t+','+body).catch(()=>{});
   const pi=noeulPi(), ps=JSON.stringify(pi); if (ps!==NL.lastPi){ NL.lastPi=ps; fbDb.ref(`village/${NL.cid}/pi/${myUid()}`).set(pi).catch(()=>{}); }   // 캐릭터 · 옷을 바꿨어요
 }
 function noeulDec(v){ const a=String(v).split(','); return {t:+a[0],x:+a[1]/10,z:+a[2]/10,f:+a[3]/100,an:+a[4]|0}; }
@@ -258,7 +307,7 @@ function noeulRemoteNet(u,v){
   if (v==null||!NL.on||!NL.api) return; const st=noeulDec(v); if (!isFinite(st.x)||!isFinite(st.z)) return; let R=NL.rp[u];
   if (!R){ const info=NL.pi[u]; if (!info){ NL.piWait[u]=v; return; }   // 이름표가 아직 안 왔어요: 오면 만들어요
     R=noeulMakeRemote(u,info,st); if (!R) return; NL.rp[u]=R; }
-  if (R.st){ let dts=(st.t-R.st.t)/100; if (dts<0) dts+=600; if (dts>.03&&dts<1.5){ R.vx=(st.x-R.st.x)/dts; R.vz=(st.z-R.st.z)/dts; const sp=Math.hypot(R.vx,R.vz); if (sp>12){ R.vx*=12/sp; R.vz*=12/sp; } } else { R.vx=R.vz=0; } }
+  noeulVel(R.st,st,R);
   R.st=st; R.raw=v; R.netAt=performance.now();
 }
 function noeulMakeRemote(u,info,st){
@@ -280,12 +329,13 @@ function noeulRemoteTick(dt){
   const now=performance.now();
   for (const u in NL.rp){ const R=NL.rp[u]; if (!R||!R.st) continue; const s=R.st;
     if (NL.reTry&&NL.reTry[u]&&now>NL.reTry[u]){ const want=NL.pi[u]&&NL.pi[u].pk; if (want&&P2[want]&&GL[P2[want].model]){ delete NL.reTry[u]; const raw=R.raw; noeulRemoveOne(u); noeulRemoteNet(u,raw); continue; } NL.reTry[u]=now+2500; }
-    const age=R.netAt?Math.min(.3,(now-R.netAt)/1000):0, tx=s.x+(R.vx||0)*age, tz=s.z+(R.vz||0)*age, k=Math.min(1,dt*12);
+    const T=noeulGuess(s,R,R.netAt?(now-R.netAt)/1000:0,_nlG), tx=T.x, tz=T.z, k=Math.min(1,dt*12);
     const ox=R.x, oz=R.z; R.x+=(tx-R.x)*k; R.z+=(tz-R.z)*k; const mv=Math.hypot(R.x-ox,R.z-oz)/Math.max(dt,1e-3);
     let df=s.f-R.f; df=Math.atan2(Math.sin(df),Math.cos(df)); R.f+=df*Math.min(1,dt*12);
     R.g.position.set(R.x,NL.api.groundY(R.x,R.z),R.z); R.ch.root.rotation.y=R.f;
     R.g.visible=Math.hypot(R.x-P.x,R.z-P.z)<70;
     if (!R.g.visible) continue;
+    if (now>(R.fuT||0)){ R.fuT=now+600+Math.random()*300; noeulFuse(R.ch.root,R.fu||(R.fu={})); }   // 옷을 다 입었는지 · 바뀌었는지 가끔 보고 합쳐요
     const hi=s.an===3; if (hi&&!R.hi&&mv<.6){ noeulOnce(R.ch,R.ch.anim.actions.vwave?'vwave':'cheer',.2); noeulHi(R.g,2.45); } R.hi=hi;
     const an=hi||mv<.25&&s.an===0?0:(s.an||1), D=P2[R.pk], own=D&&D.own, jog=an===1&&own&&D.walkRef&&R.ch.anim.actions&&R.ch.anim.actions.walk;
     const ref=own?((jog?D.walkRef:D.runRef)*R.ks):0, ts=own&&ref?Math.min(D.runMax||2,Math.max(.3,Math.max(mv,.5)/ref)):(an===2?1.25:.9);
@@ -313,12 +363,16 @@ function noeulKey(e){
 (()=>{ const on=(id,fn)=>{ const b=document.getElementById(id); if (b) b.addEventListener('click',e=>{ e.stopPropagation(); if (NL.on&&NL.api) fn(NL.api); }); };
   on('nmMap',A=>A.openMap()); on('nmView',A=>A.toggleView()); on('nmTour',A=>A.tour()); on('nmHome',A=>{ A.home(); vlToast('🕰️ 시계탑 광장으로 왔어요'); }); on('nmHi',()=>noeulWave()); on('nmQ',A=>A.scenery()); on('nmQuest',A=>{ if (A.fest.ready()) A.quest(); else vlToast('축제 주민들이 오고 있어요. 잠시만요'); });
   const mini=document.getElementById('vlMini'); if (mini) mini.addEventListener('click',()=>{ if (NL.on&&NL.api) NL.api.openMap(); });
-  // 손가락: 화면을 끌면 둘러보기 · 톡 누르면 그곳까지 걸어가요
-  let tp=null; const cv=renderer.domElement;
-  cv.addEventListener('pointerdown',e=>{ if (e.pointerType==='mouse'||!NL.on||W.state!=='play') return; tp={id:e.pointerId,x:e.clientX,y:e.clientY,d:0}; },true);
-  cv.addEventListener('pointermove',e=>{ if (!tp||e.pointerId!==tp.id||!NL.on) return; const dx=e.clientX-tp.x, dy=e.clientY-tp.y; tp.d+=Math.abs(dx)+Math.abs(dy); tp.x=e.clientX; tp.y=e.clientY; if (tp.d>8) NL.api.drag(dx,dy); },true);
-  cv.addEventListener('pointerup',e=>{ if (!tp||e.pointerId!==tp.id) return; const t=tp; tp=null; if (NL.on&&t.d<9&&!W.paused) NL.api.click(e); },true);
-  cv.addEventListener('pointercancel',()=>{ tp=null; },true);
+  // 손가락: 화면을 끌면 둘러보기 · 톡 누르면 그곳까지 걸어가요 · 두 손가락을 벌리거나 오므리면 가까이 · 멀리
+  let tp=null, gap=0; const tps=new Map(), cv=renderer.domElement, far2=()=>{ const [a,b]=[...tps.values()]; return Math.max(20,Math.hypot(a.x-b.x,a.y-b.y)); };
+  cv.addEventListener('pointerdown',e=>{ if (e.pointerType==='mouse'||!NL.on||W.state!=='play') return; tps.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if (tps.size===2){ tp=null; gap=far2(); } else if (tps.size===1) tp={id:e.pointerId,x:e.clientX,y:e.clientY,d:0}; },true);
+  cv.addEventListener('pointermove',e=>{ const q=tps.get(e.pointerId); if (!q||!NL.on) return; q.x=e.clientX; q.y=e.clientY;
+    if (tps.size===2&&gap){ const g=far2(); if (!W.paused&&Math.abs(g-gap)>1){ NL.api.zoom(gap/g); gap=g; } return; }
+    if (!tp||e.pointerId!==tp.id) return; const dx=e.clientX-tp.x, dy=e.clientY-tp.y; tp.d+=Math.abs(dx)+Math.abs(dy); tp.x=e.clientX; tp.y=e.clientY; if (tp.d>8) NL.api.drag(dx,dy); },true);
+  const lift=e=>{ tps.delete(e.pointerId); if (tps.size<2) gap=0; };
+  cv.addEventListener('pointerup',e=>{ lift(e); if (!tp||e.pointerId!==tp.id) return; const t=tp; tp=null; if (NL.on&&t.d<9&&!W.paused) NL.api.click(e); },true);
+  cv.addEventListener('pointercancel',e=>{ lift(e); if (tp&&tp.id===e.pointerId) tp=null; },true);
 })();
 /* ---------- 내 캐릭터의 진짜 그림자 (노을 마을) ----------
    해가 있는 쪽에서 내 캐릭터만 작은 그림(512)에 그려 두고, 그 그림으로 ① 바닥에 몸 모양 그림자 ② 몸에 지는 그늘(턱 밑 · 팔 안쪽)을 만들어요
