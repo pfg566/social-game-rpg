@@ -167,7 +167,7 @@ function raidBuildItems(qs){
   return [...b.mc.map(x=>({...x,kind:'mc'})),...b.ox.map(x=>({...x,kind:'ox'})),...ex];
 }
 function raidJoin(){ if (!raidOpen()) return; if (!myUid()){ flashPrompt('로그인한 학생만 들어갈 수 있어요',2); return; } RAID.joining=true; startGame(); RAID.joining=false; }
-function raidWritePi(){ const u=myUid(); if (!u||!RAID.cid) return; fbDb.ref(`raid/${RAID.cid}/pi/${u}`).set({n:myName().slice(0,12),num:STUDENT?+STUDENT.num:0,job:JOB,look:equippedLook(JOB)}).catch(()=>{}); }
+function raidWritePi(){ const u=myUid(); if (!u||!RAID.cid) return; fbDb.ref(`raid/${RAID.cid}/pi/${u}`).set({n:myName().slice(0,12),num:STUDENT?+STUDENT.num:0,job:JOB,look:shareLook(JOB)}).catch(()=>{}); }
 function raidReset(){
   raidEndUI();
   if (MAPK!=='raid'){ RAID.on=false; return; }
@@ -264,7 +264,7 @@ async function raidRemoteNet(u,v){
   R.st=st; R.netAt=performance.now();
 }
 function raidMakeRemote(u,info,st){
-  const job=JOBS[info.job]?info.job:'knight', ch=makePlayerChar(job), g=new THREE.Group(); g.add(ch.root); RAID.dyn.add(g); remoteLite(ch,g);   // 친구는 동그란 그림자만
+  const job=JOBS[info.job]?info.job:'knight', ch=friendChar(job,info.look), g=new THREE.Group(); g.add(ch.root); RAID.dyn.add(g); remoteLite(ch,g);   // 친구는 동그란 그림자만
   dressP2(ch,{...DEFAULTS[job],...(info.look||{})}).catch(()=>{});
   const tag=twTag(info.n||'친구',null); tag.position.y=3.05; g.add(tag);
   const ring=new THREE.Mesh(RAID.ringGeo,RAID.ringMat); ring.rotation.x=-Math.PI/2; ring.position.y=.06; g.add(ring);

@@ -87,7 +87,7 @@ function liveReset(){
   lvWriteMe(); lvMeta();
 }
 function lvWriteMe(){ const u=myUid(); if (!u||!LIVE.cid) return;
-  fbDb.ref(`live/${LIVE.cid}/p/${u}`).set({n:myName().slice(0,12),num:STUDENT?+STUDENT.num:0,job:JOB,look:equippedLook(JOB),t:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{}); }
+  fbDb.ref(`live/${LIVE.cid}/p/${u}`).set({n:myName().slice(0,12),num:STUDENT?+STUDENT.num:0,job:JOB,look:shareLook(JOB),t:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{}); }
 function lvBeat(){ const u=myUid(); if (!u||!LIVE.cid) return;
   if (!LIVE.names[u]){ lvWriteMe(); return; }
   fbDb.ref(`live/${LIVE.cid}/p/${u}/t`).set(firebase.database.ServerValue.TIMESTAMP).catch(()=>{}); }
@@ -273,7 +273,7 @@ function lvSpotTick(){
 function lvAvatar(u){
   let A=LIVE.av[u]; if (A) return A;
   const info=LIVE.names[u]; if (!info) return null;
-  const job=JOBS[info.job]?info.job:'knight', ch=makePlayerChar(job), g=new THREE.Group(); g.add(ch.root); scene.add(g); remoteLite(ch,g);   // 친구는 동그란 그림자만
+  const job=JOBS[info.job]?info.job:'knight', ch=friendChar(job,info.look), g=new THREE.Group(); g.add(ch.root); scene.add(g); remoteLite(ch,g);   // 친구는 동그란 그림자만
   dressP2(ch,{...DEFAULTS[job],...(info.look||{})}).catch(()=>{});
   const tag=nameTag(info.n||'친구'); tag.position.y=3.05; g.add(tag); ch.anim.setBase('idle');
   A={u,g,ch,x:0,z:0,f:0}; LIVE.av[u]=A; return A;

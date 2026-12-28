@@ -20,7 +20,7 @@ function skShare(root,prefer){
   return reps[0]||null;
 }
 /* 캐릭터를 장면에서 치울 때: 뼈대마다 그래픽 카드에 올린 뼈 텍스처를 지워요 (안 지우면 판마다 쌓여요). 재질 · 모양은 다른 캐릭터와 함께 쓰니 그대로 둬요 */
-function inScene(o){ let p=o; while (p){ if (p===scene) return true; p=p.parent; } return false; }
+function inScene(o){ let p=o; const v=typeof NL!=='undefined'&&NL.on&&NL.api?NL.api.scene:null; while (p){ if (p===scene||p===v) return true; p=p.parent; } return false; }
 function charDispose(root,mixer,g){
   if (!root) return; root.userData.disposed=true;
   const S=new Set(); root.traverse(o=>{ if (o.isSkinnedMesh&&o.skeleton) S.add(o.skeleton); if (o.userData&&o.userData.ownMat&&o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m&&m.dispose()); } }); S.forEach(s=>s.dispose());

@@ -33,7 +33,9 @@ function setMageSkin(s){ MAGE_SKIN=s==='lumi'?'lumi':''; try{ localStorage.setIt
 // 새 기사 '빨간 목도리 기사'(시험 · 선생님만): 루미처럼 기사 칸 옆에 따로 골라요
 let KNIGHT_SKIN=''; try{ KNIGHT_SKIN=localStorage.getItem('gsd-kskin')||''; }catch(e){}
 const rskPicked=()=>JOB==='knight'&&KNIGHT_SKIN==='rsk'&&lumiAllowed();
-function setKnightSkin(s){ KNIGHT_SKIN=s==='rsk'?'rsk':''; try{ localStorage.setItem('gsd-kskin',KNIGHT_SKIN); }catch(e){} }
+// 캐릭터 1(임시 이름): 학생도 고를 수 있어요. 싸우는 방법은 기사와 같아요
+const advPicked=()=>JOB==='knight'&&KNIGHT_SKIN==='adv';
+function setKnightSkin(s){ KNIGHT_SKIN=s==='rsk'||s==='adv'?s:''; if (s==='adv'&&typeof ADV!=='undefined') ADV.err=false; try{ localStorage.setItem('gsd-kskin',KNIGHT_SKIN); }catch(e){} }
 const jobInfo=()=>JOBS[JOB];
 const ultLabel=()=>JOB==='mage'?ELEM[MELEM].ult:JOBS[JOB].ultName;
 const skillLabel=()=>JOB==='mage'?ELEM[MELEM].skill:JOBS[JOB].skillName;
@@ -399,9 +401,9 @@ function jobQuiz(ok,source,extras){
 /* 시작 화면: 직업 고르기 */
 function renderJobPick(){
   const box=$('#jobPick'); if (!box) return;
-  const skinNow=JOB==='mage'?(lumiPicked()?'lumi':''):JOB==='knight'?(rskPicked()?'rsk':''):'';
+  const skinNow=JOB==='mage'?(lumiPicked()?'lumi':''):JOB==='knight'?(rskPicked()?'rsk':advPicked()?'adv':''):'';
   box.querySelectorAll('[data-job]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.job===JOB&&(b.dataset.skin||'')===skinNow)));
-  { const ok=lumiAllowed(); ['#jobLumi','#jobRsk'].forEach(id=>{ const lb=$(id); if (lb) lb.hidden=!ok; }); const row=$('#jobLumi')&&$('#jobLumi').parentNode; if (row){ row.classList.toggle('four',false); row.classList.toggle('five',ok); } }
+  { const ok=lumiAllowed(); ['#jobLumi','#jobRsk'].forEach(id=>{ const lb=$(id); if (lb) lb.hidden=!ok; }); const row=$('#jobLumi')&&$('#jobLumi').parentNode; if (row){ row.classList.toggle('four',!ok); row.classList.toggle('six',ok); } }
   $('#elemPick').hidden=JOB!=='mage';
   const own=ownedElems(); if (!own.includes(MELEM)) MELEM='fire';
   $('#elemPick').querySelectorAll('[data-elem]').forEach(b=>{ const ok=own.includes(b.dataset.elem); b.setAttribute('aria-pressed',String(b.dataset.elem===MELEM)); b.disabled=!ok; b.classList.toggle('locked',!ok);
@@ -410,7 +412,9 @@ function renderJobPick(){
   const J=JOBS[JOB];
   const LS=typeof LUMI!=='undefined'?LUMI:{};
   const RS=typeof RSK!=='undefined'?RSK:{};
-  $('#jobDesc').textContent=rskPicked()?'시험 중(선생님만 보여요) · 새 기사 빨간 목도리 기사 · 싸우는 방법은 기사와 같아요 · 꾸미기는 아직 안 돼요'+(RS.loading?' · 모델 불러오는 중…':RS.err?' · 모델을 불러오지 못했어요':'')
+  const AS=typeof ADV!=='undefined'?ADV:{};
+  $('#jobDesc').textContent=advPicked()?'보통 · 기사처럼 붙어서 싸워요 · 체력 150% · 막기와 반격 · 옷은 못 갈아입고 펫과 칼 궤적 색만 꾸밀 수 있어요'+(AS.loading?' · 모델 불러오는 중…':AS.err?' · 모델을 불러오지 못했어요. 한 번 더 눌러 주세요':'')
+    :rskPicked()?'시험 중(선생님만 보여요) · 새 기사 빨간 목도리 기사 · 싸우는 방법은 기사와 같아요 · 꾸미기는 아직 안 돼요'+(RS.loading?' · 모델 불러오는 중…':RS.err?' · 모델을 불러오지 못했어요':'')
     :lumiPicked()?'시험 중(선생님만 보여요) · 새 마법사 루미 · 싸우는 방법은 마법사와 같아요 · 꾸미기는 아직 안 돼요'+(LS.loading?' · 모델 불러오는 중…':LS.err?' · 모델을 불러오지 못했어요':'')
     :JOB==='knight'?'보통 · 붙어서 싸워요 · 체력 150% · 막기와 반격 · 오답 너프 절반, 정답이면 방어막'
     :JOB==='archer'?'어려움 · 방향키로 직접 조준하며 연사(마우스가 있으면 마우스로도) · 쏘는 동안 느려져요 · 체력 75% · 연속 정답마다 치명타'

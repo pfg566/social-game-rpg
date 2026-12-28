@@ -290,7 +290,9 @@ const UPPER_BONES=new Set(['spine','chest','upperarml','lowerarml','wristl','han
   'mixamorigRightShoulder','mixamorigRightArm','mixamorigRightForeArm','mixamorigRightHand',
   // 빨간 목도리 기사 뼈대
   'Knight_Spine','Knight_Chest','Knight_Neck','Knight_Head','Knight_Cape','Knight_Pauldron_R','Knight_LeftShoulder','Knight_LeftArm','Knight_LeftForeArm','Knight_LeftHand',
-  'Knight_RightShoulder','Knight_RightArm','Knight_RightForeArm','Knight_RightHand']);
+  'Knight_RightShoulder','Knight_RightArm','Knight_RightForeArm','Knight_RightHand',
+  // 캐릭터 1 뼈대
+  'Spine','Spine1','Spine2','Neck','Head',...['Left','Right'].flatMap(s=>['Shoulder','Arm','Deltoid','ArmRoll','ForeArm','Hand','HandThumb1','HandThumb2','HandIndex1','HandIndex2','HandMiddle1','HandMiddle2'].map(b=>s+b))]);
 const ATK_KEYS=['slashH','slashD','chop','shoot','cast'];
 // 칼 궤적 모양 키(목도리 기사)도 윗몸 쪽: 달리며 벨 때 윗몸 베기 동작이 궤적을 켜요 (아랫몸 달리기의 0이 덮어쓰지 않게)
 function partClip(clip,upper,name){ return new THREE.AnimationClip(name,clip.duration,clip.tracks.filter(t=>{ const n=t.name.split('.')[0]; return (UPPER_BONES.has(n)||/Trail/.test(n))===upper; })); }

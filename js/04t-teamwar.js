@@ -84,7 +84,7 @@ setInterval(()=>{ try{ twWatch(); twBtn(); }catch(e){} },1500);
 const twMyNum=()=>STUDENT?String(+STUDENT.num):'0';
 function twTeamCheck(){ const m=TWC.meta; if (!m||!m.tm) return; const t=m.tm[twMyNum()]; if (t!=null && +t!==TWC.team){ TWC.team=+t; if (TWC.on){ twRespawn(true); twWritePi(); } } }
 function twJoin(){ if (!twOpen()) return; if (!myUid()){ flashPrompt('로그인한 학생만 들어갈 수 있어요',2); return; } TWC.joining=true; startGame(); TWC.joining=false; }
-function twWritePi(){ const u=myUid(); if (!u||!TWC.cid) return; fbDb.ref(`tw/${TWC.cid}/pi/${u}`).set({n:myName().slice(0,12),num:+twMyNum(),job:JOB,look:equippedLook(JOB),tm:TWC.team}).catch(()=>{}); }
+function twWritePi(){ const u=myUid(); if (!u||!TWC.cid) return; fbDb.ref(`tw/${TWC.cid}/pi/${u}`).set({n:myName().slice(0,12),num:+twMyNum(),job:JOB,look:shareLook(JOB),tm:TWC.team}).catch(()=>{}); }
 function twReset(){
   twEndUI();
   if (MAPK!=='teamwar'){ TWC.on=false; return; }
@@ -153,7 +153,7 @@ function twTag(text,col){
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false,toneMapped:false})); sp.scale.set(2.4,.6,1); sp.renderOrder=8; sp.userData.ownTex=true; return sp;
 }
 function twMakeRemote(u,info,st){
-  const job=JOBS[info.job]?info.job:'knight', ch=makePlayerChar(job), g=new THREE.Group(); g.add(ch.root); TWC.dyn.add(g); remoteLite(ch,g);   // 친구는 동그란 그림자만
+  const job=JOBS[info.job]?info.job:'knight', ch=friendChar(job,info.look), g=new THREE.Group(); g.add(ch.root); TWC.dyn.add(g); remoteLite(ch,g);   // 친구는 동그란 그림자만
   dressP2(ch,{...DEFAULTS[job],...(info.look||{})}).catch(()=>{});
   const R={u,info,job,ch,g,tag:null,ring:null,st:null,x:st.x,z:st.z,f:st.f,vx:0,vz:0,netAt:0,tm:st.tm};
   if (!_twRingGeo) _twRingGeo=new THREE.RingGeometry(.55,.75,32);

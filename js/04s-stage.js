@@ -136,7 +136,7 @@ function stageResult(R){ if (!STG.on||!STG.sk) return; STG.n=stgTotalN()||STG.n|
 /* 보상 계산용: 이번 판 전체 기록 (09-server.js grantRewards) */
 function stageSession(){ if (!STG.on||!STG.sk) return null; const a=STG.ta|0, c=STG.tc|0;   // 들어올 때 기억한 판 번호(선생님이 판을 끝내도 그대로)
   return {k:STG.sk, uniq:c, asked:a, acc:a?accBonusK(c,a):0, mp:STG.score|0, score:c*100+Math.round(c*100*(a?accBonusK(c,a):0))}; }
-function stgWriteMe(){ const u=myUid(); if (!u||!STG.cid||STG.restoring) return; fbDb.ref(`stage/${STG.cid}/p/${u}`).set({n:myName().slice(0,12),num:STUDENT?+STUDENT.num:0,l:STG.lives,s:STG.score,c:STG.correct,ta:STG.ta|0,tc:STG.tc|0,k:STG.sk||0,wq:STG.wq.join('\n').slice(0,2000),a:W.asked|0,job:JOB,look:equippedLook(JOB),t:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{}); }
+function stgWriteMe(){ const u=myUid(); if (!u||!STG.cid||STG.restoring) return; fbDb.ref(`stage/${STG.cid}/p/${u}`).set({n:myName().slice(0,12),num:STUDENT?+STUDENT.num:0,l:STG.lives,s:STG.score,c:STG.correct,ta:STG.ta|0,tc:STG.tc|0,k:STG.sk||0,wq:STG.wq.join('\n').slice(0,2000),a:W.asked|0,job:JOB,look:shareLook(JOB),t:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{}); }
 
 /* 지금 몇 번째 문제 · 어떤 단계인지 (선생님이 시작한 시각 기준으로 모두 같아요) */
 function stgClock(){
@@ -230,7 +230,7 @@ function stgClearGhosts(){ for (const u in STG.av){ const A=STG.av[u]; A.rv=null
 function stgAvatar(u){
   let A=STG.av[u]; if (A) return A;
   const info=STG.names[u]; if (!info) return null;
-  const job=JOBS[info.job]?info.job:'knight', ch=makePlayerChar(job), g=new THREE.Group(); g.add(ch.root); scene.add(g); remoteLite(ch,g);   // 친구는 동그란 그림자만
+  const job=JOBS[info.job]?info.job:'knight', ch=friendChar(job,info.look), g=new THREE.Group(); g.add(ch.root); scene.add(g); remoteLite(ch,g);   // 친구는 동그란 그림자만
   dressP2(ch,{...DEFAULTS[job],...(info.look||{})}).catch(()=>{});
   const tag=nameTag(info.n||'친구'); tag.position.y=3.05; g.add(tag); ch.anim.setBase('idle');
   A={u,g,ch,x:0,z:0,f:0,y:0,rv:null,seen:0}; STG.av[u]=A; return A;

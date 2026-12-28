@@ -100,7 +100,7 @@ function partyCid(){
 }
 function myUid(){ return fbAuth&&fbAuth.currentUser?fbAuth.currentUser.uid:''; }
 function myName(){ return STUDENT&&PROFILE?(PROFILE.name||STUDENT.num+'번'):(isAdmin?'선생님':($('#nick').value.trim()||'손님')); }
-function memberInfo(){ return {name:myName().slice(0,12),num:STUDENT?+STUDENT.num:0,job:JOB,el:MELEM,look:equippedLook(JOB),at:firebase.database.ServerValue.TIMESTAMP}; }
+function memberInfo(){ return {name:myName().slice(0,12),num:STUDENT?+STUDENT.num:0,job:JOB,el:MELEM,look:shareLook(JOB),at:firebase.database.ServerValue.TIMESTAMP}; }
 function partyOff(){ PARTY.refs.forEach(([r,ev,cb])=>{ try{ r.off(ev,cb); }catch(e){} }); PARTY.refs=[]; }
 function listen(path,ev,cb){ const r=pRef(path), f=r.on(ev,cb,()=>{}); PARTY.refs.push([r,ev,f||cb]); return r; }
 
@@ -241,7 +241,7 @@ async function hostStart(){
   try{ await pRef(idxPath()+'/meta').update({state:'play',n,start:firebase.database.ServerValue.TIMESTAMP}); }catch(e){ $('#ppRoomNote').textContent='시작하지 못했어요. 다시 눌러 주세요.'; }
 }
 /* 직업을 바꾸면 방에도 알려요 */
-function partyJobChanged(){ if (PARTY.rid && !PARTY.on && PARTY.room && PARTY.room.meta.state==='wait'){ pRef(idxPath()+'/m/'+PARTY.me).update({job:JOB,el:MELEM,look:equippedLook(JOB)}).catch(()=>{}); } }
+function partyJobChanged(){ if (PARTY.rid && !PARTY.on && PARTY.room && PARTY.room.meta.state==='wait'){ pRef(idxPath()+'/m/'+PARTY.me).update({job:JOB,el:MELEM,look:shareLook(JOB)}).catch(()=>{}); } }
 
 /* 판 수 쓰기 (정해진 판 수가 있을 때만) */
 async function consumePlayQuiet(){
@@ -266,7 +266,7 @@ function startPartyGame(r){
   DIFF=1; P.down=false;
   const k=PARTY.order.indexOf(PARTY.me), off=(k-(PARTY.n-1)/2)*1.6; P.x=CQ.camp.x+off; P.z=CQ.camp.z-1; P.fx=0; P.fz=-1;
   for (const j in PCH){ PCH[j].anim.onAct=(key,sp)=>{ PARTY.act={k:key,s:+(sp||1).toFixed(2),n:PARTY.act.n+1}; }; }
-  if (knight) knight.anim.onAct=PCH[JOB].anim.onAct;
+  if (knight&&PCH[JOB]) knight.anim.onAct=PCH[JOB].anim.onAct;
   // 친구 캐릭터
   PARTY.order.forEach(u=>{ if (u!==PARTY.me) makeRemote(u,PARTY.members[u]); });
   partyArmDisconnect(); partyWatchConn();
@@ -301,7 +301,7 @@ function nameTag(text){
 }
 function makeRemote(u,m){
   const job=JOBS[m.job]?m.job:'knight';
-  const ch=makePlayerChar(job), g=new THREE.Group(); g.add(ch.root); scene.add(g); remoteLite(ch,g);   // 친구는 동그란 그림자만
+  const ch=friendChar(job,m.look), g=new THREE.Group(); g.add(ch.root); scene.add(g); remoteLite(ch,g);   // 친구는 동그란 그림자만
   dressP2(ch,{...DEFAULTS[job],...(m.look||{})}).catch(()=>{});
   const tag=nameTag(m.name||'친구'); tag.position.y=3.05; g.add(tag);
   const bar=makeBar(1.3); bar.fg.material=bar.fg.material.clone(); bar.fg.userData.ownMat=true; bar.fg.material.color.setHex(0x3fbf6a);
@@ -333,7 +333,7 @@ function remoteTick(dt){
     else if (!s.dn && R.down){ R.down=false; A.revive(); }
     if (!R.down){
       if (s.a && s.a.n!==R.lastN){ if (R.lastN>=0){ A.once(s.a.k,s.a.s||1,true); remoteFx(R,s.a.k); } R.lastN=s.a.n; }
-      A.setBase(s.b?'blocking':spd>.6?'run':'idle',spd>.6?Math.min(2.4,Math.max(.7,spd/RUN_SPEED.knight)):1);
+      A.setBase(s.b?'blocking':spd>.6?'run':'idle',spd>.6?Math.min(2.4,Math.max(.7,spd/(R.ch.own&&P2[R.ch.pkey].runRef||RUN_SPEED.knight))):1);
     }
     R.ch.mixer.update(dt);
     R.tag.visible=true; R.tag.material.opacity=s.q?.6:1;

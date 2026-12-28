@@ -159,15 +159,18 @@ function noeulRemoteNet(u,v){
   R.st=st; R.raw=v; R.netAt=performance.now();
 }
 function noeulMakeRemote(u,info,st){
-  const job=JOBS[info.job]?info.job:'knight'; let pk=P2[info.pk]&&P2[info.pk].own?info.pk:job;
-  if (pk!==job&&!GL[P2[pk].model]){ try{ if (pk==='lumi') lumiLoad(); else if (pk==='rsk') rskLoad(); }catch(e){} pk=job; NL.reTry=NL.reTry||{}; NL.reTry[u]=performance.now()+2500; }   // 친구 캐릭터 모델을 받는 동안은 기본 모습 → 받으면 바꿔요
-  let ch; try{ ch=makePlayerChar(pk); }catch(e){ try{ ch=makePlayerChar(job); pk=job; }catch(e2){ return null; } }
-  const g=new THREE.Group(), body=new THREE.Group(); body.add(ch.root); g.add(body); NL.api.scene.add(g); remoteLite(ch,g);
-  if (!P2[pk].own) dressP2(ch,{...DEFAULTS[job],...(info.look||{})}).catch(()=>{});
-  const D=P2[pk], h=D.own?(D.vh||D.h):charHeight(ch.root), ks=h>.3?1.75/h:1; body.scale.setScalar(ks);
+  const job=JOBS[info.job]?info.job:'knight', look={...DEFAULTS[job],...(info.look||{})}, own=typeof info.pk==='string'&&Object.prototype.hasOwnProperty.call(P2,info.pk)&&P2[info.pk].own&&P2[info.pk].base===job; let pk=own?info.pk:job, ch=null, R=null;
+  const g=new THREE.Group(), body=new THREE.Group(), fit=()=>{ const D=P2[pk], h=D.own?(D.vh||D.h):charHeight(ch.root), k=h>.3?1.75/h:1; body.scale.setScalar(k); return k; };
+  if (own&&P2[pk].open){ look.skin=pk; const want=pk; if (!GL[P2[pk].lite]) pk=job;   // 학생도 쓰는 캐릭터: 가벼운 모델로 (받는 동안은 기본 모습)
+    try{ ch=friendChar(job,look,()=>{ pk=want; const k=fit(); if (R){ R.pk=pk; R.ks=k; } }); }catch(e){ return null; } }
+  else { if (own&&!GL[P2[pk].model]){ try{ if (pk==='lumi') lumiLoad(); else if (pk==='rsk') rskLoad(); }catch(e){} pk=job; NL.reTry=NL.reTry||{}; NL.reTry[u]=performance.now()+2500; }   // 친구 캐릭터 모델을 받는 동안은 기본 모습 → 받으면 바꿔요
+    try{ ch=makePlayerChar(pk); }catch(e){ try{ ch=makePlayerChar(job); pk=job; }catch(e2){ return null; } } }
+  body.add(ch.root); g.add(body); NL.api.scene.add(g); remoteLite(ch,g);
+  dressP2(ch,look).catch(()=>{});   // 따로 만든 캐릭터는 펫만 붙어요
+  const ks=fit();
   const tag=twTag(info.n||'친구',null); tag.position.y=1.75*1.18+.35; g.add(tag);
   ch.anim.setBase('idle'); g.position.set(st.x,NL.api.groundY(st.x,st.z),st.z);
-  return {u,info,job,pk,ch,g,body,ks,tag,st:null,raw:null,x:st.x,z:st.z,f:st.f,vx:0,vz:0,netAt:0};
+  return R={u,info,job,pk,ch,g,body,ks,tag,st:null,raw:null,x:st.x,z:st.z,f:st.f,vx:0,vz:0,netAt:0};
 }
 function noeulRemoveOne(u){ delete NL.piWait[u]; const R=NL.rp[u]; if (R){ if (R.g.parent) R.g.parent.remove(R.g); charDispose(R.ch.root,R.ch.mixer,R.g); } delete NL.rp[u]; }
 function noeulRemoteTick(dt){

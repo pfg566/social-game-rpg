@@ -342,6 +342,7 @@ async function applyLook(){
       await dressP2(playerFor(j),L); if (typeof LOBBY!=='undefined' && LOBBY.chars[j]) await dressP2(LOBBY.chars[j],L);
       if (j==='mage' && typeof LOBBY!=='undefined' && LOBBY.chars.lumi) await dressP2(LOBBY.chars.lumi,L);   // 로비의 루미도 (펫만)
       if (j==='knight' && typeof LOBBY!=='undefined' && LOBBY.chars.rsk) await dressP2(LOBBY.chars.rsk,L);
+      if (j==='knight' && typeof LOBBY!=='undefined' && LOBBY.chars.adv) await dressP2(LOBBY.chars.adv,L);
       if (t!==lookToken) return; }
   }catch(e){ if (t===lookToken && !$('#shop').hidden) shopMsg('꾸미기 파일을 불러오지 못했어요. 인터넷을 확인해 주세요.','err'); }
 }

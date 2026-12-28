@@ -1113,7 +1113,7 @@ body.village #hud, body.village #skillbar, body.village #hint, body.village #tou
 /* 새 마법사 루미(시험 · 선생님만): 직업 칸이 4개일 때 */
 .jobpick .jobs button[hidden]{display:none}   /* 버튼은 display:grid라 hidden만으로는 안 숨겨져요 */
 .jobpick .jobs.four{grid-template-columns:repeat(4,1fr)}
-.jobpick .jobs.four button small{font-size:10.5px}
+.jobpick .jobs.four button small{font-size:10.5px;word-break:keep-all}
 .jdiff.dt{background:#efe4ff;color:#6b3fb5}
 
 /* 들판 마을: 수정 고르기 안내 */
@@ -1209,3 +1209,11 @@ body.village #vlMini{cursor:pointer}
 @media(min-width:711px) and (max-height:770px){#nm-body .atlas .chart{width:min(100%,69vh);margin:auto}#nm-body .destinations button.pinRow{min-height:30px;margin-bottom:2px;padding:2px 5px}}
 @media(max-width:710px){#nm-body .atlas{display:block}#nm-body .chart{max-width:360px;margin:0 auto 14px}#nm-body .journey .chart{max-width:min(37vh,100%)}#nm-body .spot{font-size:10px;width:18px;height:18px}#nm-modal{padding:16px}}
 @media(max-width:535px){#nm-body .row{flex-direction:column;align-items:stretch}}
+
+/* 캐릭터 1이 들어와서 학생은 4칸 · 선생님은 시험 캐릭터까지 6칸(3칸씩 두 줄) */
+.jobpick .jobs.four button b{font-size:16px;white-space:nowrap;letter-spacing:-.03em}
+.jobpick .jobs.six{grid-template-columns:repeat(3,1fr);gap:6px}
+.jobpick .jobs.six button small{display:none}
+.jobpick .jobs.six button b{font-size:15px;white-space:nowrap;letter-spacing:-.03em}
+.jobpick .jobs.six button i{font-size:19px}
+.jobbar .jobpick .jobs.six button{padding:3px 4px}

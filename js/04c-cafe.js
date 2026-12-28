@@ -247,13 +247,15 @@ function cfCarry(kind){
 }
 
 /* 카페에서는 무기 · 방패를 들지 않아요 (손 자리에 붙은 것을 숨겨요. 카페를 나가면 다시 보여요) */
-function cfHands(c,hide){ if (!c||!c.root) return; for (const n of ['handslotl','handslotr']){ const b=cfBone(c,n); if (b) b.children.forEach(o=>{ o.visible=!hide; }); } }
+function cfHands(c,hide){ if (!c||!c.root) return; if (c.own){ const D=P2[c.pkey], o=D&&D.hold&&cfBone(c,D.hold); if (o) o.visible=!hide; return; }
+  for (const n of ['handslotl','handslotr']){ const b=cfBone(c,n); if (b) b.children.forEach(o=>{ o.visible=!hide; }); } }
 /* 카페에서는 직업과 상관없이 맨손 기본 동작(서 있기 · 달리기)을 써요. 궁수의 활 든 자세가 빈손에선 어색해서요 */
-function cfAnimKeys(c){ const A=c.anim; if (A.actions.cidle) return; const by=n=>GL.pclips.animations.find(x=>x.name===n);
+function cfAnimKeys(c){ const A=c.anim; if (A.actions.cidle) return; if (c.own){ A.actions.cidle=A.actions.idle; A.actions.crun=A.actions.run; return; }   // 뼈대가 다른 캐릭터는 자기 동작으로
+  const by=n=>GL.pclips.animations.find(x=>x.name===n);
   const ci=by('Idle'), cr=by('Running_A'); A.actions.cidle=ci?A.mixer.clipAction(ci):A.actions.idle; A.actions.crun=cr?A.mixer.clipAction(cr):A.actions.run; }
 /* 쟁반 드는 자세: 위팔 · 아래팔 두 뼈를 돌려서 손목이 쟁반 양쪽 아래에 오게 해요 (애니메이션 위에 덮어써요) */
 const _ik={a:new THREE.Vector3(),b:new THREE.Vector3(),c:new THREE.Vector3(),t:new THREE.Vector3(),e:new THREE.Vector3(),p:new THREE.Vector3(),d:new THREE.Vector3(),v0:new THREE.Vector3(),v1:new THREE.Vector3(),q:new THREE.Quaternion(),q2:new THREE.Quaternion(),q3:new THREE.Quaternion()};
-function cfBone(c,n){ const B=c.cfBones||(c.cfBones={}); if (!B[n]||!B[n].parent) B[n]=c.root.getObjectByName(n); return B[n]; }
+function cfBone(c,n){ const D=c.own&&P2[c.pkey]; if (D&&D.bones&&D.bones[n]) n=D.bones[n]; const B=c.cfBones||(c.cfBones={}); if (!B[n]||!B[n].parent) B[n]=c.root.getObjectByName(n); return B[n]; }
 function cfTurnBone(B,from,cur,want,w){ const I=_ik;
   I.v0.subVectors(cur,from).normalize(); I.v1.subVectors(want,from).normalize(); I.q.setFromUnitVectors(I.v0,I.v1);
   B.getWorldQuaternion(I.q2); I.q2.premultiply(I.q); B.parent.getWorldQuaternion(I.q3).invert(); I.q3.multiply(I.q2);

@@ -21,7 +21,7 @@ function ensureLobby(){
     glow.rotation.x=-Math.PI/2; g.add(glow); c.glow=glow;
     LOBBY.chars[j]=c;
   });
-  lobbyAddLumi(); lobbyAddSkin('rsk');
+  lobbyAddLumi(); lobbyAddSkin('rsk'); lobbyAddSkin('adv');
   dressLobby();
 }
 /* 새 마법사 루미(시험): 모델을 다 불러오면 로비 무대에도 세워요. 마법사를 고르고 루미 칸을 누르면 마법사 대신 보여요 */
@@ -35,7 +35,7 @@ function lobbyAddSkin(key){
   glow.rotation.x=-Math.PI/2; LOBBY.g.add(glow); c.glow=glow;
   LOBBY.chars[key]=c;
 }
-const lobbyKey=()=>(JOB==='mage'&&typeof lumiOn==='function'&&lumiOn()&&LOBBY.chars.lumi)?'lumi':(JOB==='knight'&&typeof rskOn==='function'&&rskOn()&&LOBBY.chars.rsk)?'rsk':JOB;
+const lobbyKey=()=>(JOB==='mage'&&typeof lumiOn==='function'&&lumiOn()&&LOBBY.chars.lumi)?'lumi':(JOB==='knight'&&typeof rskOn==='function'&&rskOn()&&LOBBY.chars.rsk)?'rsk':(JOB==='knight'&&typeof advOn==='function'&&advOn()&&LOBBY.chars.adv)?'adv':JOB;
 async function dressLobby(){
   if (!LOBBY.g) return; const t=++LOBBY.tok;
   // 직업마다 자기 차림으로 (10-shop.js · applyLook이 로비 캐릭터도 함께 입혀요)
@@ -94,7 +94,7 @@ function loginTick(real,dt){
   LOBBY_JOBS.forEach((j,i)=>{ const c=LOBBY.chars[j]; if (!c) return;
     c.root.visible=true; c.ring.visible=c.glow.visible=false; c.root.scale.setScalar(1.05);
     c.root.position.set((i-1)*1.55,STAGE_Y,i===1?.35:-.15); c.root.rotation.y=(i-1)*-.28+Math.sin(real*.5+i)*.06; c.mixer.update(dt); });
-  ['lumi','rsk'].forEach(k=>{ if (LOBBY.chars[k]) LOBBY.chars[k].root.visible=false; });   // 로그인 화면은 원래 세 직업만
+  ['lumi','rsk','adv'].forEach(k=>{ if (LOBBY.chars[k]) LOBBY.chars[k].root.visible=false; });   // 로그인 화면은 원래 세 직업만
   LOBBY.last=null;
   const W0=innerWidth, H0=innerHeight, tn=Math.tan(camera.fov*Math.PI/360), wide=W0>=900;
   const rc=lobbyRect('login',W0,H0);
