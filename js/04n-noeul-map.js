@@ -6591,37 +6591,37 @@ function atmosphere(dt,t){
 //  - 진행은 이 탭에만, 학생마다 따로 기억해요. 점수 · 기록에는 영향이 없어요. 선생님 진행 안내는 선생님에게만 보여요
 const Festival=(()=>{
  const S=[
- {name:'별이',role:'공연을 보러 온 손님',place:'세계 탐험역',pos:[-78,6,1,0],body:'A',size:.77,tint:0xffbea9,tag:'축제 입장권',pair:2,
+ {name:'별이',role:'공연을 보러 온 손님',place:'세계 탐험역',pos:[-78,6,1,0],size:.77,tag:'축제 입장권',pair:2,
  line:'공연을 보러 먼 길을 왔는데, 입구에서 돌아가래. 내 키가 139cm거든.',
  ask:['어디에서 막혔어?','열차를 타려던 거야?'],
  answer:['광장으로 들어가는 입구야. 표지판에는 “140cm 미만 축제장 입장 금지”라고 쓰여 있었어.','아니, 친구가 광장에서 연주해. 열차를 타지 않아도 축제장 입구에서 키를 잰대.'],
  note:'별이는 열차를 탈 생각이 없었지만 키 때문에 광장 공연도 볼 수 없었다.',
  after:'이제 공연을 보러 갈 수 있어. 친구한테 첫 곡부터 듣겠다고 말해야지!'},
- {name:'누리',role:'축제 기록원',place:'마을 게시판',pos:[-19,3,0,1],body:'B',size:.97,tint:0xc1deff,tag:'순위표 초안',pair:-1,
+ {name:'누리',role:'축제 기록원',place:'마을 게시판',pos:[-19,3,0,1],size:.97,tag:'순위표 초안',pair:-1,
  line:'축제 퀴즈가 끝나면 이 게시판에 순위를 올릴 거야. 열심히 참여한 기록을 남기고 싶어.',
  ask:['누구나 볼 수 있어?','참가자들한테 물어봤어?'],
  answer:['응. 지나가는 누구나 참가자 전원의 실제 이름, 점수, 등수를 볼 수 있어. 동의는 아직 받지 않았어.','아직이야. 자기 이름과 낮은 점수가 모두에게 알려지는 게 걱정된다는 편지가 왔어.'],
  note:'기록원은 동의 없이 전원의 실명과 점수, 등수를 공개하려 한다.',
  after:'개인 점수는 각자 확인하게 했어. 여기에는 우리가 함께 푼 문제 수를 적었지!'},
- {name:'지후',role:'바람 열차 정비사',place:'연못 놀이터',pos:[23,3,0,1],body:'C',size:1.015,tint:0xffbd84,tag:'안전 점검표',pair:0,
+ {name:'지후',role:'바람 열차 정비사',place:'연못 놀이터',pos:[23,3,0,1],size:1.015,tag:'안전 점검표',pair:0,
  line:'바람 열차의 안전바를 점검했어. 그런데 내가 쓴 탑승 안내가 축제장 입구에 붙어 있더라.',
  ask:['왜 140cm가 기준이야?','그 안내는 어디에 붙여야 해?'],
  answer:['이 열차는 키가 140cm보다 작으면 안전바가 몸을 잡아 주지 못해. 내가 점검한 건 열차뿐이야.','바람 열차 탑승장에 붙이라고 했지. 이 열차의 안전바는 140cm 미만이면 몸을 잡아 주지 못하거든.'],
  note:'안전바가 맞지 않는 문제는 바람 열차에 탈 때만 생긴다.',
  after:'탑승장에 안내를 다시 붙였어. 광장에 가는 사람은 키를 재지 않아도 돼.'},
- {name:'단비',role:'항구 식당 주인',place:'항구 식당',pos:[31,41,0,1],body:'D',size:1.01,tint:0xadf9e9,tag:'식당 안내문',pair:4,
+ {name:'단비',role:'항구 식당 주인',place:'항구 식당',pos:[31,41,0,1],size:1.01,tag:'식당 안내문',pair:4,
  line:'점심 예약 손님 한 분이 그냥 돌아가셨어. 우리 식당은 동물과 함께 들어올 수 없거든.',
  ask:['어떤 동물이었나요?','손님은 뭐라고 하셨나요?'],
  answer:['안내견이라고 했어. 하지만 모든 손님께 같은 규칙을 적용하는 게 공평하다고 생각했지.','함께 길을 찾는 안내견이래. 나는 식당 밖에 두고 들어오시라고 했어.'],
  note:'식당 주인은 같은 규칙이 공평하다고 생각해 안내견까지 막았다.',
  after:'“안내견과 함께 들어오세요”라고 바꿨어. 예약한 손님도 친구들과 한자리에 모였어.'},
- {name:'솔',role:'친구를 기다리는 여행자',place:'노을 나루',pos:[22,47,0,-1],body:'A',size:1,tint:0xe8cbff,tag:'빈자리의 이유',pair:3,
+ {name:'솔',role:'친구를 기다리는 여행자',place:'노을 나루',pos:[22,47,0,-1],size:1,tag:'빈자리의 이유',pair:3,
  line:'친구들과 항구 식당에서 만나기로 했는데, 지금은 여기에서 기다리고 있어. 난 시각장애가 있어.',
  ask:['왜 들어가지 못했어?','곁에 있는 안내견은 어떤 일을 해?'],
  answer:['안내견을 밖에 두고 오라고 했어. 이 친구는 내가 장애물을 피해 안전하게 길을 찾도록 도와줘.','길에서 장애물을 피하고 안전하게 이동하도록 도와줘. 안내견이 못 들어가면 나도 식당을 이용하기 어려워.'],
  note:'솔이 안전하게 이동하려면 안내견의 도움이 필요하다.',
  after:'안내견과 함께 들어갔어. 친구들과 식사하며 여행 이야기를 나눴지.'},
- {name:'한결',role:'축제 준비위원장',place:'시계탑 광장',pos:[-.5,15.2,.79,.61],body:'C',size:1.05,tint:0xffdbac,tag:'마을 회의',pair:-1}
+ {name:'한결',role:'축제 준비위원장',place:'시계탑 광장',pos:[-.5,15.2,.79,.61],size:1.05,tag:'마을 회의',pair:-1}
  ];
  const tasks=[
  {name:'사라진 관객',clues:[0,2],prompt:'별이도 공연을 보고, 열차 승객도 안전하려면 어느 안내가 좋을까?',
@@ -6846,36 +6846,17 @@ const Festival=(()=>{
    starItems.push(obj);ring(g,0,.033,0,.52,.046,amber)
   }
  }
- function spawn(src){
+ function spawn(folk){   // folk: 주민 여섯 명의 모습 {g,top,update} (04n-noeul.js noeulFolk)
   if(!artCache.shadow)artCache.shadow=picture(64,64,c=>{const fill=c.createRadialGradient(32,32,0,32,32,32);fill.addColorStop(0,'#321d18a1');fill.addColorStop(1,'#29121800');disc(c,32,32,32,fill)},true);
-  // 빛을 부드럽게 받는 가벼운 재질로 (마을의 다른 물건과 같은 방식)
-  src.scene.traverse(o=>{if(!o.isMesh)return;const m=o.material;o.material=new T.MeshLambertMaterial({name:m.name,color:m.color,map:m.map,side:m.side,skinning:!!o.isSkinnedMesh,vertexColors:!!o.geometry.attributes.color})});
   S.forEach((s,i)=>{
    const [x,z,u,v]=s.pos;
    s.stand={x:x+2.77*u,z:z+2.77*v,yaw:Math.atan2(u,v)};
-   const o=group(scene,x,groundY(x,z),z,s.stand.yaw);
-   const m=T.SkeletonUtils.clone(src.scene);m.traverse(a=>{const h=/Hair_([A-D])$/.exec(a.name);if(h)a.visible=h[1]===s.body});m.scale.setScalar(s.size);o.add(m);
-   m.traverse(a=>{if(!a.isMesh)return;
-    if(a.name==='Mesh_Top'||a.material.name==='Mat_Top'){
-     a.material=a.material.clone();a.material.color.setHex(s.tint)
-    }
-    a.frustumCulled=false;a.castShadow=a.receiveShadow=false;
-   });
-   const mx=new T.AnimationMixer(m),idle=T.AnimationClip.findByName(src.animations,'Idle');
-   if(idle){mx.clipAction(idle).play();mx.setTime(i*.438)}
+   const o=group(scene,x,groundY(x,z),z,s.stand.yaw),f=folk[i];
+   f.g.scale.multiplyScalar(s.size);o.add(f.g);f.update(i*.438);
    if(i===4)makeDog(o);
-   if(i===5){
-    const hat=group(o,0,1.814,0,.16);
-    tube(hat,0,.005,0,.217,.211,.029,'#633a29',16);tube(hat,0,.069,0,.132,.157,.133,'#59321f',14);
-    post(hat,0,.044,0,.156,.041,'#efb348',14);
-   }
-   if(i===3){
-    const hat=group(o,0,1.702,.01);post(hat,0,.055,0,.132,.125,ivory,14);
-    for(let j=0;j<6;j++)ball(hat,.087*Math.sin(j*PI/3),.136,.087*Math.cos(j*PI/3),.084,.08,.083,ivory,1)
-   }
    const halo=ring(o,0,.034,0,.747,.026,amber);plane(o,0,.018,0,1.47,1.19,artCache.shadow,-PI/2);
    const pin=document.createElement('button');pin.hidden=true;pin.onclick=()=>state.start<0?walkNear(i):go(i);$('pins').appendChild(pin);
-   npcs.push({o,mx,pin,halo,clock:0})
+   npcs.push({o,mx:f,pin,halo,clock:0,top:f.top*s.size+.3})
   });scenery();ready=true;load()
  }
  function nearest(){
@@ -6891,7 +6872,8 @@ const Festival=(()=>{
   if(!ready)return;
   const blocked=false,tgt=state.start>=0?target:-1;
   const drawn=[];
-  for(const i of [tgt,...S.map((_,j)=>j).filter(j=>j!==tgt)]){
+  const far=S.map((q,j)=>j===tgt?6:flatDist(P.x,P.z,q.pos[0],q.pos[1]));   // 이름표가 겹치면 가까운 주민 것을 보여요 (다음에 만날 주민은 6m로 쳐요)
+  for(const i of S.map((_,j)=>j).sort((a,b)=>far[a]-far[b])){
    const e=npcs[i];if(!e)continue;
    const {o,pin}=e,[x,z]=S[i].pos,dist=flatDist(P.x,P.z,x,z);
    o.visible=!blocked&&(ctl.view||dist<38);
@@ -6901,7 +6883,7 @@ const Festival=(()=>{
     if(e.clock>(dist<9?.04:.123)){e.mx.update(e.clock);e.clock=0}
    }
    if(!o.visible||(!ctl.view&&dist>26&&i!==tgt)){pin.hidden=true;continue}
-   const v=new V(x,o.position.y+S[i].size*2.15,z).project(camera);
+   const v=new V(x,o.position.y+e.top,z).project(camera);
    const u=(v.x+1)*innerWidth*.5,w=(1-v.y)*innerHeight*.5;
    pin.hidden=v.z<0||v.z>1||u<70||u>innerWidth-70||w<91||w>innerHeight-68||drawn.some(p=>Math.abs(u-p[0])<154&&Math.abs(w-p[1])<38);
    if(!pin.hidden){pin.style.transform='translate('+Math.round(u)+'px,'+Math.round(w)+'px) translate(-50%,-100%)';drawn.push([u,w])}
@@ -6999,7 +6981,7 @@ async function init(){
   openMap:()=>mapPanel(),toggleView,tour:()=>visitLookout(),scenery:()=>landscape(),home:()=>jump(pois[0]),
   spawn:name=>{const s=pois.find(q=>q.name===name)||pois[0];positionAt(s.x,s.z,s.yaw,s.pitch,s.dist);camTick(.016)},
   groundY,busyAt,routeOn:()=>route.path.length>0,stop:()=>{stopPath();stopInput()},
-  villagers:src=>{Festival.spawn(src);Festival.wireQ()},near:()=>Festival.nearest(),quest:()=>Festival.journal(),fest:Festival,ico,
+  villagers:folk=>{Festival.spawn(folk);Festival.wireQ()},near:()=>Festival.nearest(),quest:()=>Festival.journal(),fest:Festival,ico,
   modalOpen:()=>!pop.hidden,dismiss,view:()=>ctl.view,ctl,
   addRing:(x,z,r,c)=>{const m=ring(scene,x,groundY(x,z)+.07,z,r,.09,c);m.castShadow=false;return m}
  };

@@ -34,7 +34,55 @@ function noeulLoad(onPct){
 /* 축제 주민: 마을에 들어온 뒤 천천히 (못 받아도 마을은 그대로 쓸 수 있어요 · 다음에 들어올 때 다시 받아요) */
 function noeulGuests(){
   if (NL.guests||!NL.api) return; NL.guests='loading';
-  new THREE.GLTFLoader().load('models/p2/NoeulVillagers.glb?v=20261228',g=>{ try{ NL.api.villagers(g); NL.guests='ok'; }catch(e){ console.error(e); NL.guests='bad'; } },undefined,()=>{ NL.guests=''; });
+  noeulFolk().then(L=>{ NL.api.villagers(L); NL.guests='ok'; }).catch(e=>{ console.error(e); NL.guests=''; });
+}
+/* 주민의 모습: 캐릭터 1을 뺀 캐릭터들로, 하는 일에 어울리게 한 명씩 (서로 겹치지 않게)
+   file: 서 있는 동작만 남긴 가벼운 모델 · gl: 게임이 이미 받아 둔 모델 · hide: 안 보이게 할 조각 · tex: 갈아입힐 옷 색 · held: 손에 든 것 [파일,그림,손] · read: 펼친 쪽이 얼굴을 보게 · arm: 팔 자세 [뼈,축,각도] · h: 모델의 키 (목도리 기사는 바보털을 빼고) */
+const NL_FOLK=[
+  {file:'FolkLumi',h:1.033},                                                                                                        // 별이 · 공연을 보러 온 손님 → 루미
+  {gl:'p_mage',held:['spellbook_open','mage_texture','handslotl'],read:true,arm:[['upperarml',[1,0,0],-22],['upperarml',[0,1,0],-24],['lowerarml',[1,0,0],-62]]},   // 누리 · 축제 기록원 → 마법사 + 펼친 책
+  {file:'FolkScarf',h:1.083,wrench:'Knight_Sword_Socket'},                                                                                // 지후 · 바람 열차 정비사 → 목도리 기사 + 스패너
+  {src:'barb',hide:/BearHat/,held:['mug_full','barbarian_texture','handslotr'],arm:[['lowerarmr',[1,0,0],-70]],chef:true},      // 단비 · 항구 식당 주인 → 바바리안 + 요리사 모자 · 머그잔
+  {gl:'p_ranger',hide:/Quiver/},                                                                                            // 솔 · 여행자 → 궁수 (활은 두고 왔어요) + 안내견
+  {gl:'p_knight',hide:/Helmet/,tex:'knight_texture_alt_C'}                                                                  // 한결 · 축제 준비위원장 → 붉은 갑옷 기사
+];
+function noeulFolk(){
+  const ld=u=>new Promise((ok,no)=>new THREE.GLTFLoader().load(u,ok,undefined,no));
+  return Promise.all(NL_FOLK.map(async F=>{
+    const src=F.gl?GL[F.gl]:F.file?await ld(`models/p2/${F.file}.glb?v=20261229`):(await loadSrc(F.src),GL[OSRC[F.src].key]); if (F.held) await loadW(F.held[0]);
+    return noeulFolkMake(F,src); }));
+}
+function noeulFolkMake(F,src){
+  const g=new THREE.Group(), m=THREE.SkeletonUtils.clone(src.scene), clips=F.file?src.animations:GL.pclips.animations, mx=new THREE.AnimationMixer(m), bone=n=>m.getObjectByName(n), mats=new Map(), skins=[]; g.add(m);
+  m.traverse(o=>{ if (!o.isMesh) return; if (F.hide&&F.hide.test(o.name)){ o.visible=false; return; }
+    let t=mats.get(o.material); if (!t){ t=F.tex?charShade(toonMat({map:plainTex(F.tex),skinning:true}),'mix'):charToon(o.material); mats.set(o.material,t); }
+    o.material=t; o.frustumCulled=false; o.castShadow=true; o.receiveShadow=false; skins.push(o); });
+  mx.clipAction(clips.find(c=>c.name==='Idle')).play(); mx.setTime(0); g.updateMatrixWorld(true);
+  // 키: 모자 · 망토를 뺀 머리끝까지 재서 모두 1.75로
+  const v=new THREE.Vector3(); let top=F.h||0; if (!F.h) skins.forEach(o=>{ if (/Hat|Cape|Staff/.test(o.name)) return; const p=o.geometry.attributes.position; for (let i=0;i<p.count;i+=2){ if (o.isSkinnedMesh) o.boneTransform(i,v); else v.fromBufferAttribute(p,i); v.applyMatrix4(o.matrixWorld); if (v.y>top) top=v.y; } });
+  const k=1.75/top; let H=1.75;
+  // 팔 자세: 서 있는 동작 위에 정한 각도로 (앞에서 본 축을 기준으로 돌려요)
+  const pose=[], q=new THREE.Quaternion(), w=new THREE.Quaternion();
+  (F.arm||[]).forEach(([n,ax,deg])=>{ const b=bone(n); if (!b) return; b.parent.getWorldQuaternion(w); q.setFromAxisAngle(v.fromArray(ax),deg*Math.PI/180); b.quaternion.premultiply(w).premultiply(q).premultiply(w.invert()); pose.push([b,b.quaternion.clone()]); g.updateMatrixWorld(true); });
+  const add=(n,o)=>{ o.traverse(x=>{ if (x.isMesh){ x.castShadow=true; x.frustumCulled=false; } }); const b=bone(n); if (b) b.add(o); };
+  if (F.held){ const [f,t,n]=F.held, o=GL['w2_'+f].scene.clone(true), mt=charShade(toonMat({map:plainTex(t)}),'mix'); o.traverse(x=>{ if (x.isMesh) x.material=mt; }); add(n,o);
+    if (F.read){ const X=new THREE.Vector3(-.12,.72,-.68).normalize(), Y=new THREE.Vector3(0,.68,.72), Z=X.clone().cross(Y).normalize(); Y.copy(Z).cross(X); o.parent.getWorldQuaternion(w); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z)).premultiply(w.clone().invert()); o.position.copy(X).multiplyScalar(.07).applyQuaternion(w.invert()); } }
+  if (F.wrench) add(F.wrench,noeulWrench());
+  if (F.chef) H=Math.max(H,noeulChef(g,bone('head'),top)*k);
+  if (F.gl==='p_mage') H=2.2;
+  m.scale.multiplyScalar(k);
+  return {g,top:H,mx,bone,update(dt){ mx.update(dt); for (const [b,r] of pose) b.quaternion.copy(r); }};
+}
+/* 스패너: 칼을 쥐던 손에 (칼날이 향하던 쪽으로) */
+function noeulWrench(){
+  const s=new THREE.Shape(), P=[[-.022,0],[-.022,.30],[-.066,.345],[-.066,.43],[-.028,.47],[-.028,.395],[.028,.395],[.028,.47],[.066,.43],[.066,.345],[.022,.30],[.022,0]]; P.forEach(([x,y],i)=>s[i?'lineTo':'moveTo'](x,y)); s.closePath();
+  const g=new THREE.Group(), o=new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth:.026,bevelEnabled:true,bevelSize:.006,bevelThickness:.006,bevelSegments:1}),charShade(toonMat({color:0x8f9dac}),'metal')); o.scale.setScalar(.78); o.position.set(0,-.085,-.01); g.add(o); return g;
+}
+/* 요리사 모자: 머리끝에 맞춰 얹고 머리뼈에 붙여요 */
+function noeulChef(g,head,top){
+  const h=new THREE.Group(), W=charShade(toonMat({color:0xf6f1e6}),'mix'), put=(geo,x,y,z,sx,sy)=>{ const o=new THREE.Mesh(geo,W); o.position.set(x,y,z); o.scale.set(sx||1,sy||1,sx||1); o.castShadow=true; h.add(o); };
+  put(new THREE.CylinderGeometry(.40,.43,.24,24),0,.08,0); const b=new THREE.SphereGeometry(.24,16,12); for (let i=0;i<7;i++) put(b,Math.sin(i*.8976)*.27,.32,Math.cos(i*.8976)*.27,1,.9); put(b,0,.42,0,1.25,.9);
+  const p=new THREE.Vector3(); head.getWorldPosition(p); h.position.set(p.x,top-.12,p.z); g.add(h); g.updateMatrixWorld(true); head.attach(h); return top+.55;
 }
 /* 메뉴 그림 단추: 지도 모듈의 선 그림을 써요 */
 function noeulIcons(){ document.querySelectorAll('[data-nmico]').forEach(e=>{ if (!e.firstChild) e.innerHTML=NL.api.ico(e.dataset.nmico); }); }
