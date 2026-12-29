@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=20261229f">
+<link rel="stylesheet" href="style.css?v=20261229play">
 </head>
 <body>
 
@@ -72,7 +72,7 @@
 <div id="cfBubs"></div>
 <div class="vl-hud card" id="vlHud" hidden><i class="nm-seal" data-nmico="compass"></i><span class="nm-name"><b><i class="nm-emo">🏡 </i>노을 마을</b><small id="nmZone"></small></span><span class="vl-keys">WASD 걷기 · Shift 달리기 · 바닥 클릭 자동 이동 · 드래그 둘러보기 · 휠 거리</span><button class="btn ghost small" id="vlLeave">로비로</button></div>
 <canvas id="vlMini" width="160" height="160" hidden title="눌러서 마을 지도 열기 (M)"></canvas>
-<div class="nm-bar" id="nmBar" hidden><button id="nmQuest"><i data-nmico="book"></i>축제 조사 <kbd>J</kbd></button><button id="nmMap"><i data-nmico="view"></i>지도 <kbd>M</kbd></button><button id="nmView"><i data-nmico="flag"></i>위에서 <kbd>V</kbd></button><button id="nmTour"><i data-nmico="leaf"></i>풍경 <kbd>T</kbd></button><button id="nmHi"><i data-nmico="hand"></i>인사 <kbd>G</kbd></button><button id="nmHome"><i data-nmico="stage"></i>광장 <kbd>R</kbd></button><button id="nmQ" hidden><i data-nmico="gear"></i>시간 · 날씨 <kbd>Q</kbd></button></div>
+<div class="nm-bar" id="nmBar" hidden><button id="nmQuest"><i data-nmico="book"></i>축제 조사 <kbd>J</kbd></button><button id="nmMap"><i data-nmico="view"></i>지도 <kbd>M</kbd></button><button id="nmView"><i data-nmico="flag"></i>위에서 <kbd>V</kbd></button><button id="nmTour"><i data-nmico="leaf"></i>풍경 <kbd>T</kbd></button><button id="nmPlay" hidden>🎈 놀이 시작</button><button id="nmHi"><i data-nmico="hand"></i>인사 <kbd>G</kbd></button><button id="nmHome"><i data-nmico="stage"></i>광장 <kbd>R</kbd></button><button id="nmQ" hidden><i data-nmico="gear"></i>시간 · 날씨 <kbd>Q</kbd></button></div>
 <div class="nm-count" id="nmCount" hidden><i data-nmico="users"></i><span></span></div>
 <section class="nm-qpanel" id="nm-qpanel" hidden><button id="nm-qtask"><span id="nm-qcounter"></span><strong id="nm-qtitle"></strong><span class="qmeter"><i id="nm-qtrack"></i></span></button><button id="nm-qwalk">다음 주민에게 걸어가기</button></section>
 <div class="nm-guide" id="nmGuide"><span><i>WASD</i>걷기</span><span><i>Shift</i>달리기</span><span><i>E</i>대화 · 들어가기</span><span><i>클릭</i>자동 이동</span><span><i>드래그</i>시점</span></div>
@@ -205,7 +205,7 @@
         <label class="nickfield"><span>번호</span><input id="lgNum" type="number" min="1" max="60" inputmode="numeric" placeholder="번호" autocomplete="off"></label>
         <label class="nickfield"><span id="lgCodeLbl">처음이면 코드 (6자리)</span><input id="lgCode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AB12CD"></label>
       </div>
-      <div class="login-actions"><button class="btn ghost" id="lgBtn">로그인</button><button class="link" id="guestBtn" hidden>테스트 모드 (선생님 전용)</button></div>
+      <div class="login-actions"><button class="btn ghost" id="lgBtn">로그인</button><button class="link" id="guestBtn" hidden>👩‍🏫 선생님으로 들어가기 (직접 참여 · 구경)</button></div>
       <p class="namehint" id="lgHint">처음 들어올 때만 선생님께 받은 코드를 넣어요. 그다음부터는 내가 만든 비밀번호로 들어와요.</p>
       <p class="nickerr" id="lgErr" hidden></p>
     </div>
@@ -271,6 +271,8 @@
     <p class="mode-desc lobby" id="modeDesc"></p>
     <p class="bankinfo lobby" id="bankInfo"></p>
     <div class="title-actions lobby">
+      <div class="tcbox" id="tcBox" hidden><b>👩‍🏫 선생님</b><select id="tcCls" aria-label="들어갈 반"></select><span><button type="button" data-r="play" aria-pressed="true">직접 참여</button><button type="button" data-r="watch" aria-pressed="false">구경만</button></span><small id="tcNote"></small></div>
+      <button class="btn tgbtn" id="tgBtn" hidden>🎈 마을 놀이</button>
       <button class="btn livebtn" id="liveBtn" hidden>🏫 수업 모드 · 교실에 들어가기</button>
       <button class="btn" id="startBtn">게임 시작</button>
       <button class="btn twbtn" id="twBtn" hidden>⚔️ 조별 점령전 · 입장하기</button>
@@ -518,18 +520,21 @@
 <script src="js/02m-mood.js?v=20261123c"></script>
 <script src="js/03-world.js?v=20261129f1"></script>
 <script src="js/04-island.js?v=20261228adv"></script>
+<script src="js/04z-teacher.js?v=20261229a"></script>
 <script src="js/04g-glacier.js?v=20261129f1"></script>
 <script src="js/04r-runner.js?v=20261129pace1"></script>
-<script src="js/04s-stage.js?v=20261228adv"></script>
-<script src="js/04t-teamwar.js?v=20261228adv"></script>
-<script src="js/04b-raid.js?v=20261228adv"></script>
-<script src="js/04L-live.js?v=20261228adv"></script>
+<script src="js/04s-stage.js?v=20261229play"></script>
+<script src="js/04t-teamwar.js?v=20261229play"></script>
+<script src="js/04b-raid.js?v=20261229play"></script>
+<script src="js/04L-live.js?v=20261229play"></script>
 <script src="js/04c-cafe.js?v=20261229run"></script>
 <script src="js/04v-village.js?v=20261228fest"></script>
 <script src="js/04w-village-art.js?v=20261123p"></script>
 <script src="js/04x-village-env.js?v=20261228fest"></script>
-<script src="js/04n-noeul-map.js?v=20261229f"></script>
-<script src="js/04n-noeul.js?v=20261229g"></script>
+<script src="js/04n-noeul-map.js?v=20261229play"></script>
+<script src="js/04n-noeul.js?v=20261229play"></script>
+<script src="js/tg-host.js?v=20261229a"></script>
+<script src="js/04p-play.js?v=20261229a"></script>
 <script src="js/04f-field.js?v=20261201gg1"></script>
 <script src="js/04e-defense.js?v=20261129f1"></script>
 <script src="js/04i-island.js?v=20261129f1"></script>
@@ -546,7 +551,7 @@
 <script src="js/09o-online.js?v=20261129f1"></script>
 <script src="js/10-shop.js?v=20261229shade"></script>
 <script src="js/10w-wings.js?v=20261129f1"></script>
-<script src="js/10p-pets.js?v=20261228nl"></script>
+<script src="js/10p-pets.js?v=20261229play"></script>
 <script src="js/10e-eggs.js?v=20261121a"></script>
 <script src="js/10f-face.js?v=20261129f1"></script>
 <script src="js/10a-ach.js?v=20261121a"></script>

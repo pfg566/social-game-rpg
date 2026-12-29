@@ -198,7 +198,7 @@ function lvSend(v,extra){
   fbDb.ref(`live/${LIVE.cid}/a/${q.id}/${u}`).set(o).catch(()=>{}); lvUI();
 }
 function lvZoneTick(dt){
-  const q=LIVE.q; if (!q||LIVE.ph!=='ask'||q.k==='sa'||(LIVE.meta&&LIVE.meta.freeze)) return;
+  if (SPEC.on) return; const q=LIVE.q; if (!q||LIVE.ph!=='ask'||q.k==='sa'||(LIVE.meta&&LIVE.meta.freeze)) return;
   const z=lvZoneAt(P.x,P.z);
   if (q.k==='line'){ const Z=LIVE.zones[0]; if (Z&&Z.ring){ Z.ring.position.x=z>=0?P.x:-99; Z.ring.material.opacity=z>=0?.9:0; }
     if (z<0){ LIVE.holdZ=-2; return; }

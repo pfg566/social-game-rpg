@@ -251,6 +251,7 @@ canvas.addEventListener('contextmenu',e=>{ if (MAPK==='teamwar'&&W.state==='play
 
 /* ---------- 매 프레임 ---------- */
 function twTick(dt){
+  if (SPEC.on) return false;   // 선생님 구경
   // 쿨타임 · 효과
   TWC.cd=Math.max(0,TWC.cd-dt); TWC.scd=Math.max(0,TWC.scd-dt); TWC.fastT=Math.max(0,TWC.fastT-dt); TWC.bubbleT=Math.max(0,TWC.bubbleT-dt); TWC.slowT=Math.max(0,TWC.slowT-dt); TWC.slipT=Math.max(0,TWC.slipT-dt); TWC.boostT=Math.max(0,TWC.boostT-dt);
   if (MOUSE.held) twAttack();

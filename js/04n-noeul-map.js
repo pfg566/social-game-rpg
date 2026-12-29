@@ -6232,6 +6232,7 @@ function stopInput(){drive.v=0;for(const k in input)input[k]=false;ctl.stickX=ct
 function walkTo(x,z,point=null){
  dismiss();stopInput();stopPath();const pos=pivot.position;
  if(point){point=landing(point);x=point.x;z=point.z}
+ if(bound&&flatDist(x,z,bound.x,bound.z)>bound.r){toast('놀이 범위 밖이에요. 빛나는 울타리 안에서 놀아요');return}
  if(point&&flatDist(x,z,pos.x,pos.z)<2.34){arrive(point);return}
  const list=findRoute(pos.x,pos.z,x,z);
  if(!list.length){toast('그곳까지 걸어갈 길이 없어요. 지도에서 장소를 골라 주세요.');return}
@@ -6259,8 +6260,11 @@ function landing(s){
  return s;
 }
 function arrive(s){s=landing(s);positionAt(s.x,s.z,s.yaw,s.pitch,s.dist);toast(s.name+'에 도착했어요.')}
-function jump(s){dismiss();arrive(s)}
+// 마을 놀이(얼음땡 · 숨바꼭질) 중에는 순간이동 · 위에서 보기를 막아요
+function stay(){if(!(gl.locked&&gl.locked()))return false;dismiss();toast('🏃 놀이 중에는 순간이동하거나 위에서 볼 수 없어요');return true}
+function jump(s){if(stay())return;dismiss();arrive(s)}
 
+let bound=null;   // 마을 놀이 중 돌아다닐 수 있는 둥근 범위 {x,z,r}
 function move(o,dx,dz,dt,face=true){
  const p=o.position,x0=p.x,z0=p.z,N=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.105));
  for(let j=0;j<N;j++){
@@ -6271,6 +6275,7 @@ function move(o,dx,dz,dt,face=true){
  if(face&&Math.abs(dx)+Math.abs(dz)>.00004){
   const d=heading(dx,dz)-o.rotation.y;o.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*(1-Math.exp(-17*dt));
  }
+ if(bound){const d=flatDist(p.x,p.z,bound.x,bound.z);if(d>bound.r){const k=bound.r/d,x=bound.x+(p.x-bound.x)*k,z=bound.z+(p.z-bound.z)*k;if(!busyAt(x,z)){p.x=x;p.z=z}else{p.x=x0;p.z=z0}}}
  p.y=groundY(p.x,p.z);return flatDist(p.x,p.z,x0,z0)/dt;
 }
 function step(dt,inp){
@@ -6462,7 +6467,7 @@ function travelPanel(s){
   button('다른 목적지 고르기',mapPanel,'subtle','view')+'</div><p class="hint">'+how('이동 키를 누르면','왼쪽 아래 조이스틱을 움직이면')+' 자동 걷기를 멈춰요.</p></div></div>');
  const target=$('routeMap');if(target.getContext)routePreview(target.getContext('2d'),pts,s)
 }
-function toggleView(){ctl.view=!ctl.view;resize();toast(ctl.view?'🔭 위에서 내려다보기 · '+how('V 키로','‘위에서’를 한 번 더 누르면')+' 돌아가기':'🚶 마을 산책 시점')}
+function toggleView(){if(!ctl.view&&stay())return;ctl.view=!ctl.view;resize();toast(ctl.view?'🔭 위에서 내려다보기 · '+how('V 키로','‘위에서’를 한 번 더 누르면')+' 돌아가기':'🚶 마을 산책 시점')}
 function photo(){
  photograph=!photograph;$('game').hidden=photograph;
  if(!photograph)$('screen').focus();
@@ -6494,6 +6499,7 @@ const lookouts=[
 ];
 let nextLookout=0;
 function visitLookout(i=nextLookout){
+ if(stay())return;
  const [title,time,[name,x,z,yaw,pitch,dist]]=lookouts[i];
  jump({name,x,z,yaw,pitch,dist});
  nextLookout=(i+1)%lookouts.length;
@@ -7032,6 +7038,42 @@ function mini(g,S,span){
 }
 function drag(dx,dy){if(ctl.view){ctl.view=false;resize()}ctl.yaw-=dx*.006;ctl.pitch=clamp(ctl.pitch+dy*.004,-.12,1.1)}
 function wheel(s){if(ctl.view){ctl.view=false;resize()}ctl.dist=clamp(ctl.dist+s*.8,2.4,16)}
+/* 숨바꼭질 변신: 마을에 진짜로 놓여 있는 것과 똑같은 모양 · 재질이라 섞이면 헷갈려요 */
+const DISGUISE=['barrel','crate','crates','pot','planter','bush','flower','rock'];
+function natLone(name,k){
+ const g=new T.Group();
+ (VL.nat[name]||[]).forEach(pt=>{
+  let like=null;scene.traverse(o=>{if(!like&&o.isInstancedMesh&&o.geometry===pt.geo&&o.userData.natc)like=o});if(!like)return;
+  const m=new T.InstancedMesh(pt.geo,like.material,1);m.setMatrixAt(0,new T.Matrix4().makeScale(k,k,k).multiply(pt.m));
+  if(like.instanceColor){const c=like.userData.natc.col;let j=0;for(let i=0;i<c.length;i+=3)if(c[i+1]>c[i]*1.25){j=i;break}m.setColorAt(0,new T.Color(c[j],c[j+1],c[j+2]))}   // 초록 잎으로
+  m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.customDepthMaterial=like.customDepthMaterial;g.add(m)
+ });
+ return g
+}
+function disguise(kind){
+ const g=new T.Group(),nc=VL_COLL.length,na=VL_AO.length;
+ if(kind==='barrel')vlBarrel(0,0,g,1.05);
+ else if(kind==='crate')crate(g,0,0,0,.95,.85,.9,.2);
+ else if(kind==='crates'){crate(g,-.36,0,0,.72,.7,.7,.12);crate(g,.42,0,.08,.66,.6,.66,-.2);crate(g,-.02,.68,.02,.62,.56,.6,.35)}
+ else if(kind==='pot')flowerPot(g,0,0,0,.42);
+ else if(kind==='planter')planter(g,0,.15,0,1.6);
+ else if(kind==='bush')g.add(natLone('Bush_Common',.78));
+ else if(kind==='flower')g.add(natLone('Bush_Common_Flowers',.74));
+ else g.add(natLone(VL.nat.Rock_Medium_1?'Rock_Medium_1':Object.keys(VL.nat).find(n=>/^Rock/.test(n)),.44));
+ VL_COLL.length=nc;VL_AO.length=na;
+ batch(g);g.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
+ return g
+}
+// 놀이를 시작할 때 설 자리: 가운데에서 r만큼 떨어진 빈자리 (광장에서 걸어갈 수 있는 곳만)
+function freeSpot(cx,cz,r0,r1,rnd=Math.random){
+ for(let i=0;i<90;i++){
+  const a=rnd()*PI*2,r=r0+(r1-r0)*Math.sqrt(rnd()),x=cx+Math.sin(a)*r,z=cz+Math.cos(a)*r;
+  if(!busyAt(x,z,.6)&&findRoute(origin.x,origin.z,x,z).length)return {x,z}
+ }
+ return {x:origin.x,z:origin.z}
+}
+// 선생님 구경: 보이지 않는 채로 카메라를 따라다녀요 (둘레의 집 · 나무가 제때 나타나게)
+function ghost(x,z){stopPath();x=clamp(x,-118,118);z=clamp(z,-118,118);pivot.position.set(x,groundY(x,z),z);P.x=x;P.z=z}
 // 두 손가락을 벌리면 가까이 · 오므리면 멀리
 function zoom(k){if(ctl.view){ctl.view=false;resize()}ctl.dist=clamp(ctl.dist*k,2.4,16)}
 function spawnAt(x,z,yaw){positionAt(x,z,yaw,.25,8.4);camTick(.016)}
@@ -7085,6 +7127,7 @@ async function init(){
  return {
   warm,scene,pois,doors:VL_DOORS.map(d=>({id:d.id,x:d.x,z:d.z})),
   enter,leave,tick,mini,drag,wheel,zoom,spawnAt,
+  shade:()=>{shadowX=999},disguise,DISGUISE,freeSpot,ghost,plaza,setBound:b=>{bound=b},
   pos:()=>pivot.position,yaw:()=>pivot.rotation.y,
   click:e=>walkHere(e),walkTo:(x,z)=>walkTo(x,z),
   openMap:()=>mapPanel(),toggleView,tour:()=>visitLookout(),scenery:()=>landscape(),home:()=>jump(pois[0]),

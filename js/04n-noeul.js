@@ -23,7 +23,7 @@ function noeulLoad(onPct){
   if (NL.loading) return NL.loading;
   if (typeof window.noeulOpen!=='function') return Promise.reject(new Error('지도 파일이 없어요'));
   const gl={renderer,camera,canvas:renderer.domElement,onPct:p=>{ if (onPct) onPct(p*.75); },
-    speed:fast=>{ const r=VL.run; VL.run=!!fast; VL.slow=1; const s=vlMoveSp(); VL.run=r; return s; },
+    locked:()=>tgLock(), speed:fast=>{ if (tgLock()) return tgSpeed(); const r=VL.run; VL.run=!!fast; VL.slow=1; const s=vlMoveSp(); VL.run=r; return s; },
     dragging:()=>!!VL.drag, isAdmin:()=>!!isAdmin, uid:()=>{ try{ return myUid()||''; }catch(e){ return ''; } }, envSave:noeulEnvSave, zone:z=>{ NL.zone=z; } };
   NL.loading=fetch('data/noeul-layout.json?v=20261228a').then(r=>{ if (!r.ok) throw new Error('지도 배치 파일을 읽지 못했어요'); return r.json(); })
     .then(layout=>window.noeulOpen({layout,gl}))
@@ -143,7 +143,7 @@ function noeulDoors(){
 }
 /* 들어갈 때 · 나갈 때 */
 function noeulReset(){
-  const A=NL.api; NL.on=true;
+  const A=NL.api; NL.on=true; TG.k0='';
   scene.remove(pg); A.scene.add(pg);
   // 지도는 그림자를 가끔만 다시 그려요 → 움직이는 내 캐릭터 · 펫은 발밑 동그란 그림자로
   NL.shadowOff=[]; pg.traverse(o=>{ if (o.isMesh&&o.castShadow){ o.castShadow=false; NL.shadowOff.push(o); } });
@@ -152,13 +152,13 @@ function noeulReset(){
   const b=NL.back&&NL.doors.find(d=>d.id===NL.back); NL.back=null;
   if (b){ const a=(b.yaw||0); A.spawnAt(b.x-Math.sin(a)*2.6,b.z-Math.cos(a)*2.6,a); } else A.spawn('시계탑 광장');
   if (VL.rays) VL.rays.enabled=false;
-  const bar=$('#nmBar'); if (bar){ bar.hidden=false; const q=$('#nmQ'); if (q) q.hidden=!isAdmin; }
+  const bar=$('#nmBar'); if (bar){ bar.hidden=false; const q=$('#nmQ'); if (q) q.hidden=!isAdmin; const g=$('#nmPlay'); if (g) g.hidden=!isAdmin; }
   NL.me=null; NL.act=''; NL.wave=0; NL.arrive=.9; NL.actT=6;
   hurtT=0; if (typeof EL_HURT!=='undefined'&&EL_HURT) EL_HURT.style.opacity='0';   // 마을에는 맞는 일이 없어요: 앞 판에서 남은 붉은 화면 지우기
   NL.q=''; document.body.classList.add('nl'); noeulIcons(); noeulGuests(); NL.npc=null; NL.npcKey=''; NL.hudKey=''; noeulSync(); noeulNetOn();
 }
 function noeulRestore(){
-  if (!NL.on) return; NL.on=false; const A=NL.api;
+  if (!NL.on) return; const A=NL.api; tgQuit(); TG.k0=''; NL.on=false; { const t=$('#tgPanel'); if (t) tgPanel(false); }
   noeulNetOff(); try{ A.leave(); }catch(e){}
   if (!SH_PAUSED) renderer.shadowMap.autoUpdate=!IDLE_SH.on;   // 마을에서 꺼 둔 '매 프레임 그림자'를 다른 모드에서 다시 쓰게
   noeulPutDown(knight);
@@ -173,8 +173,9 @@ function noeulFrame(dt,real,now){
   if (knight && (knight.anim.dead||endPose)){ knight.anim.revive(); endPose=false; }
   if (!W.paused) W.t+=dt;
   lobbyTick(real,dt);
+  tgTick(dt);   // 마을 놀이 (04p-play.js)
   let inp={hold:true};
-  if (!W.paused){
+  if (!W.paused&&!tgHold()){
     const am=arrowsMove();
     let ix=(keys.KeyD||am&&keys.ArrowRight?1:0)-(keys.KeyA||am&&keys.ArrowLeft?1:0)+joy.x, iz=(keys.KeyS||am&&keys.ArrowDown?1:0)-(keys.KeyW||am&&keys.ArrowUp?1:0)+joy.y;
     const L=Math.hypot(ix,iz); if (L>1){ ix/=L; iz/=L; }
@@ -186,14 +187,14 @@ function noeulFrame(dt,real,now){
   if (knight){ const own=knight.runRef&&knight.own, jog=own&&!runNow&&knight.walkRef&&knight.anim.actions.walk;
     const slowRun=own&&!jog&&!runNow&&knight.walkH;
     const ts=own?Math.min(knight.runMax||2,Math.max(slowRun||(jog&&knight.walkH)?.3:.8,sp/((jog?knight.walkRef:knight.runRef)*(VL.ks||1)))):(runNow?1.25:.9);
-    noeulAct(moving,W.paused?0:dt); setBaseSynced(knight.anim,!moving&&NL.arrive>0?'idle':noeulClip(knight,moving?(jog?'walk':'run'):'idle'),moving?ts:1); knight.mixer.update(W.paused?0:dt); charBob(knight,W.paused?0:dt,moving); }
+    noeulAct(moving,W.paused?0:dt); setBaseSynced(knight.anim,!moving&&NL.arrive>0?'idle':noeulClip(knight,moving?(jog?'walk':'run'):'idle'),moving?ts:1); knight.mixer.update(W.paused||tgStill()?0:dt); charBob(knight,W.paused?0:dt,moving); }
   NL.anim=NL.wave>0?3:moving?(runNow?2:1):0;
   // 장소 발판
   const pulse=1+.06*Math.sin(real*3.2);
   NL.doors.forEach(d=>{ d.ring.scale.setScalar(pulse); d.label.visible=Math.hypot(P.x-d.x,P.z-d.z)>4.5; });
-  let near=null; for (const d of NL.doors) if (Math.hypot(P.x-d.x,P.z-d.z)<1.9) near=d;
+  const play=tgLock()||SPEC.on; let near=null; if (!play) for (const d of NL.doors) if (Math.hypot(P.x-d.x,P.z-d.z)<1.9) near=d;
   // 아래쪽 안내: 발판 앞이면 들어가기, 주민 앞이면 이야기하기
-  VL.door=near; const npc=near||A.modalOpen()?null:A.near(); NL.npc=npc; const key=near?'d'+near.id+vlGameOpen():npc?'n'+npc.label:'';
+  VL.door=near; const npc=near||play||A.modalOpen()?null:A.near(); NL.npc=npc; const key=near?'d'+near.id+vlGameOpen():npc?'n'+npc.label:'';
   if (key!==NL.npcKey){ NL.npcKey=key; const pe=$('#vlPrompt'); pe.hidden=!key; document.body.classList.toggle('nl-near',!!key);
     if (near){ const [a,b]=vlDoorText(near); pe.innerHTML=`<button class="nm-enter" id="vlGo"><kbd>E</kbd><b>${a}</b><span>${esc(b)}</span></button>`; $('#vlGo').onclick=vlEnterDoor; }
     else if (npc){ pe.innerHTML=`<button class="nm-enter" id="vlGo"><kbd>E</kbd><b>💬 ${esc(npc.label)}</b></button>`; $('#vlGo').onclick=()=>{ if (NL.npc) NL.npc.doIt(); }; } }
@@ -234,7 +235,7 @@ let NL_HI=null;
 function noeulHi(par,y){ if (!NL_HI){ const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d'); g.font='96px "Segoe UI Emoji","Noto Color Emoji","Apple Color Emoji",sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('👋',64,70); NL_HI=new THREE.CanvasTexture(c); NL_HI.encoding=THREE.sRGBEncoding; }
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:NL_HI,transparent:true,depthWrite:false,fog:false,toneMapped:false})); s.position.y=y/par.scale.y; s.scale.setScalar(.46/par.scale.x); s.renderOrder=9; par.add(s); setTimeout(()=>{ if (s.parent) s.parent.remove(s); s.material.dispose(); },1900); }
 function noeulWave(){
-  if (!knight||NL.wave>0||W.paused||NL.api.modalOpen()) return; const A=knight.anim;
+  if (!knight||NL.wave>0||W.paused||NL.api.modalOpen()||SPEC.on||tgLock()&&(TG.ex||TG.st==='ice')) return; const A=knight.anim;
   if (NL.anim===1||NL.anim===2){ if (NL.api.routeOn()) NL.api.stop(); else return; }   // 자동 이동 중이면 멈춰서 인사해요
   noeulStop(knight); swordStow(knight,1); NL.arrive=0; NL.act=A.actions.vwave?'vwave':'cheer'; if (!noeulOnce(knight,NL.act,.2)) NL.act=''; NL.wave=2.1; NL.actT=8; noeulHi(pg,2.45);
 }
@@ -245,7 +246,7 @@ function noeulMiniDraw(cv){
   NL.api.mini(g,S,64);
   const toM=(x,z)=>[R+(x-P.x)/64*S,R+(z-P.z)/64*S];
   NL.doors.forEach(d=>{ const [x,y]=toM(d.x,d.z); g.font='15px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(d.sign.split(' ')[0],x,y); });
-  for (const u in NL.rp){ const F=NL.rp[u]; if (!F||!F.st) continue; const [x,y]=toM(F.x,F.z); g.fillStyle='#4ade80'; g.strokeStyle='#14532d'; g.lineWidth=1.5; g.beginPath(); g.arc(x,y,3.6,0,7); g.fill(); g.stroke(); }
+  for (const u in NL.rp){ const F=NL.rp[u]; if (!F||!F.st) continue; const col=tgDot(u); if (!col) continue; const [x,y]=toM(F.x,F.z); g.fillStyle=col; g.strokeStyle='#14532d'; g.lineWidth=1.5; g.beginPath(); g.arc(x,y,3.6,0,7); g.fill(); g.stroke(); }
   g.restore();
   g.lineWidth=5; g.strokeStyle='#162e37'; g.beginPath(); g.arc(R,R,R-4,0,7); g.stroke(); g.lineWidth=2; g.strokeStyle='#f7d08a'; g.beginPath(); g.arc(R,R,R-1.2,0,7); g.stroke();
   g.save(); g.translate(R,R); g.rotate(Math.atan2(P.fx,P.fz)*-1+Math.PI); g.fillStyle='#ff4d6d'; g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.moveTo(0,-9); g.lineTo(6.5,7); g.lineTo(0,3.5); g.lineTo(-6.5,7); g.closePath(); g.fill(); g.stroke(); g.restore();
@@ -270,7 +271,7 @@ function noeulZone(k){   // 내 자세한 위치를 둘 구역 바꾸기 (k가 �
   try{ if (NL.zc){ const r=p(NL.zc); r.onDisconnect().cancel().catch(()=>{}); r.remove().catch(()=>{}); } NL.zc=k; if (k) p(k).onDisconnect().remove().catch(()=>{}); }catch(e){ NL.zc=k; }
 }
 function noeulCid(){ return typeof stgCidNow==='function'?stgCidNow():''; }
-function noeulPi(){ const k=knight&&knight.pkey||JOB; return {n:myName().slice(0,12),job:JOB,pk:String(k||JOB).slice(0,12),look:equippedLook(JOB)||{}}; }
+function noeulPi(){ const k=knight&&knight.pkey||JOB; return {n:myName().slice(0,12),job:JOB,pk:String(k||JOB).slice(0,12),look:equippedLook(JOB)||{},...(isAdmin&&!STUDENT?{tc:1}:{})}; }
 function noeulNetOn(){
   noeulNetOff(); const c=noeulCid(), me=myUid(); if (!fbDb||!c||!me) return;
   NL.cid=c; NL.lastSent=''; NL.sent=null; NL.sendT=0; NL.piWait={}; NL.cells={}; NL.cellT=0; NL.zc=''; NL.spread=false; NL.plAt=-1e9; NL.plBody='';
@@ -366,7 +367,7 @@ function noeulRemoteTick(dt){
     if (NL.reTry&&NL.reTry[u]&&now>NL.reTry[u]){ const want=NL.pi[u]&&NL.pi[u].pk; if (want&&P2[want]&&GL[P2[want].model]){ delete NL.reTry[u]; const raw=R.raw; noeulRemoveOne(u); noeulRemoteNet(u,raw); continue; } NL.reTry[u]=now+2500; }
     const mv=noeulRemoteMove(R,dt,now);
     R.g.position.set(R.x,NL.api.groundY(R.x,R.z),R.z); R.ch.root.rotation.y=R.f;
-    R.g.visible=Math.hypot(R.x-P.x,R.z-P.z)<70;
+    R.g.visible=Math.hypot(R.x-P.x,R.z-P.z)<70; if (TG.on||R.tgK) tgDecor(R);
     if (!R.g.visible) continue;
     if (now>(R.fuT||0)){ R.fuT=now+600+Math.random()*300; noeulFuse(R.ch.root,R.fu||(R.fu={})); }   // 옷을 다 입었는지 · 바뀌었는지 가끔 보고 합쳐요
     const hi=s.an===3; if (hi&&!R.hi&&mv<.6){ noeulOnce(R.ch,R.ch.anim.actions.vwave?'vwave':'cheer',.2); noeulHi(R.g,2.45); } R.hi=hi;
@@ -375,7 +376,7 @@ function noeulRemoteTick(dt){
     if (an){ if (R.ch.anim.lock) noeulStop(R.ch); R.fT=5+Math.random()*9; }
     else if (!R.ch.anim.lock&&(R.fT=(R.fT==null?8:R.fT)-dt)<=0){ R.fT=9+Math.random()*10; R.fid=noeulFidget(R.ch,R.fid); }   // 친구도 가만히 있으면 가끔 움직여요
     setBaseSynced(R.ch.anim,noeulClip(R.ch,an?(jog?'walk':'run'):'idle'),an?ts:1);
-    R.ch.mixer.update(dt);
+    if (!R.ice) R.ch.mixer.update(dt);
   }
 }
 
@@ -383,6 +384,7 @@ function noeulRemoteTick(dt){
 function noeulKey(e){
   const A=NL.api; if (!A) return false;
   if (A.modalOpen()) return e.code!=='Escape';
+  if (tgKey(e)) return true;
   if (e.code==='KeyM'){ A.openMap(); return true; }
   if (e.code==='KeyV'){ A.toggleView(); return true; }
   if (e.code==='KeyT'){ A.tour(); return true; }

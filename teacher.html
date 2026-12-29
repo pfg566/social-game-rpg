@@ -60,6 +60,7 @@ h1{font-family:var(--display);font-weight:400;font-size:clamp(26px,5vw,34px);mar
 .tab{border:2px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);padding:6px 14px;font-family:var(--display);font-size:16px}
 .tab[aria-selected="true"]{background:var(--ink);color:#fff}
 .panel{padding:4px 0}
+#pTag{padding:14px 16px}
 .tablewrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:top}
@@ -369,6 +370,7 @@ tr.aw-top3 td{background:#fff8dc}
       <button class="tab" role="tab" data-tab="stage" aria-selected="false">🟦 발판 서바이벌</button>
       <button class="tab" role="tab" data-tab="tw" aria-selected="false">⚔️ 조별 점령전</button>
       <button class="tab" role="tab" data-tab="raid" aria-selected="false">🐉 보스 레이드</button>
+      <button class="tab" role="tab" data-tab="tag" aria-selected="false">🎈 마을 놀이</button>
       <button class="tab" role="tab" data-tab="records" aria-selected="false">전체 기록</button>
       <button class="tab" role="tab" data-tab="missed" aria-selected="false">많이 틀린 문제</button>
       <button class="tab" role="tab" data-tab="balance" aria-selected="false">난이도 분석</button>
@@ -406,6 +408,11 @@ tr.aw-top3 td{background:#fff8dc}
       <div class="rd-board" id="rdBoard"></div>
       <div class="tw-tfeed" id="rdTFeed"></div>
       <div class="tablewrap"><table id="rdTbl"></table></div>
+    </section>
+    <section class="card panel" id="pTag" hidden>
+      <div class="aw-bar"><label class="f"><span>학급</span><select id="tgCls"></select></label></div>
+      <p class="aw-help">노을 마을에서 반 전체가 함께하는 <b>얼음땡 · 숨바꼭질</b>이에요. ① 마을로 부르기를 누르면 학생들 게임 화면에 들어가기 버튼이 생기고, 모두 들어오면 ② 시작을 눌러요. 놀이 중에는 순간이동이 막히고 모두 같은 빠르기로 움직여요. 이 화면은 닫아도 놀이가 계속돼요. 선생님도 게임에 선생님 계정으로 들어가 <b>직접 참여</b>하거나 <b>구경</b>할 수 있어요.</p>
+      <div id="tgHost"></div>
     </section>
     <section class="card panel" id="pLive" hidden>
       <div class="aw-bar">
@@ -626,6 +633,7 @@ tr.aw-top3 td{background:#fff8dc}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="firebase-config.js?v=20261201own"></script>
+<script src="js/tg-host.js?v=20261229a"></script>
 <script>
 (function(){
 const $=s=>document.querySelector(s);
@@ -818,9 +826,20 @@ $('#tabs').addEventListener('click',e=>{ const b=e.target.closest('[data-tab]');
   $('#pLive').hidden=tab!=='live'; if (tab==='live') lvInit();
   $('#pTw').hidden=tab!=='tw'; if (tab==='tw') twInit();
   $('#pRaid').hidden=tab!=='raid'; if (tab==='raid') rdInit();
+  $('#pTag').hidden=tab!=='tag'; if (tab==='tag') tgInit(); else if (TGH) TGH.off();
   $('#pStudents').hidden=tab!=='students'; $('#pRecords').hidden=tab!=='records'; $('#pMissed').hidden=tab!=='missed'; $('#pManage').hidden=tab!=='manage'; $('#pBalance').hidden=tab!=='balance';
   renderTabBody(); });
 
+
+/* ---------- 마을 놀이 (얼음땡 · 숨바꼭질): 조작판은 게임과 같이 써요 (js/tg-host.js) ---------- */
+let TGH=null;
+function tgInit(){
+  const el=$('#tgCls'), cur=el.value; el.innerHTML='<option value="">학급 선택</option>'+sortedSchools().map(sid=>{ const ks=sortedClasses(sid).filter(k=>!CLS[k].hidden); if (!ks.length) return '';
+    return `<optgroup label="${esc(SCH[sid].name)}">`+ks.map(k=>`<option value="${k}">${CLS[k].grade}학년 ${CLS[k].cls}반</option>`).join('')+'</optgroup>'; }).join('');
+  if ([...el.options].some(o=>o.value===cur)) el.value=cur;
+  if (!TGH){ TGH=tagHost($('#tgHost'),{db:()=>db,cid:()=>$('#tgCls').value,now:pNow}); el.addEventListener('change',()=>TGH.refresh()); }
+  TGH.refresh();
+}
 
 /* ---------- 코인 · 아이템 초기화 ---------- */
 function fillResetSelect(){
@@ -1407,7 +1426,7 @@ function twEv(m,c){ twRef('ev').push({t:Date.now(),k:'host',m,c}).catch(()=>{});
 async function twEnd(manual){
   const m=TWH.meta; if (!m||m.state!=='run'||!TWH.st) { if (manual&&m) twRef('meta/state').set('end').catch(()=>{}); return; }
   const st=TWH.st, nt=m.nt||2; const sc=st.sc.slice(0,nt), win=sc.indexOf(Math.max(...sc));
-  const best=(obj,low)=>{ let b=null; for (const u in TWH.pi){ const v=obj[u]|0; if (!b||(low?v<b[1]:v>b[1])) b=[u,v]; } return b; };
+  const best=(obj,low)=>{ let b=null; for (const u in TWH.pi){ if (!((TWH.pi[u]||{}).num|0)) continue; const v=obj[u]|0; if (!b||(low?v<b[1]:v>b[1])) b=[u,v]; } return b; };
   const capR={}; for (const u in TWH.cap) capR[u]=Math.round(TWH.cap[u]);
   const mvp={}; const c=best(capR); if (c&&c[1]>0) mvp.cap=c; const k=best(TWH.ko); if (k&&k[1]>0) mvp.ko=k; const it=best(TWH.itm); if (it&&it[1]>0) mvp.item=it; const sv=best(TWH.out,true); if (sv) mvp.surv=sv;
   st.end={win,mvp,sc:st.sc.map(Math.floor)};
@@ -1499,6 +1518,7 @@ function rdList(){ const m=RDH.meta||{}, k0=+m.t0||0, cap=Math.max(5000,(m.hp||0
   E.forEach(([u,v])=>{ if (v.sv&&v.sv!==u) sv[v.sv]=(sv[v.sv]||0)+1; });   // 🩹 누가 누구를 구했는지 (쓰러진 학생이 적어요)
   return E.map(([u,v])=>{ const p=RDH.pi[u]||{}; return {u,n:String(v.n||p.n||'학생'),num:+v.num||+p.num||0,d:Math.max(0,+v.d||0),c:v.c|0,a:v.a|0,t:+v.t||0,g:v.g|0,
       cd:v.cd|0,pd:v.pd|0,rv:sv[u]||0,h:v.h!=null?Math.max(0,v.h|0):3,ko:+v.ko===1,s:rdScore(v,cap)}; })
+    .filter(p=>p.num>0)   // 선생님(0번)은 보스 피해에는 들어가고 순위에서는 빠져요
     .sort((a,b)=>b.s-a.s||b.c-a.c||b.d-a.d); }
 async function rdOpenRoom(){
   if (!RDH.cls){ rdMsg('학급을 먼저 골라 주세요.',true); return; }
@@ -1737,7 +1757,7 @@ async function stStart(){
 async function stStop(){ if (!ST.cls) return; try{ await db.ref(`stage/${ST.cls}/meta/state`).set('end'); }catch(e){} }
 function stRender(){
   if ($('#pStage').hidden) return;
-  const m=ST.meta, ps=Object.entries(ST.p||{}).map(([u,p])=>({u,...p})).sort((a,b)=>(b.s|0)-(a.s|0)||(b.l|0)-(a.l|0));
+  const m=ST.meta, ps=Object.entries(ST.p||{}).map(([u,p])=>({u,...p})).sort((a,b)=>((b.num|0)>0)-((a.num|0)>0)||(b.s|0)-(a.s|0)||(b.l|0)-(a.l|0));
   if (!ST.cls) stMsg('학급을 고르세요.');
   else if (!m) stMsg('아직 열지 않았어요. ① 입장 열기를 눌러 주세요.');
   else if (m.state==='wait') stMsg(`<b>입장 중</b> · 지금 ${ps.length}명 들어왔어요. 모두 들어오면 ② 시작을 눌러요.`,true);
@@ -1752,7 +1772,7 @@ function stRender(){
     stMsg(`<b>${esc(m.unit||'')}</b> · ${txt}`,true);
   }
   $('#stTbl').innerHTML=ps.length?'<thead><tr><th>순위</th><th>이름</th><th>목숨</th><th>점수</th><th>정답</th></tr></thead><tbody>'+
-    ps.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(String(p.num?p.num+'번 ':'')+(p.n||''))}</td><td>${(p.l|0)>0?'❤️'.repeat(Math.min(10,p.l|0)):'👻'}</td><td>${p.s|0}</td><td>${p.c|0}</td></tr>`).join('')+'</tbody>'
+    ps.map((p,i)=>`<tr><td>${(p.num|0)>0?i+1:'👩‍🏫'}</td><td>${esc(String(p.num?p.num+'번 ':'')+(p.n||''))}</td><td>${(p.l|0)>0?'❤️'.repeat(Math.min(10,p.l|0)):'👻'}</td><td>${p.s|0}</td><td>${p.c|0}</td></tr>`).join('')+'</tbody>'
     :'<tbody><tr><td class="empty">아직 들어온 학생이 없어요.</td></tr></tbody>';
 }
 
@@ -1964,7 +1984,7 @@ async function lvClearQ(){ const q=LV.meta&&LV.meta.q; if (!q) return; clearTime
 async function lvToggleFreeze(){ if (!LV.meta||LV.meta.state!=='open') return; try{ await db.ref(`live/${LV.cls}/meta/freeze`).set(LV.meta.freeze?null:true); }catch(e){ lvMsg(LV_RULE_ERR,true); } }
 function lvPresent(){ const now=pNow(); return Object.entries(LV.p||{}).filter(([u,p])=>p&&now-(+p.t||0)<75000).map(([u,p])=>({u,...p})).sort((a,b)=>(a.num|0)-(b.num|0)); }
 async function lvPick(){
-  if (!LV.meta||LV.meta.state!=='open') return; const from=$('#lvPickFrom').value, ps=lvPresent();
+  if (!LV.meta||LV.meta.state!=='open') return; const from=$('#lvPickFrom').value, ps=lvPresent().filter(p=>(p.num|0)>0);   // 선생님(0번)은 뽑지 않아요
   const list=ps.filter(p=>from==='all'?true:from==='ans'?!!LV.ans[p.u]:!LV.ans[p.u]);
   if (!list.length){ lvMsg('뽑을 학생이 없어요.',true); return; }
   const p=list[Math.floor(Math.random()*list.length)];
@@ -1990,7 +2010,7 @@ function lvDefs(q){ const o=arrOf(q.opts).map(String);
   return []; }
 function lvCorrect(q){ if (!q||!q.ans) return []; if (q.k==='mc') return String(q.ans).split(/[,|]/).map(s=>+s-1).filter(n=>n>=0&&n<4); if (q.k==='ox') return [/^o/i.test(q.ans)?0:1]; return []; }
 function lvSaOk(q,v){ if (!q.ans) return null; return String(q.ans).split('|').map(lvNorm).filter(Boolean).includes(lvNorm(v)); }
-function lvSummary(q,A){ A=A||LV.ans||{}; const L=Object.entries(A).map(([u,a])=>({u,...a})); const n=L.length;
+function lvSummary(q,A){ A=A||LV.ans||{}; const L=Object.entries(A).map(([u,a])=>({u,...a})).filter(a=>!(LV.p&&LV.p[a.u]&&!(LV.p[a.u].num|0))); const n=L.length;   // 같이 참여한 선생님 답은 통계에서 빼요
   if (q.k==='line'){ const vs=L.map(a=>+a.v).filter(x=>isFinite(x)); const avg=vs.length?Math.round(vs.reduce((a,b)=>a+b,0)/vs.length):null; const bins=Array(10).fill(0); vs.forEach(x=>bins[Math.min(9,Math.floor(x/10))]++); return {n,avg,bins,L}; }
   if (q.k==='sa'){ const g={}; L.forEach(a=>{ const k=lvNorm(a.v); if (!k) return; (g[k]=g[k]||{v:String(a.v),c:0,names:[]}); g[k].c++; g[k].names.push(a.n||''); });
     const top=Object.values(g).sort((a,b)=>b.c-a.c); return {n,groups:top,top:top.slice(0,5).map(t=>({v:t.v.slice(0,20),c:t.c})),L}; }

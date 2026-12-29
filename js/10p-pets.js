@@ -462,6 +462,7 @@ function petsTick(){
   for (let i=PETS.length-1;i>=0;i--){ const p=PETS[i];
     if (!p.R.g.parent||(p.ch.root&&p.ch.root.userData&&p.ch.root.userData.disposed)){ PETS.splice(i,1); petDispose(p.R); continue; }
     if (!p.ch.root.parent||(typeof inScene==='function'&&!inScene(p.ch.root))) continue;
+    if (p.ch.tgHide){ p.R.g.visible=false; continue; }   // 숨바꼭질에서 물건으로 변신했으면 펫도 숨어요
     try{ petUpdate(p,dt,now); }catch(e){} }
 }
 function petUpdate(p,dt,now){

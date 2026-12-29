@@ -1311,3 +1311,38 @@ body.nl .vl-toast{bottom:max(15%,84px)}
   body.nl .vl-prompt{bottom:164px}
   body.nl .vl-toast{bottom:226px;max-width:86vw;box-sizing:border-box;text-align:center}
 }
+/* 마을 놀이 (얼음땡 · 숨바꼭질) */
+.btn.tgbtn{background:#ff8fb1;border-color:#a23a60;color:#4a1226;box-shadow:0 5px 0 #a23a60}
+.tg-hud{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:13;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;font-family:Jua,"Malgun Gothic",sans-serif;text-align:center}
+.tg-hud .t{display:flex;align-items:center;gap:14px;padding:7px 18px;border-radius:16px;background:#10253ce8;border:2px solid #f2ca7f;color:#fff;font-size:17px;white-space:nowrap}
+.tg-hud .t strong{font-size:26px;color:#ffd97a;font-variant-numeric:tabular-nums}.tg-hud .t strong.hot{color:#ff7a66}
+.tg-hud .m{padding:5px 14px;border-radius:12px;background:#fffaf0f2;color:#33240f;font-size:16px;box-shadow:0 2px 8px #0004}.tg-hud .m span{margin-left:9px;font-size:14px;color:#6a4d22}
+.tg-props{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:13;display:flex;gap:7px;padding:8px;border-radius:16px;background:#10253ce0;max-width:96vw;overflow-x:auto}
+.tg-props button{width:74px;flex:none;padding:6px 2px;border-radius:12px;border:2px solid #ffffff55;background:#ffffff1c;color:#fff;cursor:pointer;font-family:inherit}
+.tg-props i{display:block;font-style:normal;font-size:26px;line-height:1.2}.tg-props small{font-size:12px;white-space:nowrap}.tg-props button[aria-pressed=true]{background:#ffd97a;color:#3a2a00;border-color:#fff}
+.tg-find{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:13}.tg-find button{padding:13px 28px;border-radius:18px;border:3px solid #a87400;background:#ffc93c;color:#3a2a00;font:700 20px Jua,"Malgun Gothic",sans-serif;cursor:pointer}.tg-find kbd{font-size:13px;opacity:.7}.tg-find.off{opacity:.45;filter:grayscale(.8)}
+.tg-blind,.tg-count{position:fixed;inset:0;z-index:12;display:grid;place-items:center;text-align:center;font-family:Jua,"Malgun Gothic",sans-serif;color:#fff}
+.tg-blind[hidden],.tg-count[hidden],.tg-props[hidden],.tg-hud[hidden],.tg-end[hidden],.tg-panel[hidden]{display:none}
+.tg-blind{background:#0c1626}.tg-blind div{display:flex;flex-direction:column;gap:8px}.tg-blind i{font-style:normal;font-size:72px}.tg-blind b{font-size:26px}.tg-blind strong{font-size:84px;color:#ffd97a;line-height:1}
+.tg-count{pointer-events:none;align-content:center;gap:4px;text-shadow:0 3px 12px #000a}.tg-count b{font-size:130px;line-height:1;color:#ffd97a}.tg-count span{font-size:24px}
+.tg-feed{position:fixed;left:16px;bottom:120px;z-index:11;display:flex;flex-direction:column;gap:5px;pointer-events:none}.tg-feed div{padding:5px 12px;border-radius:10px;background:#10253ccc;color:#fff;font-size:14px;width:max-content}
+.tg-end,.tg-panel{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:#0c162699;padding:14px}
+.tg-end .card,.tg-panel .card{width:min(560px,96vw);max-height:88vh;overflow:auto;padding:18px 22px;background:#fffdf7;color:#23304a;border-radius:18px}
+.tg-end h3,.tg-panel h3{margin:0 0 10px;font-size:24px;font-family:Jua,"Malgun Gothic",sans-serif;display:flex;justify-content:space-between;align-items:center}.tg-end h4{margin:10px 0 4px;font-size:15px}
+.tg-end ol{list-style:none;margin:0;padding:0}.tg-end li{display:flex;gap:10px;padding:4px 8px;border-radius:8px}.tg-end li.me{background:#fff0c2}.tg-end li em{margin-left:auto;font-style:normal;font-weight:700}.tg-end p{margin:0}
+.tg-end button{display:block;margin:14px auto 0;padding:9px 34px;border-radius:12px;border:2px solid #a87400;background:#ffc93c;font:700 17px inherit;cursor:pointer}.tg-panel h3 button{border:0;background:none;font-size:20px;cursor:pointer;color:#23304a}
+body.tgon .nm-qpanel,body.tgon .nm-guide,body.tgon #nmQuest,body.tgon #nmView,body.tgon #nmTour,body.tgon #nmHome,body.tgon .vl-call,body.tgon .nm-count,body.tgon .vl-prompt{display:none!important}
+/* 선생님: 로비 · 구경 */
+.tcbox{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 12px;border-radius:14px;background:#eef3fb;border:2px solid #b9c8e2;font-size:14px;text-align:left}
+.tcbox[hidden]{display:none}.tcbox select{flex:1;min-width:120px;padding:6px 8px;border-radius:9px;border:2px solid #b9c3d6;font:inherit}.tcbox small{flex-basis:100%;opacity:.8}
+.tcbox span{display:flex;gap:5px}.tcbox button{padding:6px 12px;border-radius:9px;border:2px solid #b9c3d6;background:#fff;font:700 14px inherit;cursor:pointer}.tcbox button[aria-pressed=true]{background:#23406e;border-color:#23406e;color:#fff}
+#specBar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:16px;background:#10253ceb;color:#fff;font-size:15px;max-width:96vw}
+#specBar[hidden]{display:none}#specBar div{min-width:190px;text-align:center}#specBar small{display:block;font-size:12px;opacity:.8}#specBar b{color:#ffd97a}
+#specBar button{padding:7px 12px;border-radius:10px;border:2px solid #ffffff55;background:#ffffff1f;color:#fff;font:700 14px inherit;cursor:pointer;white-space:nowrap}#specBar button:disabled{opacity:.35}
+body.spec #hurt,body.spec #touch>:not(#joy),body.spec .vl-prompt,body.spec .nm-qpanel,body.spec .nm-guide,body.spec #nmQuest,body.spec #nmView,body.spec #nmTour,body.spec #nmHome,body.spec #nmHi,body.spec #lvSaRow,body.spec #lvReasonRow,body.spec #twMe,body.spec #twWait,body.spec #stLock,body.spec #rdMe,body.spec #skillbar,body.spec .vl-call{display:none!important}
+@media (max-width:820px),(max-height:480px){ .tg-hud{top:8px}
+  .nm-count{max-width:40vw}.tg-hud .t{font-size:14px;gap:9px;padding:5px 12px}.tg-hud .t strong{font-size:20px}.tg-hud .m{font-size:14px}.tg-hud .m span{display:block;margin:0;font-size:12px}
+  .tg-props button{width:58px}.tg-props i{font-size:21px}.tg-props small{font-size:10px}.tg-feed{bottom:170px}#specBar div{min-width:120px}#specBar small{display:none} }
+@media (pointer:coarse){ .tg-props{bottom:auto;top:92px}.tg-find{left:auto;right:26px;bottom:40px;transform:none}.tg-find kbd{display:none} }
+@media (max-width:820px) and (orientation:portrait){ .tg-hud{left:8px;top:74px;transform:none;align-items:flex-start;text-align:left;max-width:250px}.tg-hud .m{white-space:normal} }
+@media (min-width:821px) and (max-height:480px){ .tg-hud{top:62px} }

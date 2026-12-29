@@ -346,7 +346,7 @@ function raidPh(){
 function raidGroggy(){ const st=raidSt(); return !!(st&&st.gro&&raidSrv()<st.gro); }
 function raidCanDamage(){ const p=raidPh(), st=raidSt(), B=RAID.boss; return (p==='fight'||p==='atk'||p==='res')&&!!B&&B.state!=='hidden'&&B.state!=='dead'&&!(st&&st.hp<=0); }
 function raidGuard(){ return !!(W.guardUntil&&W.guardUntil>W.t); }   // 일어난 뒤 파란 보호막
-function raidVuln(){ return RAID.on&&W.state==='play'&&!W.paused&&RAID.invT<=0&&RAID.downT<=0&&!RAID.dash&&!RAID.ko&&!raidGuard(); }
+function raidVuln(){ return !SPEC.on&&RAID.on&&W.state==='play'&&!W.paused&&RAID.invT<=0&&RAID.downT<=0&&!RAID.dash&&!RAID.ko&&!raidGuard(); }
 function raidEasy(){ const m=RAID.meta; return !!(m&&+m.ez===1); }   // 선생님이 고른 난이도 '쉬움'
 function raidOnSt(v){
   RAID.st=v; if (!RAID.on||!v||+v.k0!==RAID.sk||!RAID.sk) return;
@@ -360,6 +360,7 @@ function raidSessionCheck(){ const k=+(RAID.meta&&RAID.meta.t0)||0; if (k && k!=
 
 /* ---------- 퀴즈: 혼자 푸는 '지식 폭발' · 반 전체 '망각의 폭풍 막기' ---------- */
 function raidQuizTick(){
+  if (SPEC.on) return;
   const ph=raidPh(), now=performance.now();
   if (ph==='atk'){ const st=raidSt(); if (st && RAID.atkDone!==st.k) raidAtkQuiz(st); return; }   // 전체 공격 중에는 혼자 푸는 문제를 쉬어요 (쓰러져 있어도 함께 풀어요)
   if (!(ph==='fight'||ph==='res')||!RAID.items.length) return;
@@ -389,6 +390,7 @@ function raidQuizOpen(){
   const t=$('#qtag'); t.textContent=t.textContent.replace('돌발 퀴즈','⚡ 지식 폭발'); t.style.background='#6d28d9';
 }
 function raidAtkQuiz(st){
+  if (SPEC.on) return;
   const left=(st.au-raidSrv())/1000, item=RAID.qa[st.k]; if (left<2.5||!item){ if (left<2.5) RAID.atkDone=st.k; return; }
   raidQuizAbort(); if (W.paused||!$('#quiz').hidden) return;
   RAID.atkDone=st.k; openQuiz(item,{type:'raidAtk',k:st.k,ko:RAID.ko}); Q.dur=Math.max(3,left-.4);
@@ -464,7 +466,7 @@ function raidAim(rng){
   const kb=kbAimDir(), md=!kb&&mouseAiming()?mouseAimDir():null, a=kb||md; if (a){ P.fx=a.x; P.fz=a.z; }
   return {x:P.fx,z:P.fz,boss:false};
 }
-function raidCanAct(){ return RAID.on&&!W.paused&&RAID.downT<=0&&RAID.stunT<=0&&!(RAID.dash>0)&&!RAID.ko&&RAID.chainT<=0&&raidPh()!=='end'; }
+function raidCanAct(){ return !SPEC.on&&RAID.on&&!W.paused&&RAID.downT<=0&&RAID.stunT<=0&&!(RAID.dash>0)&&!RAID.ko&&RAID.chainT<=0&&raidPh()!=='end'; }
 function raidAttack(){
   if (RAID.cd>0||!raidCanAct()) return;
   const J=RD_JOB[JOB]||RD_JOB.knight, d=raidAim(J.rng); RAID.cd=J.cd;
@@ -604,6 +606,7 @@ function raidKnockDown(sec){
   if (knight) knight.anim.die();
 }
 function raidMove(dt){
+  if (SPEC.on) return false;
   RAID.cd=Math.max(0,RAID.cd-dt); RAID.scd=Math.max(0,RAID.scd-dt); RAID.invT=Math.max(0,RAID.invT-dt); RAID.hitT=Math.max(0,RAID.hitT-dt); RAID.stunT=Math.max(0,RAID.stunT-dt);
   if (RAID.downT>0){ RAID.downT-=dt; if (RAID.downT<=0){ RAID.downT=0; if (knight&&!RAID.ko) raidGetUp(knight); } }
   if (RAID.chainT>0){ RAID.chainT-=RAID.rdt; if (RAID.chainT<=0){ RAID.chainT=0; raidChainBreak(false); RAID.sendT=0; } }   // 4초가 지나면 저절로 풀려요 (실제 시간)

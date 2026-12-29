@@ -201,6 +201,7 @@ function stgQTick(dt,C){
   STG.ring.visible=false;
 }
 function stgReveal(){
+  if (SPEC.on){ const i=STG.qi, id=STG.runId, it=stgItem(i), m=$('#stMsg'); m.className='run-res card'; m.hidden=false; m.innerHTML=STG.msgHtml=`<b>정답: ${esc(correctText(it))}</b><p>${esc(it.e||'')}</p>`; $('#stQ').hidden=true; STG.ring.visible=false; setTimeout(()=>{ if (STG.on&&STG.runId===id&&STG.qi===i) stgLoadGhosts(i); },1300); return; }   // 선생님 구경: 답을 내지 않아요
   const i=STG.qi, runId=STG.runId, item=stgItem(i), C=stgCorrectOpt();
   const slot=stgSlotAt(P.x,P.z), opt=stgOptOfSlot(slot), frac=slot>=0&&slot===STG.slotHold?STG.lockFrac:0;
   if (opt>=0) stgSendAns(opt,frac);
@@ -302,7 +303,7 @@ async function stgShowRank(){
   if (STG.rank) return; STG.rank=true;
   $('#stQ').hidden=true; $('#stMsg').hidden=true;
   let v=Object.keys(STG.names).length?STG.names:{}; try{ v=(await fbDb.ref(`stage/${STG.cid}/p`).once('value')).val()||v; }catch(e){}
-  const me=myUid(), list=Object.entries(v).map(([u,p])=>({u,...p})).sort((a,b)=>(b.s|0)-(a.s|0)||(b.l|0)-(a.l|0));
+  const me=myUid(), list=Object.entries(v).map(([u,p])=>({u,...p})).filter(p=>(p.num|0)>0).sort((a,b)=>(b.s|0)-(a.s|0)||(b.l|0)-(a.l|0));
   const myR=list.findIndex(p=>p.u===me)+1;
   $('#stRankList').innerHTML=list.slice(0,10).map((p,i)=>`<li class="${p.u===me?'me':''}"><b>${i+1}</b><span>${esc(p.n||'친구')}</span><em>${'❤️'.repeat(Math.min(10,Math.max(0,p.l|0)))||'👻'}</em><strong>${p.s|0}점</strong></li>`).join('')+(myR>10?`<li class="me"><b>${myR}</b><span>${esc(myName())}</span><em></em><strong>${STG.score}점</strong></li>`:'');
   $('#stRankMe').textContent=myR?`나는 ${list.length}명 중 ${myR}등 · ${STG.score}점 · 정답 ${STG.correct}개`:'';
@@ -344,8 +345,8 @@ function stageFrame(dt,real,now){
   { const o=sun.userData.off||[22,38,14]; sun.position.set(P.x+o[0],o[1],P.z+o[2]); sun.target.position.set(P.x,0,P.z); sun.target.updateMatrixWorld(); }
   _stgCam.set(P.x*.3,19,P.z*.3+12.5); camera.position.lerp(_stgCam,W.snapCam?1:Math.min(1,dt*6)); W.snapCam=false; camera.lookAt(P.x*.3,0,P.z*.3-3.2);
   if (shake>0){ shake=Math.max(0,shake-dt); camera.position.x+=rnd(-1,1)*shake*.6; camera.position.y+=rnd(-1,1)*shake*.6; }
-  setTxt($('#stLives'),STG.lives>0?'❤️'.repeat(STG.lives)+'🤍'.repeat(Math.max(0,3-STG.lives)):'👻 관전 중');
-  setTxt($('#stScore'),`${STG.score}점`);
+  setTxt($('#stLives'),SPEC.on?'👀 구경 중':STG.lives>0?'❤️'.repeat(STG.lives)+'🤍'.repeat(Math.max(0,3-STG.lives)):'👻 관전 중');
+  setTxt($('#stScore'),SPEC.on?`${STG.joinN}명 참여`:`${STG.score}점`);
   setTxt($('#stProg'),STG.meta&&STG.qs?`문제 ${Math.min((STG.meta.n||STG.qs.length),Math.max(1,STG.qi+1))}/${Math.min(STG.meta.n||STG.qs.length,STG.qs.length)}`:'');
   renderFrame();
 }
