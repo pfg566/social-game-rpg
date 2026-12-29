@@ -252,12 +252,28 @@ function noeulMiniDraw(cv){
 }
 
 /* ---------- 같은 반 친구들 (village/$반) ----------
-   pi: 이름 · 직업 · 캐릭터 · 옷 (들어올 때 한 번) · pl: "시각,x,z,방향,동작" (꼭 필요할 때만 · noeulSend) */
+   pi: 이름 · 직업 · 캐릭터 · 옷 (들어올 때 한 번) · pl: "시각,x,z,방향,동작" (꼭 필요할 때만 · noeulSend)
+   z/$구역: pl과 같은 글을 24m 네모 구역별로. 친구들이 흩어져 있으면 자세한 위치는 여기로 보내고 pl에는 4초에 한 번만 보내요.
+   받는 쪽은 pl 전부 + 내 둘레 구역만 들어서, 마을 반대편 친구의 자세한 위치까지 받느라 쓰던 데이터를 아껴요 */
+const NL_CELL=24, NL_NEAR=32, NL_FAR=42, NL_SLOW=4, NL_LAX=.012;   // 구역 크기 · 이 안의 구역은 듣기 시작 · 이보다 멀면 그만 듣기 (m) · 먼 친구에게 보내는 간격 (초) · 떨어진 만큼 봐주는 정도
+function noeulCellGap(c,x,z){ const [i,j]=c.split('_').map(n=>(+n-8)*NL_CELL); return Math.hypot(Math.max(i-x,0,x-i-NL_CELL),Math.max(j-z,0,z-j-NL_CELL)); }   // 그 구역까지의 거리 (안에 있으면 0)
+function noeulCell(x,z){ const f=v=>Math.max(0,Math.min(15,Math.floor(v/NL_CELL)+8)); return f(x)+'_'+f(z); }
+/* 내 둘레 구역 듣기 (0.5초마다 살펴봐요). 친구는 pl로만 생기고 사라지고, 여기서는 위치만 고쳐요 */
+function noeulCells(now){
+  if (!NL.cid||!fbDb||now<(NL.cellT||0)) return; NL.cellT=now+500; const L=NL.cells, c=NL.cid, me=myUid();
+  for (const k in L) if (noeulCellGap(k,P.x,P.z)>NL_FAR){ L[k](); delete L[k]; }
+  for (let dx=-2;dx<=2;dx++) for (let dz=-2;dz<=2;dz++){ const k=noeulCell(P.x+dx*NL_CELL,P.z+dz*NL_CELL); if (L[k]||noeulCellGap(k,P.x,P.z)>NL_NEAR) continue;
+    const r=fbDb.ref(`village/${c}/z/${k}`), cb=s=>{ if (s.key!==me&&NL.rp[s.key]) noeulRemoteNet(s.key,s.val()); }; r.on('child_added',cb,()=>{}); r.on('child_changed',cb,()=>{}); L[k]=()=>{ try{ r.off('child_added',cb); r.off('child_changed',cb); }catch(e){} }; }
+}
+function noeulZone(k){   // 내 자세한 위치를 둘 구역 바꾸기 (k가 없으면 거두기)
+  if (NL.zc===k) return; const p=c=>fbDb.ref(`village/${NL.cid}/z/${c}/${myUid()}`);
+  try{ if (NL.zc){ const r=p(NL.zc); r.onDisconnect().cancel().catch(()=>{}); r.remove().catch(()=>{}); } NL.zc=k; if (k) p(k).onDisconnect().remove().catch(()=>{}); }catch(e){ NL.zc=k; }
+}
 function noeulCid(){ return typeof stgCidNow==='function'?stgCidNow():''; }
 function noeulPi(){ const k=knight&&knight.pkey||JOB; return {n:myName().slice(0,12),job:JOB,pk:String(k||JOB).slice(0,12),look:equippedLook(JOB)||{}}; }
 function noeulNetOn(){
   noeulNetOff(); const c=noeulCid(), me=myUid(); if (!fbDb||!c||!me) return;
-  NL.cid=c; NL.lastSent=''; NL.sent=null; NL.sendT=0; NL.piWait={};
+  NL.cid=c; NL.lastSent=''; NL.sent=null; NL.sendT=0; NL.piWait={}; NL.cells={}; NL.cellT=0; NL.zc=''; NL.spread=false; NL.plAt=-1e9; NL.plBody='';
   const L=(path,ev,cb)=>{ const r=fbDb.ref(path); r.on(ev,cb,()=>{}); NL.refs.push([r,ev,cb]); };
   const pi=noeulPi(); NL.lastPi=JSON.stringify(pi);
   fbDb.ref(`village/${c}/pi/${me}`).set(pi).catch(()=>{});
@@ -267,18 +283,19 @@ function noeulNetOn(){
   L(`village/${c}/pi`,'child_added',onPi); L(`village/${c}/pi`,'child_changed',onPi);
   const onP=s=>{ if (s.key===me) return; noeulRemoteNet(s.key,s.val()); };
   L(`village/${c}/pl`,'child_added',onP); L(`village/${c}/pl`,'child_changed',onP); L(`village/${c}/pl`,'child_removed',s=>noeulRemoveOne(s.key));
-  const cr=fbDb.ref('.info/connected'), ccb=s=>{ if (s.val()===true&&NL.on&&NL.cid===c){ try{ fbDb.ref(`village/${c}/pl/${me}`).onDisconnect().remove(); fbDb.ref(`village/${c}/pi/${me}`).onDisconnect().remove(); fbDb.ref(`village/${c}/pi/${me}`).set(noeulPi()).catch(()=>{}); }catch(e){} NL.lastSent=''; NL.sent=null; } };
+  const cr=fbDb.ref('.info/connected'), ccb=s=>{ if (s.val()===true&&NL.on&&NL.cid===c){ try{ fbDb.ref(`village/${c}/pl/${me}`).onDisconnect().remove(); fbDb.ref(`village/${c}/pi/${me}`).onDisconnect().remove(); fbDb.ref(`village/${c}/pi/${me}`).set(noeulPi()).catch(()=>{}); }catch(e){} NL.lastSent=''; NL.sent=null; NL.zc=''; NL.plAt=-1e9; NL.plBody=''; } };
   cr.on('value',ccb,()=>{}); NL.connRef=[cr,ccb,c,me];
 }
 function noeulNetOff(){
   NL.refs.forEach(([r,ev,cb])=>{ try{ r.off(ev,cb); }catch(e){} }); NL.refs=[]; NL.piWait={};
+  for (const k in NL.cells||{}) NL.cells[k](); NL.cells={}; if (NL.cid&&NL.zc&&fbDb) noeulZone('');
   if (NL.connRef){ const [cr,ccb,c,me]=NL.connRef; cr.off('value',ccb); NL.connRef=null;
     try{ ['pl','pi'].forEach(k=>{ const r=fbDb.ref(`village/${c}/${k}/${me}`); r.onDisconnect().cancel(); r.remove().catch(()=>{}); }); }catch(e){} }
   for (const u in NL.rp) noeulRemoveOne(u); NL.rp={}; NL.pi={}; NL.cid='';
 }
 /* 위치 보내기: 0.15초마다 살펴보되, 꼭 필요할 때만 보내요 (데이터 아끼기)
    - 똑바로 가는 동안은 친구 화면이 스스로 이어서 그려요(noeulGuess) → 어긋나기 시작할 때만, 늦어도 0.6초에 한 번
-   - 가까이(30m)에 친구가 없으면 0.6초에 한 번 · 마을에 나 혼자면 2초에 한 번 · 가만히 있으면 10초에 한 번 */
+   - 가까이(30m)에 친구가 없으면 0.6초에 한 번 · 마을에 나 혼자면 2초에 한 번 · 가만히 있으면 30초에 한 번 */
 const NL_GUESS=.75;   // 새 소식이 없어도 이만큼(초)은 가던 대로 이어 그려요
 function noeulGuess(s,v,age,o){ const k=Math.max(0,Math.min(NL_GUESS,age)); o.x=s.x+v.vx*k; o.z=s.z+v.vz*k; return o; }
 function noeulVel(a,b,o){   // 받은 두 소식 a → b 로 빠르기 짐작하기 (받는 쪽과 보내는 쪽이 같은 셈을 써요)
@@ -287,19 +304,27 @@ function noeulVel(a,b,o){   // 받은 두 소식 a → b 로 빠르기 짐작하
 const _nlG={x:0,z:0};
 function noeulSend(dt){
   if (!NL.cid||!fbDb) return; NL.sendT-=dt; if (NL.sendT>0) return; NL.sendT=.15;
-  const now=performance.now(), f=Math.round(Math.atan2(P.fx,P.fz)*100), an=NL.anim|0, body=[Math.round(P.x*10),Math.round(P.z*10),f,an].join(','), S=NL.sent, age=(now-NL.lastAt)/1000;
+  const now=performance.now(), f=Math.round(Math.atan2(P.fx,P.fz)*100), an=NL.anim|0, body=[Math.round(P.x*10),Math.round(P.z*10),f,an].join(','), S=NL.sent, age=(now-NL.lastAt)/1000, t=Math.round(now/10)%60000;
+  let d=1e9, n=0, away=0; for (const u in NL.rp){ const R=NL.rp[u]; if (!R||!R.st) continue; n++; const g=Math.hypot(R.st.x-P.x,R.st.z-P.z); d=Math.min(d,g); if (g>58) away++; }
+  // 흩어져 있을 때만 구역으로 나눠 보내요 (모여 있으면 나눌수록 두 번 받게 되니 pl로만)
+  NL.spread=NL.zOk!==false&&n>=3&&away/n>(NL.spread?.22:.34);
+  const pl=()=>{ NL.plAt=now; NL.plBody=body; fbDb.ref(`village/${NL.cid}/pl/${myUid()}`).set(t+','+body).catch(()=>{}); };
+  if (NL.spread&&body!==NL.plBody){ const g=(now-NL.plAt)/1000; if (g>=NL_SLOW-.02||g>1&&an===0) pl(); }   // 먼 친구들에게: 4초에 한 번, 멈췄으면 조금 일찍
   if (NL.lastSent&&S){
-    if (body===NL.lastSent&&age<10) return;
+    if (body===NL.lastSent&&age<30) return;
     if (an===S.an){
-      let d=1e9, n=0; for (const u in NL.rp){ const R=NL.rp[u]; if (!R) continue; n++; d=Math.min(d,Math.hypot(R.x-P.x,R.z-P.z)); }
       const slow=!n?2:d>30?.6:0; if (age<slow-.02) return;
-      let df=(f-Math.round(S.f*100))/100; df=Math.abs(Math.atan2(Math.sin(df),Math.cos(df))); const g=noeulGuess(S,S,age,_nlG);
-      if (age<.58&&df<.16&&Math.hypot(g.x-P.x,g.z-P.z)<.16) return;   // 친구 화면에서도 거의 같은 자리예요
+      let df=(f-Math.round(S.f*100))/100; df=Math.abs(Math.atan2(Math.sin(df),Math.cos(df))); const g=noeulGuess(S,S,age,_nlG), far=Math.max(0,Math.min(28,d-6));   // 가장 가까운 친구가 멀수록 조금 덜 까다롭게 (6m 안에서는 16cm · 9도까지만 봐줘요)
+      if (age<.58&&df<.16+far*NL_LAX&&Math.hypot(g.x-P.x,g.z-P.z)<.16+far*NL_LAX) return;   // 친구 화면에서도 거의 같은 자리예요
     }
   }
-  const t=Math.round(now/10)%60000, b=noeulDec(t+','+body); noeulVel(S,b,b); NL.sent=b;
+  const still=body===NL.lastSent, b=noeulDec(t+','+body); noeulVel(S,b,b); NL.sent=b;
   NL.lastSent=body; NL.lastAt=now;
-  fbDb.ref(`village/${NL.cid}/pl/${myUid()}`).set(t+','+body).catch(()=>{});
+  if (!NL.spread||still){ if (!NL.spread) noeulZone(''); if (NL.plAt!==now) pl(); }
+  else {
+    if (!NL.zc||noeulCellGap(NL.zc,P.x,P.z)>3) noeulZone(noeulCell(P.x,P.z));   // 경계에서 왔다 갔다 하지 않게 3m 여유
+    fbDb.ref(`village/${NL.cid}/z/${NL.zc}/${myUid()}`).set(t+','+body).catch(()=>{ if (NL.zOk!==false){ NL.zOk=false; NL.zc=''; NL.lastSent=''; NL.sent=null; } });   // 새 규칙이 아직 게시되지 않았으면 예전처럼 pl로만 보내요
+  }
   const pi=noeulPi(), ps=JSON.stringify(pi); if (ps!==NL.lastPi){ NL.lastPi=ps; fbDb.ref(`village/${NL.cid}/pi/${myUid()}`).set(pi).catch(()=>{}); }   // 캐릭터 · 옷을 바꿨어요
 }
 function noeulDec(v){ const a=String(v).split(','); return {t:+a[0],x:+a[1]/10,z:+a[2]/10,f:+a[3]/100,an:+a[4]|0}; }
@@ -307,8 +332,18 @@ function noeulRemoteNet(u,v){
   if (v==null||!NL.on||!NL.api) return; const st=noeulDec(v); if (!isFinite(st.x)||!isFinite(st.z)) return; let R=NL.rp[u];
   if (!R){ const info=NL.pi[u]; if (!info){ NL.piWait[u]=v; return; }   // 이름표가 아직 안 왔어요: 오면 만들어요
     R=noeulMakeRemote(u,info,st); if (!R) return; NL.rp[u]=R; }
+  const now=performance.now(), gap=R.netAt?(now-R.netAt)/1000:0;
+  if (R.st&&gap<1.5){ const k=(st.t-R.st.t+60000)%60000; if (!k||k>30000) return; }   // 같은 소식이 pl과 구역에서 두 번 왔거나, 더 옛날 소식이에요
   noeulVel(R.st,st,R);
-  R.st=st; R.raw=v; R.netAt=performance.now();
+  // 멀리 있는 친구는 4초에 한 번만 소식이 와요 → 그동안 멈춰 있다 튀지 않게, 다음 소식이 올 때까지 천천히 걸어가게 그려요
+  const far=Math.hypot(st.x-R.x,st.z-R.z); R.gl=gap>1.2&&far>1.2&&far<30?{x:R.x,z:R.z,at:now,T:st.an===0?Math.min(1.5,far/5):Math.min(NL_SLOW+.2,gap),f:Math.atan2(st.x-R.x,st.z-R.z)}:null;
+  R.st=st; R.raw=v; R.netAt=now;
+}
+function noeulRemoteMove(R,dt,now){   // 이번 프레임의 친구 자리 · 방향 (돌려주는 값: 빠르기)
+  const s=R.st, ox=R.x, oz=R.z; let f=s.f;
+  if (R.gl){ const g=R.gl, k=Math.min(1,(now-g.at)/1000/g.T); R.x=g.x+(s.x-g.x)*k; R.z=g.z+(s.z-g.z)*k; if (k<1) f=g.f; else R.gl=null; }
+  else { const T=noeulGuess(s,R,R.netAt?(now-R.netAt)/1000:0,_nlG), dx=T.x-R.x, dz=T.z-R.z, d=Math.hypot(dx,dz), k=d>20?1:Math.min(1,dt*12,d>0?22*dt/d:1); R.x+=dx*k; R.z+=dz*k; }   // 순간이동은 바로, 그 밖에는 뛰어서 따라잡는 정도로
+  const df=f-R.f; R.f+=Math.atan2(Math.sin(df),Math.cos(df))*Math.min(1,dt*12); return Math.hypot(R.x-ox,R.z-oz)/Math.max(dt,1e-3);
 }
 function noeulMakeRemote(u,info,st){
   const job=JOBS[info.job]?info.job:'knight', look={...DEFAULTS[job],...(info.look||{})}, own=typeof info.pk==='string'&&Object.prototype.hasOwnProperty.call(P2,info.pk)&&P2[info.pk].own&&P2[info.pk].base===job; let pk=own?info.pk:job, ch=null, R=null;
@@ -326,12 +361,10 @@ function noeulMakeRemote(u,info,st){
 }
 function noeulRemoveOne(u){ delete NL.piWait[u]; const R=NL.rp[u]; if (R){ if (R.g.parent) R.g.parent.remove(R.g); charDispose(R.ch.root,R.ch.mixer,R.g); } delete NL.rp[u]; }
 function noeulRemoteTick(dt){
-  const now=performance.now();
+  const now=performance.now(); noeulCells(now);
   for (const u in NL.rp){ const R=NL.rp[u]; if (!R||!R.st) continue; const s=R.st;
     if (NL.reTry&&NL.reTry[u]&&now>NL.reTry[u]){ const want=NL.pi[u]&&NL.pi[u].pk; if (want&&P2[want]&&GL[P2[want].model]){ delete NL.reTry[u]; const raw=R.raw; noeulRemoveOne(u); noeulRemoteNet(u,raw); continue; } NL.reTry[u]=now+2500; }
-    const T=noeulGuess(s,R,R.netAt?(now-R.netAt)/1000:0,_nlG), tx=T.x, tz=T.z, k=Math.min(1,dt*12);
-    const ox=R.x, oz=R.z; R.x+=(tx-R.x)*k; R.z+=(tz-R.z)*k; const mv=Math.hypot(R.x-ox,R.z-oz)/Math.max(dt,1e-3);
-    let df=s.f-R.f; df=Math.atan2(Math.sin(df),Math.cos(df)); R.f+=df*Math.min(1,dt*12);
+    const mv=noeulRemoteMove(R,dt,now);
     R.g.position.set(R.x,NL.api.groundY(R.x,R.z),R.z); R.ch.root.rotation.y=R.f;
     R.g.visible=Math.hypot(R.x-P.x,R.z-P.z)<70;
     if (!R.g.visible) continue;

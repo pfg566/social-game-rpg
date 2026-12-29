@@ -565,6 +565,15 @@
             ".write": "auth != null && auth.uid == $uid && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
             ".validate": "!newData.exists() || (newData.isString() && newData.val().length < 60)"
           }
+        },
+        "z": {
+          "$cell": {
+            ".validate": "$cell.matches(/^[0-9]{1,2}_[0-9]{1,2}$/)",
+            "$uid": {
+              ".write": "auth != null && auth.uid == $uid && ((auth.token.email.beginsWith($cid + '-') && auth.token.email.endsWith('@stu.sgame.kr')) || (auth.token.email_verified == true && (root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() == true)))",
+              ".validate": "!newData.exists() || (newData.isString() && newData.val().length < 60)"
+            }
+          }
         }
       }
     },
