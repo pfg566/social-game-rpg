@@ -23,7 +23,7 @@ function noeulLoad(onPct){
   if (NL.loading) return NL.loading;
   if (typeof window.noeulOpen!=='function') return Promise.reject(new Error('지도 파일이 없어요'));
   const gl={renderer,camera,canvas:renderer.domElement,onPct:p=>{ if (onPct) onPct(p*.75); },
-    locked:()=>tgLock(), speed:fast=>{ if (tgLock()) return tgSpeed(); const r=VL.run; VL.run=!!fast; VL.slow=1; const s=vlMoveSp(); VL.run=r; return s; },
+    locked:()=>tgLock(), climb:()=>tgClimb(), speed:fast=>{ if (tgLock()) return tgSpeed(); const r=VL.run; VL.run=!!fast; VL.slow=1; const s=vlMoveSp(); VL.run=r; return s; },
     dragging:()=>!!VL.drag, isAdmin:()=>!!isAdmin, uid:()=>{ try{ return myUid()||''; }catch(e){ return ''; } }, envSave:noeulEnvSave, zone:z=>{ NL.zone=z; } };
   NL.loading=fetch('data/noeul-layout.json?v=20261228a').then(r=>{ if (!r.ok) throw new Error('지도 배치 파일을 읽지 못했어요'); return r.json(); })
     .then(layout=>window.noeulOpen({layout,gl}))
@@ -161,7 +161,7 @@ function noeulRestore(){
   if (!NL.on) return; const A=NL.api; tgQuit(); TG.k0=''; NL.on=false; { const t=$('#tgPanel'); if (t) tgPanel(false); }
   noeulNetOff(); try{ A.leave(); }catch(e){}
   if (!SH_PAUSED) renderer.shadowMap.autoUpdate=!IDLE_SH.on;   // 마을에서 꺼 둔 '매 프레임 그림자'를 다른 모드에서 다시 쓰게
-  noeulPutDown(knight);
+  if (knight) noeulPoseOff(knight); noeulPutDown(knight);
   A.scene.remove(pg); scene.add(pg); pg.position.y=0;
   NL.shadowOff.forEach(o=>{ o.castShadow=true; }); NL.shadowOff=[]; if (pg.userData.nlBlob) pg.userData.nlBlob.visible=false;
   const bar=$('#nmBar'); if (bar) bar.hidden=true; document.body.classList.remove('nl'); const qp=$('#nm-qpanel'); if (qp) qp.hidden=true; NL.npc=null; nlRenderFree(); noeulShadeOff(); CH_U.uChG.value=1.2;
@@ -181,14 +181,17 @@ function noeulFrame(dt,real,now){
     const L=Math.hypot(ix,iz); if (L>1){ ix/=L; iz/=L; }
     inp={x:L>.12?ix:0,z:L>.12?iz:0,fast:!!VL.run||Math.hypot(joy.x,joy.y)>.95};
   }
-  const sp=A.tick(dt,inp); noeulSync();
+  A.setBodies(tgBodies());
+  const sp=A.tick(dt,inp); noeulSync(); const air=noeulAir(A), up=air==='jump'||air==='fall';   // 뛰는 중 · 떨어지는 중 · 벽 타는 중
+  noeulBlob(pg.userData.nlBlob,air,pg.position);
   // 걷기 · 달리기 동작: 실제로 움직인 빠르기에 맞춰요 (루미 · 목도리 기사는 천천히 걷기)
-  const moving=sp>.3, walkS=noeulWalkSp(), runNow=moving&&sp>walkS*1.3;
+  const moving=sp>.3&&air!=='climb', walkS=noeulWalkSp(), runNow=moving&&sp>walkS*1.3;
   if (knight){ const own=knight.runRef&&knight.own, jog=own&&!runNow&&knight.walkRef&&knight.anim.actions.walk;
     const slowRun=own&&!jog&&!runNow&&knight.walkH;
     const ts=own?Math.min(knight.runMax||2,Math.max(slowRun||(jog&&knight.walkH)?.3:.8,sp/((jog?knight.walkRef:knight.runRef)*(VL.ks||1)))):(runNow?1.25:.9);
-    noeulAct(moving,W.paused?0:dt); setBaseSynced(knight.anim,!moving&&NL.arrive>0?'idle':noeulClip(knight,moving?(jog?'walk':'run'):'idle'),moving?ts:1); knight.mixer.update(W.paused||tgStill()?0:dt); charBob(knight,W.paused?0:dt,moving); }
-  NL.anim=NL.wave>0?3:moving?(runNow?2:1):0;
+    noeulPoseOff(knight); noeulAct(moving||!!air,W.paused?0:dt); setBaseSynced(knight.anim,!moving&&NL.arrive>0?'idle':noeulClip(knight,moving?(jog?'walk':'run'):'idle'),moving?(up?ts*.35:ts):1); knight.mixer.update(W.paused||tgStill()?0:dt); charBob(knight,W.paused?0:dt,moving&&!up);
+    if (air&&knight.root.visible){ NL.climbT=(NL.climbT||0)+(air==='climb'?Math.min(3.4,sp)*dt*2.6:0); noeulPose(knight,air,NL.climbT,pg.rotation.y); } }
+  NL.anim=air?NL_AIR[air]:NL.wave>0?3:moving?(runNow?2:1):0;
   // 장소 발판
   const pulse=1+.06*Math.sin(real*3.2);
   NL.doors.forEach(d=>{ d.ring.scale.setScalar(pulse); d.label.visible=Math.hypot(P.x-d.x,P.z-d.z)>4.5; });
@@ -204,6 +207,22 @@ function noeulFrame(dt,real,now){
   fx.update(dt); updateDreamy(real); qualityTick(now);
   renderFrame(); vlMini(real);
 }
+/* ---------- 점프 · 벽 타기 모습 ----------
+   캐릭터마다 뼈대가 달라서, 서 있는 동작 위에 팔 · 다리만 정한 각도로 돌려요 (다음 프레임에 원래대로 돌려놓고 다시 정해요) */
+const NL_AIR={jump:4,climb:5,fall:6}, NL_AIRN={4:'jump',5:'climb',6:'fall'};
+function noeulAir(A){ const a=A.air(); return a.pull||a.climb?'climb':a.on&&!a.g?(a.k==='fall'?'fall':'jump'):''; }
+function noeulLimbs(c){ if (c.limbs) return c.limbs; const L={}, key={leftarm:'La',upperarml:'La',rightarm:'Ra',upperarmr:'Ra',leftforearm:'Lb',lowerarml:'Lb',rightforearm:'Rb',lowerarmr:'Rb',leftupleg:'Lc',upperlegl:'Lc',rightupleg:'Rc',upperlegr:'Rc',leftleg:'Ld',lowerlegl:'Ld',rightleg:'Rd',lowerlegr:'Rd'};
+  c.root.traverse(o=>{ if (!o.isBone) return; const k=key[o.name.replace(/^(mixamorig|Knight_)/,'').replace(/[.:_]/g,'').toLowerCase()]; if (k&&!L[k]) L[k]=o; }); return c.limbs=L; }
+const _nlQ=new THREE.Quaternion(), _nlW=new THREE.Quaternion(), _nlY=new THREE.Quaternion(), _nlV=new THREE.Vector3();
+function noeulPoseOff(c){ if (c.poseQ){ for (const [b,q] of c.poseQ) b.quaternion.copy(q); c.poseQ=null; } }
+function noeulPose(c,kind,t,yaw){
+  const L=noeulLimbs(c), out=c.poseQ=[]; _nlY.setFromAxisAngle(_nlV.set(0,1,0),yaw);
+  const turn=(k,x,z)=>{ const b=L[k]; if (!b) return; out.push([b,b.quaternion.clone()]); b.parent.getWorldQuaternion(_nlW); const iw=_nlW.clone().invert();
+    b.quaternion.premultiply(_nlW); if (z) b.quaternion.premultiply(_nlQ.setFromAxisAngle(_nlV.set(0,0,1).applyQuaternion(_nlY),z*Math.PI/180)); b.quaternion.premultiply(_nlQ.setFromAxisAngle(_nlV.set(1,0,0).applyQuaternion(_nlY),x*Math.PI/180)); b.quaternion.premultiply(iw); };
+  if (kind==='climb'){ const s=Math.sin(t); turn('La',-128+30*s,10); turn('Ra',-128-30*s,-10); turn('Lb',-18-14*s); turn('Rb',-18+14*s); turn('Lc',-46-26*s); turn('Rc',-46+26*s); turn('Ld',62+16*s); turn('Rd',62-16*s); }
+  else { const f=kind==='fall'; turn('La',f?-62:-34,f?34:24); turn('Ra',f?-62:-34,f?-34:-24); turn('Lc',f?-16:-42); turn('Rc',f?6:-10); turn('Ld',f?20:58); turn('Rd',f?22:34); }
+}
+function noeulBlob(b,air,p){ if (!b) return; if (b._y==null) b._y=b.position.y; b.position.y=air==='climb'?-60:b._y+(air?NL.api.floorAt(p.x,p.z,p.y)-p.y:0); }   // 발밑 그림자: 뛰는 동안에는 바닥에 그대로, 벽에 붙어 있을 때는 없어요
 /* 왼쪽 위 이름표: 지금 있는 곳 · 같이 있는 우리 반 친구 수 */
 function noeulHud(){
   const n=Object.keys(NL.rp).length, k=NL.zone+'|'+n+'|'+NL.cid; if (k===NL.hudKey) return; NL.hudKey=k;
@@ -298,14 +317,14 @@ function noeulNetOff(){
    - 똑바로 가는 동안은 친구 화면이 스스로 이어서 그려요(noeulGuess) → 어긋나기 시작할 때만, 늦어도 0.6초에 한 번
    - 가까이(30m)에 친구가 없으면 0.6초에 한 번 · 마을에 나 혼자면 2초에 한 번 · 가만히 있으면 30초에 한 번 */
 const NL_GUESS=.75;   // 새 소식이 없어도 이만큼(초)은 가던 대로 이어 그려요
-function noeulGuess(s,v,age,o){ const k=Math.max(0,Math.min(NL_GUESS,age)); o.x=s.x+v.vx*k; o.z=s.z+v.vz*k; return o; }
+function noeulGuess(s,v,age,o){ const k=Math.max(0,Math.min(NL_GUESS,age)); o.x=s.x+v.vx*k; o.z=s.z+v.vz*k; o.y=s.y==null?null:s.y+(v.vy||0)*k; return o; }
 function noeulVel(a,b,o){   // 받은 두 소식 a → b 로 빠르기 짐작하기 (받는 쪽과 보내는 쪽이 같은 셈을 써요)
-  let dts=a?(b.t-a.t)/100:9; if (dts<0) dts+=600; if (b.an===0||b.an===3||!(dts>.03&&dts<1.5)){ o.vx=o.vz=0; return o; }
+  let dts=a?(b.t-a.t)/100:9; if (dts<0) dts+=600; o.vy=b.an===5&&a&&a.an===5&&a.y!=null&&b.y!=null&&dts>.03&&dts<1.5?Math.max(-4,Math.min(4,(b.y-a.y)/dts)):0; if (b.an===0||b.an===3||!(dts>.03&&dts<1.5)){ o.vx=o.vz=0; return o; }
   o.vx=(b.x-a.x)/dts; o.vz=(b.z-a.z)/dts; const sp=Math.hypot(o.vx,o.vz); if (sp>12){ o.vx*=12/sp; o.vz*=12/sp; } return o; }
 const _nlG={x:0,z:0};
 function noeulSend(dt){
   if (!NL.cid||!fbDb) return; NL.sendT-=dt; if (NL.sendT>0) return; NL.sendT=.15;
-  const now=performance.now(), f=Math.round(Math.atan2(P.fx,P.fz)*100), an=NL.anim|0, body=[Math.round(P.x*10),Math.round(P.z*10),f,an].join(','), S=NL.sent, age=(now-NL.lastAt)/1000, t=Math.round(now/10)%60000;
+  const now=performance.now(), f=Math.round(Math.atan2(P.fx,P.fz)*100), an=NL.anim|0, hi=noeulHigh(an), body=[Math.round(P.x*10),Math.round(P.z*10),f,an].join(',')+(hi==null?'':','+Math.round(hi*10)), S=NL.sent, age=(now-NL.lastAt)/1000, t=Math.round(now/10)%60000;
   let d=1e9, n=0, away=0; for (const u in NL.rp){ const R=NL.rp[u]; if (!R||!R.st) continue; n++; const g=Math.hypot(R.st.x-P.x,R.st.z-P.z); d=Math.min(d,g); if (g>58) away++; }
   // 흩어져 있을 때만 구역으로 나눠 보내요 (모여 있으면 나눌수록 두 번 받게 되니 pl로만)
   NL.spread=NL.zOk!==false&&n>=3&&away/n>(NL.spread?.22:.34);
@@ -313,10 +332,10 @@ function noeulSend(dt){
   if (NL.spread&&body!==NL.plBody){ const g=(now-NL.plAt)/1000; if (g>=NL_SLOW-.02||g>1&&an===0) pl(); }   // 먼 친구들에게: 4초에 한 번, 멈췄으면 조금 일찍
   if (NL.lastSent&&S){
     if (body===NL.lastSent&&age<30) return;
-    if (an===S.an){
+    if (an===S.an&&(hi==null)===(S.y==null)){
       const slow=!n?2:d>30?.6:0; if (age<slow-.02) return;
       let df=(f-Math.round(S.f*100))/100; df=Math.abs(Math.atan2(Math.sin(df),Math.cos(df))); const g=noeulGuess(S,S,age,_nlG), far=Math.max(0,Math.min(28,d-6));   // 가장 가까운 친구가 멀수록 조금 덜 까다롭게 (6m 안에서는 16cm · 9도까지만 봐줘요)
-      if (age<.58&&df<.16+far*NL_LAX&&Math.hypot(g.x-P.x,g.z-P.z)<.16+far*NL_LAX) return;   // 친구 화면에서도 거의 같은 자리예요
+      if (age<.58&&df<.16+far*NL_LAX&&Math.hypot(g.x-P.x,g.z-P.z)<.16+far*NL_LAX&&(hi==null||Math.abs(g.y-hi)<.22+far*NL_LAX)) return;   // 친구 화면에서도 거의 같은 자리예요
     }
   }
   const still=body===NL.lastSent, b=noeulDec(t+','+body); noeulVel(S,b,b); NL.sent=b;
@@ -328,7 +347,9 @@ function noeulSend(dt){
   }
   const pi=noeulPi(), ps=JSON.stringify(pi); if (ps!==NL.lastPi){ NL.lastPi=ps; fbDb.ref(`village/${NL.cid}/pi/${myUid()}`).set(pi).catch(()=>{}); }   // 캐릭터 · 옷을 바꿨어요
 }
-function noeulDec(v){ const a=String(v).split(','); return {t:+a[0],x:+a[1]/10,z:+a[2]/10,f:+a[3]/100,an:+a[4]|0}; }
+function noeulDec(v){ const a=String(v).split(','); return {t:+a[0],x:+a[1]/10,z:+a[2]/10,f:+a[3]/100,an:+a[4]|0,y:a[5]==null||a[5]===''?null:+a[5]/10}; }
+/* 높이는 땅보다 높이 있을 때만 보내요. 뛰거나 떨어지는 동안은 뛰기 시작한 높이만 보내고, 포물선은 친구 화면이 스스로 그려요 */
+function noeulHigh(an){ const A=NL.api, a=A.air(), y=A.pos().y; return an===4||an===6?a.y0:a.on&&y>A.groundY(P.x,P.z)+.12?y:null; }
 function noeulRemoteNet(u,v){
   if (v==null||!NL.on||!NL.api) return; const st=noeulDec(v); if (!isFinite(st.x)||!isFinite(st.z)) return; let R=NL.rp[u];
   if (!R){ const info=NL.pi[u]; if (!info){ NL.piWait[u]=v; return; }   // 이름표가 아직 안 왔어요: 오면 만들어요
@@ -338,13 +359,19 @@ function noeulRemoteNet(u,v){
   noeulVel(R.st,st,R);
   // 멀리 있는 친구는 4초에 한 번만 소식이 와요 → 그동안 멈춰 있다 튀지 않게, 다음 소식이 올 때까지 천천히 걸어가게 그려요
   const far=Math.hypot(st.x-R.x,st.z-R.z); R.gl=gap>1.2&&far>1.2&&far<30?{x:R.x,z:R.z,at:now,T:st.an===0?Math.min(1.5,far/5):Math.min(NL_SLOW+.2,gap),f:Math.atan2(st.x-R.x,st.z-R.z)}:null;
+  if ((st.an===4||st.an===6)&&!(R.st&&R.st.an===st.an&&R.st.y===st.y)) R.airAt=now;
   R.st=st; R.raw=v; R.netAt=now;
 }
 function noeulRemoteMove(R,dt,now){   // 이번 프레임의 친구 자리 · 방향 (돌려주는 값: 빠르기)
   const s=R.st, ox=R.x, oz=R.z; let f=s.f;
   if (R.gl){ const g=R.gl, k=Math.min(1,(now-g.at)/1000/g.T); R.x=g.x+(s.x-g.x)*k; R.z=g.z+(s.z-g.z)*k; if (k<1) f=g.f; else R.gl=null; }
   else { const T=noeulGuess(s,R,R.netAt?(now-R.netAt)/1000:0,_nlG), dx=T.x-R.x, dz=T.z-R.z, d=Math.hypot(dx,dz), k=d>20?1:Math.min(1,dt*12,d>0?22*dt/d:1); R.x+=dx*k; R.z+=dz*k; }   // 순간이동은 바로, 그 밖에는 뛰어서 따라잡는 정도로
-  const df=f-R.f; R.f+=Math.atan2(Math.sin(df),Math.cos(df))*Math.min(1,dt*12); return Math.hypot(R.x-ox,R.z-oz)/Math.max(dt,1e-3);
+  const df=f-R.f; R.f+=Math.atan2(Math.sin(df),Math.cos(df))*Math.min(1,dt*12);
+  const A=NL.api, gy=A.groundY(R.x,R.z), y0=R.y==null?gy:R.y;   // 높이
+  if ((s.an===4||s.an===6)&&s.y!=null){ const t=(now-(R.airAt||now))/1000; R.y=Math.max(A.floorAt(R.x,R.z,y0),s.y+(s.an===4?7.6*t:0)-11*t*t); }
+  else { let y=gy; if (s.y!=null){ y=s.y+(R.vy||0)*Math.min(NL_GUESS,(now-R.netAt)/1000); if (s.an!==5){ const f=A.floorAt(R.x,R.z,s.y+.7); if (Math.abs(f-s.y)<1.4) y=f; } }
+    const d=y-y0; R.y=Math.abs(d)>9||s.y==null&&Math.abs(d)<.35?y:y0+d*Math.min(1,dt*13); }
+  return Math.hypot(R.x-ox,R.z-oz)/Math.max(dt,1e-3);
 }
 function noeulMakeRemote(u,info,st){
   const job=JOBS[info.job]?info.job:'knight', look={...DEFAULTS[job],...(info.look||{})}, own=typeof info.pk==='string'&&Object.prototype.hasOwnProperty.call(P2,info.pk)&&P2[info.pk].own&&P2[info.pk].base===job; let pk=own?info.pk:job, ch=null, R=null;
@@ -366,25 +393,27 @@ function noeulRemoteTick(dt){
   for (const u in NL.rp){ const R=NL.rp[u]; if (!R||!R.st) continue; const s=R.st;
     if (NL.reTry&&NL.reTry[u]&&now>NL.reTry[u]){ const want=NL.pi[u]&&NL.pi[u].pk; if (want&&P2[want]&&GL[P2[want].model]){ delete NL.reTry[u]; const raw=R.raw; noeulRemoveOne(u); noeulRemoteNet(u,raw); continue; } NL.reTry[u]=now+2500; }
     const mv=noeulRemoteMove(R,dt,now);
-    R.g.position.set(R.x,NL.api.groundY(R.x,R.z),R.z); R.ch.root.rotation.y=R.f;
+    R.g.position.set(R.x,R.y,R.z); R.ch.root.rotation.y=R.f; const air=NL_AIRN[s.an]||''; noeulBlob(R.g.userData.blob,air,R.g.position);
     R.g.visible=Math.hypot(R.x-P.x,R.z-P.z)<70; if (TG.on||R.tgK) tgDecor(R);
     if (!R.g.visible) continue;
     if (now>(R.fuT||0)){ R.fuT=now+600+Math.random()*300; noeulFuse(R.ch.root,R.fu||(R.fu={})); }   // 옷을 다 입었는지 · 바뀌었는지 가끔 보고 합쳐요
     const hi=s.an===3; if (hi&&!R.hi&&mv<.6){ noeulOnce(R.ch,R.ch.anim.actions.vwave?'vwave':'cheer',.2); noeulHi(R.g,2.45); } R.hi=hi;
-    const an=hi||mv<.25&&s.an===0?0:(s.an||1), D=P2[R.pk], own=D&&D.own, jog=an===1&&own&&D.walkRef&&R.ch.anim.actions&&R.ch.anim.actions.walk;
-    const ref=own?((jog?D.walkRef:D.runRef)*R.ks):0, ts=own&&ref?Math.min(D.runMax||2,Math.max(.3,Math.max(mv,.5)/ref)):(an===2?1.25:.9);
-    if (an){ if (R.ch.anim.lock) noeulStop(R.ch); R.fT=5+Math.random()*9; }
+    const an=hi||air==='climb'||(mv<.25&&(s.an===0||air))?0:(air?2:s.an||1), D=P2[R.pk], own=D&&D.own, jog=an===1&&own&&D.walkRef&&R.ch.anim.actions&&R.ch.anim.actions.walk;
+    const ref=own?((jog?D.walkRef:D.runRef)*R.ks):0, ts=(own&&ref?Math.min(D.runMax||2,Math.max(.3,Math.max(mv,.5)/ref)):(an===2?1.25:.9))*(air&&an?.35:1);
+    if (an||air){ if (R.ch.anim.lock) noeulStop(R.ch); R.fT=5+Math.random()*9; }
     else if (!R.ch.anim.lock&&(R.fT=(R.fT==null?8:R.fT)-dt)<=0){ R.fT=9+Math.random()*10; R.fid=noeulFidget(R.ch,R.fid); }   // 친구도 가만히 있으면 가끔 움직여요
     setBaseSynced(R.ch.anim,noeulClip(R.ch,an?(jog?'walk':'run'):'idle'),an?ts:1);
-    if (!R.ice) R.ch.mixer.update(dt);
+    if (!R.ice){ noeulPoseOff(R.ch); R.ch.mixer.update(dt); if (air&&R.ch.root.visible){ R.climbT=(R.climbT||0)+(air==='climb'?Math.max(Math.abs(R.vy||0),Math.min(3,mv))*dt*2.6:0); noeulPose(R.ch,air,R.climbT,R.f); } }
   }
 }
 
 /* ---------- 화면 단추 · 키 ---------- */
+function noeulJump(){ if (!NL.on||!NL.api||W.paused||W.state!=='play'||SPEC.on||tgHold()||NL.api.modalOpen()) return; if (NL.api.jump()){ NL.wave=0; try{ SFX.dodge(); }catch(e){} } }
 function noeulKey(e){
   const A=NL.api; if (!A) return false;
   if (A.modalOpen()) return e.code!=='Escape';
   if (tgKey(e)) return true;
+  if (e.code==='Space'){ noeulJump(); return true; }
   if (e.code==='KeyM'){ A.openMap(); return true; }
   if (e.code==='KeyV'){ A.toggleView(); return true; }
   if (e.code==='KeyT'){ A.tour(); return true; }
@@ -396,6 +425,7 @@ function noeulKey(e){
   return false;
 }
 (()=>{ const on=(id,fn)=>{ const b=document.getElementById(id); if (b) b.addEventListener('click',e=>{ e.stopPropagation(); if (NL.on&&NL.api) fn(NL.api); }); };
+  { const b=document.getElementById('nlJump'); if (b) b.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); noeulJump(); }); }
   on('nmMap',A=>A.openMap()); on('nmView',A=>A.toggleView()); on('nmTour',A=>A.tour()); on('nmHome',A=>{ A.home(); vlToast('🕰️ 시계탑 광장으로 왔어요'); }); on('nmHi',()=>noeulWave()); on('nmQ',A=>A.scenery()); on('nmQuest',A=>{ if (A.fest.ready()) A.quest(); else vlToast('축제 주민들이 오고 있어요. 잠시만요'); });
   const mini=document.getElementById('vlMini'); if (mini) mini.addEventListener('click',()=>{ if (NL.on&&NL.api) NL.api.openMap(); });
   // 손가락: 화면을 끌면 둘러보기 · 톡 누르면 그곳까지 걸어가요 · 두 손가락을 벌리거나 오므리면 가까이 · 멀리
@@ -430,7 +460,7 @@ function noeulShadeMake(){
    NS.mesh.matrixAutoUpdate=false;
 }
 function noeulShade(sc){
-  const on=QCUR!=='low'&&renderer.capabilities.isWebGL2&&knight&&knight.root.parent&&pg.visible, blob=pg.userData.nlBlob;
+  const on=QCUR!=='low'&&renderer.capabilities.isWebGL2&&knight&&knight.root.parent&&pg.visible&&!noeulAloft(), blob=pg.userData.nlBlob;
   if (!on){ noeulShadeOff(); return; }
   if (!NS.rt) noeulShadeMake(); if (NS.mesh.parent!==sc) sc.add(NS.mesh);
   if (!NS.sun||NS.sc!==sc){ NS.sc=sc; NS.sun=null; sc.traverse(o=>{ if (o.isDirectionalLight&&o.shadow&&o.shadow.camera&&o.shadow.camera.right>20) NS.sun=o; }); if (!NS.sun) return; }
@@ -446,4 +476,5 @@ function noeulShade(sc){
   if (key!==NS.key){ NS.key=key; const w=.95; for (let j=0,k=0;j<NS_GY;j++){ const t=j/(NS_GY-1), s=-.62+t*(len+1.0); for (let i=0;i<NS_GX;i++,k++){ const e=(i/(NS_GX-1)*2-1)*w, x=p.x+ux*s-uz*e, z=p.z+uz*s+ux*e; P.setXYZ(k,x,NL.api.groundY(x,z)+.022,z); U.setXY(k,i/(NS_GX-1),Math.max(0,Math.min(1,s/Math.max(.4,len)))); } } P.needsUpdate=U.needsUpdate=true; }
   const k=Math.min(1,S.intensity/1.3); NS.m.opacity=.62*k; NS.mesh.visible=k>.05; CH_U.uCSK.value=1; if (blob) blob.scale.setScalar(.36);
 }
+function noeulAloft(){ const A=NL.api; if (!NL.on||!A) return false; const a=A.air(); return a.on&&(!!a.climb||!!a.pull||A.pos().y>A.groundY(P.x,P.z)+1.5||a.g&&A.pos().y>A.groundY(P.x,P.z)+.15); }
 function noeulShadeOff(){ CH_U.uCSK.value=0; if (NS.mesh&&NS.mesh.parent) NS.mesh.parent.remove(NS.mesh); NS.key=''; NS.sun=null; if (pg.userData.nlBlob) pg.userData.nlBlob.scale.setScalar(.55); }

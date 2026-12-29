@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=20261229play2">
+<link rel="stylesheet" href="style.css?v=20261229jump">
 </head>
 <body>
 
@@ -70,12 +70,13 @@
 <div class="cf-oven" id="cfOven" hidden><div class="cfo-bar"><i class="cfo-g"></i><i class="cfo-b"></i><b class="cfo-n"></b></div><span class="cfo-t">바늘이 <b>금색</b>일 때 <kbd>스페이스</kbd> 또는 클릭!</span></div>
 <div class="cf-toast" id="cfToast"></div>
 <div id="cfBubs"></div>
-<div class="vl-hud card" id="vlHud" hidden><i class="nm-seal" data-nmico="compass"></i><span class="nm-name"><b><i class="nm-emo">🏡 </i>노을 마을</b><small id="nmZone"></small></span><span class="vl-keys">WASD 걷기 · Shift 달리기 · 바닥 클릭 자동 이동 · 드래그 둘러보기 · 휠 거리</span><button class="btn ghost small" id="vlLeave">로비로</button></div>
+<div class="vl-hud card" id="vlHud" hidden><i class="nm-seal" data-nmico="compass"></i><span class="nm-name"><b><i class="nm-emo">🏡 </i>노을 마을</b><small id="nmZone"></small></span><span class="vl-keys">WASD 걷기 · Shift 달리기 · 스페이스 점프 · 바닥 클릭 자동 이동 · 드래그 둘러보기 · 휠 거리</span><button class="btn ghost small" id="vlLeave">로비로</button></div>
 <canvas id="vlMini" width="160" height="160" hidden title="눌러서 마을 지도 열기 (M)"></canvas>
 <div class="nm-bar" id="nmBar" hidden><button id="nmQuest"><i data-nmico="book"></i>축제 조사 <kbd>J</kbd></button><button id="nmMap"><i data-nmico="view"></i>지도 <kbd>M</kbd></button><button id="nmView"><i data-nmico="flag"></i>위에서 <kbd>V</kbd></button><button id="nmTour"><i data-nmico="leaf"></i>풍경 <kbd>T</kbd></button><button id="nmPlay" hidden>🎈 놀이 시작</button><button id="nmHi"><i data-nmico="hand"></i>인사 <kbd>G</kbd></button><button id="nmHome"><i data-nmico="stage"></i>광장 <kbd>R</kbd></button><button id="nmQ" hidden><i data-nmico="gear"></i>시간 · 날씨 <kbd>Q</kbd></button></div>
 <div class="nm-count" id="nmCount" hidden><i data-nmico="users"></i><span></span></div>
 <section class="nm-qpanel" id="nm-qpanel" hidden><button id="nm-qtask"><span id="nm-qcounter"></span><strong id="nm-qtitle"></strong><span class="qmeter"><i id="nm-qtrack"></i></span></button><button id="nm-qwalk">다음 주민에게 걸어가기</button></section>
-<div class="nm-guide" id="nmGuide"><span><i>WASD</i>걷기</span><span><i>Shift</i>달리기</span><span><i>E</i>대화 · 들어가기</span><span><i>클릭</i>자동 이동</span><span><i>드래그</i>시점</span></div>
+<div class="nm-guide" id="nmGuide"><span><i>WASD</i>걷기</span><span><i>Shift</i>달리기</span><span><i>스페이스</i>점프</span><span><i>E</i>대화 · 들어가기</span><span><i>클릭</i>자동 이동</span><span><i>드래그</i>시점</span></div>
+<button id="nlJump" type="button">⤴ 점프</button>
 <div id="nm-pins" hidden></div>
 <div id="nm-curtain" hidden><section id="nm-modal" role="dialog" aria-modal="true" aria-labelledby="nm-title"><div class="head flex"><div><small id="nm-category"></small><h2 id="nm-title"></h2></div><button id="nm-close" aria-label="닫기"></button></div><div id="nm-body"></div></section></div>
 <div class="vl-clock" id="vlClock" hidden></div>
@@ -531,10 +532,10 @@
 <script src="js/04v-village.js?v=20261228fest"></script>
 <script src="js/04w-village-art.js?v=20261123p"></script>
 <script src="js/04x-village-env.js?v=20261228fest"></script>
-<script src="js/04n-noeul-map.js?v=20261229play"></script>
-<script src="js/04n-noeul.js?v=20261229play"></script>
-<script src="js/tg-host.js?v=20261229a"></script>
-<script src="js/04p-play.js?v=20261229b"></script>
+<script src="js/04n-noeul-map.js?v=20261229jump"></script>
+<script src="js/04n-noeul.js?v=20261229jump"></script>
+<script src="js/tg-host.js?v=20261229jump"></script>
+<script src="js/04p-play.js?v=20261229jump"></script>
 <script src="js/04f-field.js?v=20261201gg1"></script>
 <script src="js/04e-defense.js?v=20261129f1"></script>
 <script src="js/04i-island.js?v=20261129f1"></script>

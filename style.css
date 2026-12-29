@@ -1353,3 +1353,13 @@ body.spec #hurt,body.spec #touch>:not(#joy),body.spec .vl-prompt,body.spec .nm-q
 @media (pointer:coarse){ #specBar{left:calc(50% + 50px);max-width:calc(100vw - 180px)} }
 @media (pointer:coarse) and (orientation:portrait){ #specBar{left:8px;right:8px;bottom:166px;transform:none;width:auto;max-width:none;justify-content:center} }
 @media (max-width:560px){ #specBar{gap:5px;padding:6px 8px;font-size:13px}#specBar div{min-width:0;flex:1}#specBar button{padding:6px 9px;font-size:13px} }
+/* 마을: 점프 단추(손가락) · 놀이 안내 접기 · 힌트 방향 */
+#nlJump{display:none}
+@media (pointer:coarse){ body.nl:not(.spec) #nlJump{display:block;position:fixed;right:26px;bottom:88px;z-index:13;width:84px;height:84px;border-radius:50%;border:3px solid #f2ca7f;background:#10253ccc;color:#fff6dc;font:700 17px Jua,"Malgun Gothic",sans-serif;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none} body.nl #nlJump:active{background:#23406e} }
+@media (pointer:coarse) and (max-height:480px){ body.nl:not(.spec) #nlJump{width:70px;height:70px;font-size:15px;bottom:82px} }
+@media (pointer:coarse) and (max-width:560px) and (orientation:portrait){ body.nl:not(.spec) #nlJump{width:72px;height:72px;font-size:15px;right:18px;bottom:142px} }
+.tg-hud .m{transition:opacity .35s,transform .35s}.tg-hud .m.off{opacity:0;transform:translateY(-8px);visibility:hidden;transition:opacity .35s,transform .35s,visibility 0s .35s}
+.tg-edge{position:fixed;inset:0;z-index:11;pointer-events:none}.tg-edge i{position:absolute;transform:translate(-50%,-50%);font-style:normal;font-size:34px;filter:drop-shadow(0 0 7px #ffb300) drop-shadow(0 0 2px #7a4a00);animation:tgEdge .45s ease-in-out infinite alternate}.tg-edge i[hidden]{display:none}
+@keyframes tgEdge{to{transform:translate(-50%,-50%) scale(1.35)}}
+@media (pointer:coarse) and (max-width:820px) and (orientation:landscape){ body.nl:not(.spec) #nlJump{right:152px;bottom:86px} }
+@media (max-width:700px) and (orientation:landscape){ .tg-hud{top:82px;left:50%}.tg-props{max-width:calc(100vw - 200px)} }

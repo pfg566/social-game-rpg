@@ -3,7 +3,7 @@
    tagHost(상자, {db, cid:()=>학급, now:()=>서버 시각, say:알림}) → {refresh, off} */
 (()=>{
 const KIND={ice:{e:'🧊',n:'얼음땡',prep:8,d:'술래가 닿으면 얼고, 친구가 다가가 닿으면 풀려요. 모두 얼면 술래가 이겨요.'},
-            hide:{e:'🙈',n:'숨바꼭질',prep:35,d:'35초 동안 통 · 상자 · 덤불로 변신해 숨어요. 들키면 술래 편이 돼요.'}};
+            hide:{e:'🙈',n:'숨바꼭질',prep:35,d:'35초 동안 통 · 상자 · 덤불로 변신해 숨어요. 들키면 술래 편이 돼요. 벽 쪽으로 가면서 점프하면 모두 벽을 타고 지붕에 올라갈 수 있어요.'}};
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key0=t=>Math.round(t%1e10).toString(36);
 const CSS=`.tgh{display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.5}

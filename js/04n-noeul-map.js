@@ -2366,6 +2366,54 @@ function obstruction(x,z,pad,eye=-99){
  }
  return false;
 }
+/* ---------- 지붕 높이 지도: 점프 · 벽 타기에 써요 ----------
+   마을을 위에서 똑바로 내려다보며 건물 · 소품의 높이를 한 번 재 둬요 (0.15m 간격). 나무 · 풀 · 물 · 움직이는 것과 줄에 매단 얇은 장식은 빼요 */
+const ROOF_N=1600,ROOF_S=240/ROOF_N;
+let roofs=null,roofTry=0;
+function roofScan(){
+ if(roofs||roofTry>3)return roofs;
+ roofTry++;let got=0;
+ const N=ROOF_N/2,rt=new T.WebGLRenderTarget(N,N,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,format:T.RGBAFormat});
+ const cam=new T.OrthographicCamera(-60,60,60,-60,1,71),mat=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide,blending:T.NoBlending});
+ const px=new Uint8Array(N*N*4),H=new Int16Array(ROOF_N*ROOF_N).fill(-9900),keep=[],proxies=new Set(zones.map(z=>z.proxy).filter(Boolean)),styles=new Map(zones.map(z=>[z.g,z.style]));
+ const set=(o,v)=>{keep.push(o,o.visible,o.frustumCulled);o.visible=v};
+ const see=o=>{
+  if(o.isLight)return;
+  const style=styles.get(o),off=o.userData.keep||proxies.has(o)||o.isSprite||o.isPoints||o.isLine||style!=null&&style!==room;
+  if(off){set(o,false);return}
+  if(o.isMesh){
+   const m=Array.isArray(o.material)?o.material[0]:o.material;
+   if(o.userData.natc||o.isInstancedMesh||!m||m.transparent||m.isShaderMaterial||o.userData.noRoof){set(o,false);return}
+  }
+  set(o,true);if(o.isInstancedMesh)o.frustumCulled=false;o.children.forEach(see)
+ };
+ const old={rt:renderer.getRenderTarget(),bg:scene.background,om:scene.overrideMaterial,nu:renderer.shadowMap.needsUpdate,au:renderer.shadowMap.autoUpdate,al:renderer.getClearAlpha(),col:new T.Color()};renderer.getClearColor(old.col);
+ try{
+  scene.children.forEach(o=>{if(o!==VL.root&&!o.isLight)set(o,false)});see(VL.root);
+  scene.background=null;scene.overrideMaterial=mat;renderer.shadowMap.autoUpdate=renderer.shadowMap.needsUpdate=false;renderer.setClearColor(0xffffff,1);cam.up.set(0,0,-1);
+  for(let tz=0;tz<2;tz++)for(let tx=0;tx<2;tx++){
+   const cx=tx*120-60,cz=tz*120-60;cam.position.set(cx,60,cz);cam.lookAt(cx,0,cz);cam.updateMatrixWorld(true);
+   renderer.setRenderTarget(rt);renderer.clear();renderer.render(scene,cam);renderer.readRenderTargetPixels(rt,0,0,N,N,px);
+   for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+    const k=(j*N+i)*4,d=(px[k]/16777216+px[k+1]/65536+px[k+2]/256+px[k+3])/256;
+    if(d<.995){got++;H[(tz*N+N-1-j)*ROOF_N+tx*N+i]=Math.round((59-d*70)*100)}
+   }
+  }
+ }finally{
+  for(let i=0;i<keep.length;i+=3){keep[i].visible=keep[i+1];keep[i].frustumCulled=keep[i+2]}
+  scene.background=old.bg;scene.overrideMaterial=old.om;renderer.setRenderTarget(old.rt);renderer.setClearColor(old.col,old.al);renderer.shadowMap.needsUpdate=old.nu;renderer.shadowMap.autoUpdate=old.au;rt.dispose();mat.dispose()
+ }
+ if(got<9000)return null;   // 아직 그릴 수 없었어요 (그래픽 카드가 바쁠 때) → 다음에 다시 재요
+ // 얇은 것 지우기: 둘레 3칸의 가장 낮은 값 → 다시 가장 높은 값 (두께 0.45m가 안 되는 줄 · 장대는 사라져요)
+ const M=ROOF_N,B=new Int16Array(H.length),pass=(a,b,step,low)=>{for(let i=M;i<a.length-M;i++){const u=a[i-step],v=a[i],w=a[i+step];b[i]=low?(u<v?(u<w?u:w):(v<w?v:w)):(u>v?(u>w?u:w):(v>w?v:w))}};
+ pass(H,B,1,true);pass(B,H,M,true);pass(H,B,1,false);pass(B,H,M,false);
+ return roofs=H
+}
+function roofAt(x,z){
+ if(!roofs)return -99;
+ const i=Math.floor((x+120)/ROOF_S),j=Math.floor((z+120)/ROOF_S);
+ return i<0||j<0||i>=ROOF_N||j>=ROOF_N?-99:roofs[j*ROOF_N+i]/100
+}
 const folkSpots=[];   // 주민이 서 있는 자리 {x,z,r} (마을을 다 지은 뒤에 채워요)
 function busyAt(x,z,r=.316){
  for(const f of folkSpots)if((x-f.x)**2+(z-f.z)**2<(f.r+r)**2)return true;
@@ -6231,6 +6279,7 @@ const drive={v:0,walk:false,angle:0};
 function stopInput(){drive.v=0;for(const k in input)input[k]=false;ctl.stickX=ctl.stickY=0;}
 function walkTo(x,z,point=null){
  dismiss();stopInput();stopPath();const pos=pivot.position;
+ if(leap.on){toast('땅으로 내려온 뒤에 자동으로 걸어갈 수 있어요');return}
  if(point){point=landing(point);x=point.x;z=point.z}
  if(bound&&flatDist(x,z,bound.x,bound.z)>bound.r){toast('놀이 범위 밖이에요. 빛나는 울타리 안에서 놀아요');return}
  if(point&&flatDist(x,z,pos.x,pos.z)<2.34){arrive(point);return}
@@ -6242,7 +6291,7 @@ function walkTo(x,z,point=null){
 }
 
 function positionAt(x,z,a=0,pitch=.167,dist=9.4){
- stopPath();stopInput();
+ stopPath();stopInput();airOff();
  if(busyAt(x,z)){x=origin.x;z=origin.z;a=0}
  place(pivot,x,z,a+PI);
  const v=ctl.view;Object.assign(ctl,{yaw:a,pitch,dist,camD:dist,view:false});if(v)resize();
@@ -6265,18 +6314,201 @@ function stay(){if(!(gl.locked&&gl.locked()))return false;dismiss();toast('🏃 
 function jump(s){if(stay())return;dismiss();arrive(s)}
 
 let bound=null;   // 마을 놀이 중 돌아다닐 수 있는 둥근 범위 {x,z,r}
+/* ---------- 점프 · 벽 타기 ----------
+   땅에서 걸을 때는 예전과 똑같이 벽 상자(boundaries)만 봐요. 뛰거나 높은 곳에 있을 때(leap.on)는 벽의 진짜 높이까지 봐서,
+   벽보다 높으면 지나가고 지붕 · 통 · 가판대 위에 설 수 있어요. 벽 타기는 gl.climb()일 때(숨바꼭질)만 돼요 */
+const STEP=.36,GRAV=22,JUMP=7.6,HANG=.33;
+const leap={on:false,g:true,up:0,climb:null,pull:null,y0:0,k:'',vx:0,vz:0,push:0,no:0,again:0,stuck:0};
+let bodies=[];   // 변신해서 가만히 있는 친구 (진짜 물건처럼 부딪혀요) {x,z,r,y,h}
+function airOff(){leap.on=false;leap.g=true;leap.up=0;leap.climb=leap.pull=null;leap.k='';leap.push=leap.no=leap.again=leap.stuck=0}
+// 벽 상자 b의 꼭대기 높이: 높이 지도에 건물이 있으면 그 지붕, 없으면(나무 · 놓아둔 물건) 상자 높이
+function wallTop(b,x,z){
+ const base=b.y+b.h;
+ if(!roofs||b.tmp){wallTop.real=!!b.tmp;return base}
+ const u=x-b.x,v=z-b.z;let best=-99;
+ if(inWall(b,x,z,-.1))best=roofAt(x,z);   // 벽 안쪽(지붕 위)이면 바로 그 자리의 높이
+ else if(b.r){
+  const d=Math.hypot(u,v)||1e-6;
+  for(const q of [.12,.4]){const k=Math.min(d,Math.max(0,b.r-q))/d;best=Math.max(best,roofAt(b.x+u*k,b.z+v*k))}
+ }else{
+  const p=b.c*u-b.s*v,q=b.s*u+b.c*v;
+  for(const k of [.15,.5]){
+   const w=Math.max(0,b.w-k),d=Math.max(0,b.d-k),P=clamp(p,-w,w),Q=clamp(q,-d,d);
+   best=Math.max(best,roofAt(b.x+b.c*P+b.s*Q,b.z-b.s*P+b.c*Q))
+  }
+ }
+ wallTop.real=best>b.y+.35;
+ return wallTop.real?best:base
+}
+function inWall(b,x,z,pad){const u=x-b.x,v=z-b.z;return b.r?u*u+v*v<(b.r+pad)**2:Math.abs(b.c*u-b.s*v)<b.w+pad&&Math.abs(b.s*u+b.c*v)<b.d+pad}
+function solidAt(x,z,y,pad=.316){
+ for(const b of cells.get(Math.floor(x/8)*1000+Math.floor(z/8))||[]){
+  if(b.overhang||!inWall(b,x,z,pad))continue;
+  if(wallTop(b,x,z)>y+STEP)return b;
+ }
+ return null
+}
+function wetAt(x,z,r=.316){
+ return x*x+z*z>RADIUS**2||vlInPond(x,z,r+.1)||(z>44&&riverEdge(x,z)<1.47&&!bridgeAt(x,z)&&!(x>15.3&&x<28.7&&z<54.2))||
+  (x>16&&x<36&&z<-6.8&&inStream(x,z,r+.18)&&!bridgeOfCreek(x,z))
+}
+function airBusy(x,z,y){
+ for(const f of folkSpots)if((x-f.x)**2+(z-f.z)**2<(f.r+.316)**2&&y<groundY(x,z)+1.75)return true;
+ return !!solidAt(x,z,y)||wetAt(x,z)
+}
+// 발이 y에 있을 때 디딜 수 있는 가장 높은 바닥
+function floorAt(x,z,y){
+ let f=groundY(x,z);const lim=y+STEP+.03,h=roofAt(x,z);if(h<=lim&&h>f)f=h;
+ for(const b of cells.get(Math.floor(x/8)*1000+Math.floor(z/8))||[]){
+  if(b.overhang||!inWall(b,x,z,0))continue;
+  const t=wallTop(b,x,z);if(t<=lim&&t>f)f=t;
+ }
+ return f
+}
+function canGo(p,x,z){
+ if(leap.on?airBusy(x,z,p.y):busyAt(x,z))return false;
+ for(const b of bodies){
+  const d=(x-b.x)**2+(z-b.z)**2;
+  if(d<(b.r+.3)**2&&d<(p.x-b.x)**2+(p.z-b.z)**2&&p.y<b.y+b.h-.15&&p.y>b.y-1.5)return false;
+ }
+ return true
+}
+function jumpNow(){
+ const p=pivot.position;
+ if(leap.pull||ctl.view||!pop.hidden)return false;
+ if(leap.climb){   // 벽을 차고 뛰어내리기
+  const c=leap.climb;leap.climb=null;leap.on=true;leap.g=false;leap.up=5.4;leap.y0=p.y;leap.k='jump';leap.vx=c.nx*3.6;leap.vz=c.nz*3.6;leap.push=.34;leap.no=.45;return true
+ }
+ if(leap.on&&!leap.g)return false;
+ roofScan();leap.on=true;leap.g=false;leap.up=JUMP;leap.y0=p.y;leap.k='jump';leap.no=0;leap.stuck=0;return true
+}
+// 앞에 탈 수 있는 벽이 있나요? (나무 줄기 · 물은 못 타요)
+function gripAt(p,dx,dz){
+ for(const f of [.12,.3]){
+  const x=p.x+dx*f,z=p.z+dz*f,y=p.y+.25+STEP;
+  for(const b of cells.get(Math.floor(x/8)*1000+Math.floor(z/8))||[]){
+   if(b.overhang||!inWall(b,x,z,.316))continue;
+   const top=wallTop(b,x,z);if(top<=y||!wallTop.real&&b.h>2.4||b.r&&b.r<.9&&top-b.y>2.4)continue;   // 나무 · 가로등 같은 가는 기둥은 못 타요
+   // 벽 바깥에 서 있으면 벽면을 똑바로 보고, 지붕 위의 가파른 곳이면 가던 쪽을 봐요
+   let nx=-dx,nz=-dz,out=false;const u=p.x-b.x,v=p.z-b.z;
+   if(b.r){const d=Math.hypot(u,v);if(d>b.r-.05){nx=u/d;nz=v/d;out=true}}
+   else{
+    const P=b.c*u-b.s*v,Q=b.s*u+b.c*v,ow=Math.abs(P)-b.w,od=Math.abs(Q)-b.d;
+    if(Math.max(ow,od)>-.05){const a=ow>od?Math.sign(P):0,c=ow>od?0:Math.sign(Q);nx=b.c*a+b.s*c;nz=-b.s*a+b.c*c;out=true}
+   }
+   if(nx*dx+nz*dz<-.35)return {b,nx,nz,out,top}   // 비스듬히 스칠 때는 잡지 않아요
+  }
+ }
+ return null
+}
+function grab(g){leap.on=true;leap.g=false;leap.up=0;leap.k='climb';leap.climb=g;leap.push=0;drive.v=0;stopPath()}
+function wishDir(inp){const x=inp&&inp.x||0,z=inp&&inp.z||0,L=Math.hypot(x,z);if(L<.2)return null;const s=Math.sin(ctl.yaw),c=Math.cos(ctl.yaw);return [(c*x+s*z)/L,(c*z-s*x)/L]}
+function turnTo(yaw,dt,k=14){const d=yaw-pivot.rotation.y;pivot.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*(1-Math.exp(-k*dt))}
+function climbTick(dt,inp){
+ const c=leap.climb,p=pivot.position;
+ if(!(gl.climb&&gl.climb())){leap.climb=null;leap.g=false;leap.up=0;leap.y0=p.y;leap.k='fall';return 0}
+ turnTo(heading(-c.nx,-c.nz),dt);
+ const v=clamp(gl.speed(true)*.5,1.3,3.4),up=-(inp.z||0),side=inp.x||0;let moved=0;
+ if(c.out){   // 벽에서 한 뼘 떨어져 붙어 있기
+  const b=c.b,u=p.x-b.x,w=p.z-b.z,d=b.r?Math.hypot(u,w)-b.r:c.nx*u+c.nz*w-(Math.abs(b.c*c.nx-b.s*c.nz)>.7?b.w:b.d),k=(HANG-d)*Math.min(1,dt*12);
+  if(Math.abs(d)<1.2){p.x+=c.nx*k;p.z+=c.nz*k}
+  if(!b.r){   // 모서리에 매달렸으면 벽 안쪽으로 조금 옮겨 붙어요
+   const P=b.c*u-b.s*w,Q=b.s*u+b.c*w,f=Math.abs(b.c*c.nx-b.s*c.nz)>.7,L=Math.max(0,(f?b.d:b.w)-.5),q=f?Q:P,m=clamp(clamp(q,-L,L)-q,-dt*4,dt*4);
+   if(m){p.x+=f?b.s*m:b.c*m;p.z+=f?b.c*m:-b.s*m}
+  }
+ }
+ if(Math.abs(side)>.3){   // 옆으로
+  const s=Math.sin(ctl.yaw),q=Math.cos(ctl.yaw),tx=-c.nz,tz=c.nx,sg=Math.sign((q*tx-s*tz)||1)*Math.sign(side),l=sg*v*.75*Math.abs(side)*dt,x=p.x+tx*l,z=p.z+tz*l;
+  const f=solidAt(x-c.nx*.45,z-c.nz*.45,p.y+.3),hit=solidAt(x,z,p.y,.2);
+  if(f&&!hit&&!wetAt(x,z)&&(!bound||flatDist(x,z,bound.x,bound.z)<bound.r)){
+   p.x=x;p.z=z;c.b=f;moved=v*.75;
+   if(f.r&&c.out){const u=x-f.x,w=z-f.z,d=Math.hypot(u,w)||1;c.nx=u/d;c.nz=w/d}
+  }
+ }
+ const fx=p.x-c.nx*.5,fz=p.z-c.nz*.5;let top=wallTop(c.b,fx,fz);
+ for(const b of cells.get(Math.floor(fx/8)*1000+Math.floor(fz/8))||[])if(!b.overhang&&inWall(b,fx,fz,0))top=Math.max(top,wallTop(b,fx,fz));
+ if(!c.out)top=Math.max(roofAt(fx,fz),roofAt(p.x-c.nx*.3,p.z-c.nz*.3));
+ if(Math.abs(up)>.25){
+  const y=p.y+up*v*dt;moved=v;
+  if(up<0){
+   const f=floorAt(p.x,p.z,p.y);
+   if(y<=f){p.y=f;leap.climb=null;leap.g=true;leap.k='';leap.no=.3;return 0}
+   p.y=y
+  }else if(y>=top-1.05){   // 손이 꼭대기에 닿았어요: 지붕 위로 올라서기
+   for(const l of [.85,.6,1.15,.45]){
+    const x=p.x-c.nx*l,z=p.z-c.nz*l,Y=floorAt(x,z,top+1.9);
+    if(Y<p.y-.2||airBusy(x,z,Y))continue;
+    const eave=roofAt(p.x,p.z)>p.y+.4||roofAt(p.x+c.nx*.3,p.z+c.nz*.3)>p.y+.4;
+    leap.climb=null;leap.pull={t:0,T:eave?.55:.42,x:p.x,y:p.y,z:p.z,X:x,Y,Z:z,nx:c.nx,nz:c.nz,out:eave?.62:0};return v
+   }
+   moved=0
+  }else p.y=y
+ }
+ return moved
+}
+function pullTick(dt){
+ const a=leap.pull,p=pivot.position;a.t+=dt;const k=Math.min(1,a.t/a.T),h=smooth(k,.35,1),o=Math.sin(PI*Math.min(1,k*1.25))*a.out;
+ p.set(mix(a.x,a.X,h)+a.nx*o,mix(a.y,a.Y,smooth(k,0,.78)),mix(a.z,a.Z,h)+a.nz*o);
+ if(k>=1){leap.pull=null;leap.g=true;leap.k='';leap.up=0;leap.again=.5;p.y=a.Y}
+ return 1
+}
+// 매 프레임: 떨어지기 · 내려서기 · 지붕 위 걷기
+function airTick(dt,inp){
+ const p=pivot.position,dir=wishDir(inp);
+ leap.no=Math.max(0,leap.no-dt);leap.again=Math.max(0,leap.again-dt);
+ if(!leap.on||leap.climb||leap.pull)return;
+ const free=gl.climb&&gl.climb()&&dir&&!leap.no;
+ if(leap.g){
+  const f=floorAt(p.x,p.z,p.y);
+  if(f<p.y-.55){leap.g=false;leap.up=0;leap.y0=p.y;leap.k='fall';return}
+  p.y=Math.abs(f-p.y)<.02?f:p.y+(f-p.y)*Math.min(1,dt*18);
+  if(f<=groundY(p.x,p.z)+.03&&!busyAt(p.x,p.z)){airOff();p.y=groundY(p.x,p.z);return}
+  if(wetAt(p.x,p.z)){unstick(p);return}
+  if(free&&leap.again){const g=gripAt(p,...dir);if(g)grab(g)}
+  return
+ }
+ if(leap.push>0){leap.push-=dt;move(pivot,leap.vx*dt,leap.vz*dt,dt,false)}
+ leap.up=Math.max(-24,leap.up-GRAV*dt);
+ const y=p.y+leap.up*dt;
+ if(leap.up<=0){
+  const f=floorAt(p.x,p.z,Math.max(y,p.y-.3));
+  if(y<=f){p.y=f;leap.g=true;leap.up=0;leap.k='';leap.again=.25;drive.v*=.9}else p.y=y
+ }else p.y=y;
+ const low=groundY(p.x,p.z);if(p.y<low){p.y=low;if(!leap.g){leap.g=true;leap.up=0;leap.k=''}}   // 뛰면서 비탈로 들어갔어요
+ if(!leap.g){
+  if(free&&(leap.up<JUMP-2.6)){const g=gripAt(p,...dir);if(g){grab(g);return}}
+  // 떨어지다 벽에 스치면 옆으로 살짝 밀어내요 (벽 속에 끼지 않게)
+  const b=solidAt(p.x,p.z,p.y,.3);if(b)shoveOut(p,b,dt*5)
+ }else if(p.y<=groundY(p.x,p.z)+.04){
+  if(!busyAt(p.x,p.z)){airOff();p.y=groundY(p.x,p.z)}else{const b=solidAt(p.x,p.z,p.y,.32);if(b)shoveOut(p,b,.34);if((leap.stuck+=1)>3)unstick(p)}
+ }
+}
+function shoveOut(p,b,most){
+ const u=p.x-b.x,v=p.z-b.z;
+ if(b.r){const d=Math.hypot(u,v)||1e-3,k=clamp(b.r+.325-d,0,most);p.x+=u/d*k;p.z+=v/d*k;return}
+ const P=b.c*u-b.s*v,Q=b.s*u+b.c*v,ow=b.w+.325-Math.abs(P),od=b.d+.325-Math.abs(Q),a=ow<od?Math.sign(P||1)*clamp(ow,0,most):0,c=ow<od?0:Math.sign(Q||1)*clamp(od,0,most);
+ p.x+=b.c*a+b.s*c;p.z+=-b.s*a+b.c*c
+}
+function unstick(p){   // 그래도 끼었으면 가장 가까운 빈자리로
+ for(let r=.3;r<9;r+=.3)for(let i=0;i<16;i++){const x=p.x+Math.sin(i*PI/8)*r,z=p.z+Math.cos(i*PI/8)*r;if(!busyAt(x,z)){p.x=x;p.z=z;airOff();p.y=groundY(x,z);return}}
+ airOff();place(pivot,origin.x,origin.z)
+}
 function move(o,dx,dz,dt,face=true){
  const p=o.position,x0=p.x,z0=p.z,N=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.105));
  for(let j=0;j<N;j++){
-  if(!busyAt(p.x+dx/N,p.z+dz/N)){p.x+=dx/N;p.z+=dz/N;continue}
-  if(!busyAt(p.x+dx/N,p.z))p.x+=dx/N;
-  if(!busyAt(p.x,p.z+dz/N))p.z+=dz/N;
+  const high=leap.on&&leap.g?p.y:0;
+  if(canGo(p,p.x+dx/N,p.z+dz/N)){p.x+=dx/N;p.z+=dz/N}
+  else{
+   if(canGo(p,p.x+dx/N,p.z))p.x+=dx/N;
+   if(canGo(p,p.x,p.z+dz/N))p.z+=dz/N;
+  }
+  if(leap.on&&leap.g){const f=floorAt(p.x,p.z,p.y);if(f>high)p.y=f}   // 지붕 비탈을 한 걸음씩 올라가요
  }
  if(face&&Math.abs(dx)+Math.abs(dz)>.00004){
   const d=heading(dx,dz)-o.rotation.y;o.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*(1-Math.exp(-17*dt));
  }
- if(bound){const d=flatDist(p.x,p.z,bound.x,bound.z);if(d>bound.r){const k=bound.r/d,x=bound.x+(p.x-bound.x)*k,z=bound.z+(p.z-bound.z)*k;if(!busyAt(x,z)){p.x=x;p.z=z}else{p.x=x0;p.z=z0}}}
- p.y=groundY(p.x,p.z);return flatDist(p.x,p.z,x0,z0)/dt;
+ if(bound){const d=flatDist(p.x,p.z,bound.x,bound.z);if(d>bound.r){const k=bound.r/d,x=bound.x+(p.x-bound.x)*k,z=bound.z+(p.z-bound.z)*k;if(leap.on?!airBusy(x,z,p.y):!busyAt(x,z)){p.x=x;p.z=z}else{p.x=x0;p.z=z0}}}
+ if(!leap.on)p.y=groundY(p.x,p.z);return flatDist(p.x,p.z,x0,z0)/dt;
 }
 function step(dt,inp){
  const p=pivot.position;
@@ -6331,6 +6563,13 @@ function step(dt,inp){
 }
 
 // A non-rendered pivot keeps the source map's camera paths and collision clearances.
+function camHit(x,z,h){
+ for(const b of cells.get(Math.floor(x/8)*1000+Math.floor(z/8))||[]){
+  if(b.overhang||!inWall(b,x,z,.2))continue;
+  if(wallTop(b,x,z)>h-.05)return true;
+ }
+ return false
+}
 function camTick(dt){
  const {x,y,z}=pivot.position;
  P.x=x;P.z=z;
@@ -6340,10 +6579,10 @@ function camTick(dt){
  }else{
   const a=ctl.yaw,b=ctl.pitch;
   const dx=Math.sin(a)*Math.cos(b),dz=Math.cos(a)*Math.cos(b),dy=Math.sin(b);
-  let d=ctl.dist;
+  let d=ctl.dist;const high=leap.on&&roofs&&y>groundY(x,z)+.3;
   for(let k=.42;k<d;k+=.21){
    const u=x+k*dx,v=z+k*dz,h=y+1.23+dy*k;
-   if((obstruction(u,v,.29,h)||terrain(u,v)>h-.26)){d=Math.max(.46,k-.33);break}
+   if((high?camHit(u,v,h):obstruction(u,v,.29,h))||terrain(u,v)>h-.26){d=Math.max(.46,k-.33);break}
   }
   ctl.camD=Math.min(d,ctl.camD+(d-ctl.camD)*(1-Math.exp(-7.1*dt)));
   const D=ctl.camD;
@@ -6467,7 +6706,7 @@ function travelPanel(s){
   button('다른 목적지 고르기',mapPanel,'subtle','view')+'</div><p class="hint">'+how('이동 키를 누르면','왼쪽 아래 조이스틱을 움직이면')+' 자동 걷기를 멈춰요.</p></div></div>');
  const target=$('routeMap');if(target.getContext)routePreview(target.getContext('2d'),pts,s)
 }
-function toggleView(){if(!ctl.view&&stay())return;ctl.view=!ctl.view;resize();toast(ctl.view?'🔭 위에서 내려다보기 · '+how('V 키로','‘위에서’를 한 번 더 누르면')+' 돌아가기':'🚶 마을 산책 시점')}
+function toggleView(){if(!ctl.view&&(stay()||leap.on&&(toast('땅으로 내려온 뒤에 볼 수 있어요'),true)))return;ctl.view=!ctl.view;resize();toast(ctl.view?'🔭 위에서 내려다보기 · '+how('V 키로','‘위에서’를 한 번 더 누르면')+' 돌아가기':'🚶 마을 산책 시점')}
 function photo(){
  photograph=!photograph;$('game').hidden=photograph;
  if(!photograph)$('screen').focus();
@@ -7024,7 +7263,9 @@ let lastQ='';
 function tick(dt,inp){
  dt=Math.min(.06,Math.max(0,dt));worldClock+=dt;
  if(gQual()!==lastQ){lastQ=gQual();quality()}
- const sp=inp&&!inp.hold&&pop.hidden?step(dt,inp):(stopInput(),0);
+ const go=inp&&!inp.hold&&pop.hidden;
+ const sp=leap.pull?pullTick(dt):leap.climb?climbTick(dt,go?inp:{}):go?step(dt,inp):(stopInput(),0);
+ airTick(dt,go?inp:null);
  camTick(dt);atmosphere(dt,worldClock);updateHud(performance.now());Festival.tick(dt);
  return sp||0;
 }
@@ -7040,29 +7281,86 @@ function drag(dx,dy){if(ctl.view){ctl.view=false;resize()}ctl.yaw-=dx*.006;ctl.p
 function wheel(s){if(ctl.view){ctl.view=false;resize()}ctl.dist=clamp(ctl.dist+s*.8,2.4,16)}
 /* 숨바꼭질 변신: 마을에 진짜로 놓여 있는 것과 똑같은 모양 · 재질이라 섞이면 헷갈려요 */
 const DISGUISE=['barrel','crate','crates','pot','planter','bush','flower','rock'];
-function natLone(name,k){
+function natLone(name,k,v=0){
  const g=new T.Group();
  (VL.nat[name]||[]).forEach(pt=>{
   let like=null;scene.traverse(o=>{if(!like&&o.isInstancedMesh&&o.geometry===pt.geo&&o.userData.natc)like=o});if(!like)return;
   const m=new T.InstancedMesh(pt.geo,like.material,1);m.setMatrixAt(0,new T.Matrix4().makeScale(k,k,k).multiply(pt.m));
-  if(like.instanceColor){const c=like.userData.natc.col;let j=0;for(let i=0;i<c.length;i+=3)if(c[i+1]>c[i]*1.25){j=i;break}m.setColorAt(0,new T.Color(c[j],c[j+1],c[j+2]))}   // 초록 잎으로
+  if(like.instanceColor){   // 마을 덤불에 많은 색 가운데 초록 잎으로 (v마다 조금씩 달라요)
+   const c=like.userData.natc.col,L=[];for(let i=0;i<c.length&&L.length<24;i+=3)if(c[i+1]>c[i]*1.25)L.push(i);
+   const q=L.length?L[v*7%L.length]:0;m.setColorAt(0,new T.Color(c[q],c[q+1],c[q+2]))
+  }
   m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.customDepthMaterial=like.customDepthMaterial;g.add(m)
  });
  return g
 }
-function disguise(kind){
- const g=new T.Group(),nc=VL_COLL.length,na=VL_AO.length;
+// 크기는 마을에 있는 진짜 것들의 가운데쯤으로, v(0~3)마다 조금씩 달라요
+const PROP_K={bush:[.53,.46,.6,.5],flower:[.51,.45,.58,.48],rock:[.55,.47,.62,.52]},PROP_S=[1,.94,1.05,.98];
+const PROP_R={barrel:[.48,1],crate:[.5,.85],crates:[.72,1.24],pot:[.38,.8],planter:[.5,.55],rock:[.5,.8]};   // 부딪히는 반지름 · 높이 (덤불은 진짜처럼 지나갈 수 있어요)
+function propInto(g,kind,v=0){
+ const nc=VL_COLL.length,na=VL_AO.length;
  if(kind==='barrel')vlBarrel(0,0,g,1.05);
  else if(kind==='crate')crate(g,0,0,0,.95,.85,.9,.2);
  else if(kind==='crates'){crate(g,-.36,0,0,.72,.7,.7,.12);crate(g,.42,0,.08,.66,.6,.66,-.2);crate(g,-.02,.68,.02,.62,.56,.6,.35)}
- else if(kind==='pot')flowerPot(g,0,0,0,.42);
+ else if(kind==='pot')flowerPot(g,0,0,0,.42,...[[],['#225762','#ed7d68'],['#7a4a2a','#ffdc55'],['#934539','#f6bec4']][v%4]);
  else if(kind==='planter')planter(g,0,.15,0,1.6);
- else if(kind==='bush')g.add(natLone('Bush_Common',.78));
- else if(kind==='flower')g.add(natLone('Bush_Common_Flowers',.74));
- else g.add(natLone(VL.nat.Rock_Medium_1?'Rock_Medium_1':Object.keys(VL.nat).find(n=>/^Rock/.test(n)),.44));
+ else if(kind==='bush')g.add(natLone('Bush_Common',PROP_K.bush[v%4],v));
+ else if(kind==='flower')g.add(natLone('Bush_Common_Flowers',PROP_K.flower[v%4],v));
+ else{const L=Object.keys(VL.nat).filter(n=>/^Rock_Medium/.test(n));g.add(natLone(L[v%L.length],PROP_K.rock[v%4]))}
+ if(!PROP_K[kind])g.scale.setScalar(PROP_S[v%4]);
  VL_COLL.length=nc;VL_AO.length=na;
+}
+function disguise(kind,v=0){
+ const g=new T.Group(),a=new T.Group();g.add(a);propInto(a,kind,v);
  batch(g);g.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
  return g
+}
+/* 숨바꼭질 가짜 물건: 판마다 벽 옆 · 길가(가끔 지붕 위)에 통 · 상자 · 화분 · 화단을 새로 놓아요
+   시작 시각을 씨앗으로 써서, 따로 주고받지 않아도 모두의 화면에서 같은 자리에 놓여요 */
+function decoys(seed,R){
+ roofScan();if(!route.grid)route.grid=grid();
+ let q=Math.abs(Math.floor(seed))%2147483646+1;const rnd=()=>(q=q*48271%2147483647)/2147483647;
+ const far=R?R-1.5:76,want=!R?58:R<45?28:38,high=!R?8:R<45?3:6,list=[],boxes=[],quad=[0,1,2,3].map(()=>new T.Group());
+ // 광장에서 걸어갈 수 있는 칸
+ const old=route.grid,a=old.slice(),seen=new Uint8Array(a.length),at=(x,z)=>(Math.round(z)+120)*gridW+Math.round(x)+120,Q=[at(origin.x,origin.z)];seen[Q[0]]=1;
+ for(let i=0;i<Q.length;i++)for(const d of [1,-1,gridW,-gridW]){const k=Q[i]+d;if(k>=0&&k<a.length&&!seen[k]&&!old[k]){seen[k]=1;Q.push(k)}}
+ const add=(kind,x,y,z,ang,v)=>{
+  const g=new T.Group();propInto(g,kind,v);const box=new T.Group();box.add(g);box.position.set(x,y,z);box.rotation.y=ang;quad[(x>plaza.x?1:0)+(z>plaza.z?2:0)].add(box);
+  const [r,h]=PROP_R[kind];
+  if(kind==='planter')rectWall(x,z,1.6,.46,ang,h);else circleWall(x,z,r,h);
+  const b=boundaries[boundaries.length-1];b.tmp=true;b.y=y;boxes.push(b);list.push({kind,x,y,z,r})
+ };
+ const roomy=(x,z)=>{let n=0;for(let i=0;i<8;i++)if(!busyAt(x+1.4*Math.sin(i*PI/4),z+1.4*Math.cos(i*PI/4),.3))n++;return n};
+ const lone=(x,z,d)=>!list.some(p=>flatDist(x,z,p.x,p.z)<d)&&!pois.some(p=>flatDist(x,z,p.x,p.z)<2.7)&&!folkSpots.some(f=>flatDist(x,z,f.x,f.z)<2);
+ const kinds=['barrel','crate','pot','crates','barrel','planter','crate','pot'];
+ for(let i=0,n=0;i<9000&&n<want;i++){
+  const A=rnd()*TAU,D=Math.sqrt(rnd())*far,kind=kinds[n%8],rr=kind==='planter'?.26:PROP_R[kind][0];
+  let x=plaza.x+Math.sin(A)*D,z=plaza.z+Math.cos(A)*D,ang=rnd()*TAU;
+  if(D<6.5||x*x+z*z>112*112||!seen[at(x,z)]||busyAt(x,z,.74)||wetAt(x,z,1)||!lone(x,z,n%3?2.3:1.35))continue;
+  if(onRoad(x,z,.35)&&!onRoad(x,z,.35,true))continue;   // 집 문 앞 길은 비워 둬요
+  const b=(cells.get(Math.floor(x/8)*1000+Math.floor(z/8))||[]).find(b=>!b.overhang&&!b.tmp&&b.h>.9&&inWall(b,x,z,1.3));
+  if(b&&!b.r){   // 벽에 붙여 놓기
+   const u=x-b.x,v=z-b.z,P=b.c*u-b.s*v,S=b.s*u+b.c*v,side=Math.abs(P)-b.w>Math.abs(S)-b.d,p=side?Math.sign(P)*(b.w+rr+.06):P,s=side?S:Math.sign(S)*(b.d+rr+.06);
+   x=b.x+b.c*p+b.s*s;z=b.z-b.s*p+b.c*s;ang=b.a+(side?PI/2:0)+(kind==='planter'?0:(rnd()-.5)*.7);
+   if(obstruction(x,z,rr-.03)||!lone(x,z,1.3))continue
+  }else if(!b&&!(onRoad(x,z,1)&&!onRoad(x,z,.1)))continue;   // 벽도 길가도 아니면 어색해요
+  if(roomy(x,z)<4)continue;
+  add(kind,x,groundY(x,z)-.025,z,ang,Math.floor(rnd()*4));n++
+ }
+ for(let i=0,n=0;i<6000&&n<high;i++){   // 지붕 · 가판대 위의 평평한 곳 (노을뜰은 사람마다 꾸민 모양이 달라서 빼요)
+  const A=rnd()*TAU,D=Math.sqrt(rnd())*far,K=Math.floor(rnd()*3),v=Math.floor(rnd()*4),ang=rnd()*TAU,x=plaza.x+Math.sin(A)*D,z=plaza.z+Math.cos(A)*D,h=roofAt(x,z);
+  if(h<groundY(x,z)+1.7||flatDist(x,z,-63,37)<17||wetAt(x,z)||!lone(x,z,4)||[[.5,0],[-.5,0],[0,.5],[0,-.5]].some(([u,v])=>Math.abs(roofAt(x+u,z+v)-h)>.2))continue;
+  add(['crate','pot','barrel'][K],x,h,z,ang,v);n++
+ }
+ quad.forEach(g=>{scene.add(g);batch(g);g.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.geometry.computeBoundingSphere()}})});
+ for(const p of list)for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const k=at(p.x+i,p.z+j);if(!a[k]&&busyAt(gx(k),gz(k),.425))a[k]=1}
+ route.grid=a;shadowX=999;
+ return {list,off(){
+  quad.forEach(g=>{scene.remove(g);g.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh)o.geometry.dispose()})});
+  const dead=new Set(boxes);for(const [k,L] of cells){const M=L.filter(b=>!dead.has(b));if(M.length!==L.length)cells.set(k,M)}
+  for(let i=boundaries.length-1;i>=0;i--)if(dead.has(boundaries[i]))boundaries.splice(i,1);
+  route.grid=old;shadowX=999
+ }}
 }
 // 놀이를 시작할 때 설 자리: 가운데에서 r만큼 떨어진 빈자리 (광장에서 걸어갈 수 있는 곳만)
 function freeSpot(cx,cz,r0,r1,rnd=Math.random){
@@ -7073,7 +7371,7 @@ function freeSpot(cx,cz,r0,r1,rnd=Math.random){
  return {x:origin.x,z:origin.z}
 }
 // 선생님 구경: 보이지 않는 채로 카메라를 따라다녀요 (둘레의 집 · 나무가 제때 나타나게)
-function ghost(x,z){stopPath();x=clamp(x,-118,118);z=clamp(z,-118,118);pivot.position.set(x,groundY(x,z),z);P.x=x;P.z=z}
+function ghost(x,z){stopPath();airOff();x=clamp(x,-118,118);z=clamp(z,-118,118);pivot.position.set(x,groundY(x,z),z);P.x=x;P.z=z}
 // 두 손가락을 벌리면 가까이 · 오므리면 멀리
 function zoom(k){if(ctl.view){ctl.view=false;resize()}ctl.dist=clamp(ctl.dist*k,2.4,16)}
 function spawnAt(x,z,yaw){positionAt(x,z,yaw,.25,8.4);camTick(.016)}
@@ -7105,6 +7403,7 @@ async function warm(step,go,first){
    })
   }
  }finally{rt.dispose()}
+ try{if(go())roofScan()}catch(e){console.error(e)}   // 점프 · 벽 타기용 지붕 높이도 미리
 }
 
 async function init(){
@@ -7127,7 +7426,7 @@ async function init(){
  return {
   warm,scene,pois,doors:VL_DOORS.map(d=>({id:d.id,x:d.x,z:d.z})),
   enter,leave,tick,mini,drag,wheel,zoom,spawnAt,
-  shade:()=>{shadowX=999},disguise,DISGUISE,freeSpot,ghost,plaza,setBound:b=>{bound=b},
+  shade:()=>{shadowX=999},decoys,PROP_R,roofScan,roofAt,floorAt,jump:jumpNow,air:()=>leap,setBodies:L=>{bodies=L},disguise,DISGUISE,freeSpot,ghost,plaza,setBound:b=>{bound=b},
   pos:()=>pivot.position,yaw:()=>pivot.rotation.y,
   click:e=>walkHere(e),walkTo:(x,z)=>walkTo(x,z),
   openMap:()=>mapPanel(),toggleView,tour:()=>visitLookout(),scenery:()=>landscape(),home:()=>jump(pois[0]),
